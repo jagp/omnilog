@@ -22,7 +22,7 @@ env:
   PYTHONUTF8: "1"
 
 jobs:
-  tamper:
+  score:
     strategy:
       fail-fast: false
       matrix:
@@ -47,8 +47,16 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then prog=frozen/bin/omnilog.exe; fi
           python -c "import hashlib;print(hashlib.sha256(open('evals/sealed/tamper/score.py','rb').read()).hexdigest())"
           python evals/sealed/tamper/score.py "$prog" --out tamper-${{ matrix.os }}.json | tee tamper-${{ matrix.os }}.txt
+      - name: Planted secrets
+        if: always()
+        run: |
+          prog=frozen/bin/omnilog
+          if [ "$RUNNER_OS" = Windows ]; then prog=frozen/bin/omnilog.exe; fi
+          python evals/sealed/secrets/score.py "$prog" --out secrets-${{ matrix.os }}.json | tee secrets-${{ matrix.os }}.txt | head -60
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: tamper-${{ matrix.os }}
-          path: tamper-*
+          name: sealed-${{ matrix.os }}
+          path: |
+            tamper-*
+            secrets-*
