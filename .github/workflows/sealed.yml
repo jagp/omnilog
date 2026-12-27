@@ -1,6 +1,6 @@
 # The final check: sets that separate agents prepared and sealed before the build was frozen.
 # Each set was scored once on Linux, by its maker. This runs the same files, unchanged, against
-# the same frozen build on GitHub's machines. evals/sealed/README.md says how to read it.
+# the same frozen build on GitHub's machines; the sessions run on the commit itself. evals/sealed/README.md says how to read it.
 name: sealed
 
 on:

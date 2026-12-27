@@ -61,8 +61,8 @@ omnilog looks for known token formats, for values that their surroundings give a
 (`password=`, `-u name:value`, an `Authorization` header), for long random text, and for
 the values in your environment and `.env` files. **No such search is perfect.** An
 ordinary word used as a password, with nothing nearby that says so, looks like any other
-word. In trials by an agent told to defeat it, keys and tokens rarely got through, but
-between 2 and 10 in 100 made-up passwords did. Treat the log as private: its folder is ignored by git.
+word. In a sealed test, 25 of 388 planted secrets got through
+(1 of the 103 that are common in coding work). Treat the log as private: its folder is ignored by git.
 
 ## Tampering
 
@@ -109,6 +109,10 @@ the log.
 A session that used the network, the clock or random numbers may end differently, and the
 report names those commands. Changes that no recorded command made, such as your own edits
 during the session, are put in place from the log; the report counts them.
+
+omnilog sometimes removes harmless code that looks like a secret. The replayed command then
+differs, and so may the result. In two sealed tests, 31 of 36 sessions that should replay
+ended identical; 3 of the 5 others failed for this reason.
 
 The commands really run. `--here` runs them on this machine, with your rights: use it only
 on a machine that you can throw away.
