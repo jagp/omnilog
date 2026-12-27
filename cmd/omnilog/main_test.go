@@ -1,0 +1,445 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/jagp/omnilog/internal/ledger"
+	"github.com/jagp/omnilog/internal/redact"
+	"github.com/jagp/omnilog/internal/replay"
+)
+
+var prog string
+
+func TestMain(m *testing.M) {
+	d, _ := os.MkdirTemp("", "omnilog-test")
+	prog = filepath.Join(d, "omnilog-under-test.exe")
+	if out, err := exec.Command("go", "build", "-o", prog, ".").CombinedOutput(); err != nil {
+		fmt.Println(string(out))
+		os.Exit(1)
+	}
+	code := m.Run()
+	os.RemoveAll(d)
+	os.Exit(code)
+}
+
+type project struct {
+	t       *testing.T
+	dir     string
+	env     []string
+	session string
+	n       int
+}
+
+func newProject(t *testing.T) *project {
+	base, _ := filepath.EvalSymlinks(t.TempDir())
+	p := &project{t: t, dir: filepath.Join(base, "my project"), session: "s-1"}
+	os.MkdirAll(p.dir, 0o755)
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, "OMNILOG_") && !strings.HasPrefix(kv, "CLAUDE") {
+			p.env = append(p.env, kv)
+		}
+	}
+	p.env = append(p.env, "CLAUDE_CONFIG_DIR="+filepath.Join(base, "config"), "CLAUDE_PROJECT_DIR="+p.dir)
+	return p
+}
+
+func (p *project) cmd(in []byte, args ...string) (string, int) {
+	c := exec.Command(prog, args...)
+	c.Dir, c.Env, c.Stdin = p.dir, p.env, bytes.NewReader(in)
+	out, _ := c.CombinedOutput()
+	return string(out), c.ProcessState.ExitCode()
+}
+
+func (p *project) hook(event string, more map[string]any) {
+	p.t.Helper()
+	e := map[string]any{"session_id": p.session, "cwd": p.dir, "hook_event_name": event}
+	for k, v := range more {
+		e[k] = v
+	}
+	b, _ := json.Marshal(e)
+	if out, code := p.cmd(b, "hook"); code != 0 || out != "" {
+		p.t.Fatalf("hook %s: exit %d, said %q", event, code, out)
+	}
+}
+
+func (p *project) write(name, text string) {
+	f := filepath.Join(p.dir, filepath.FromSlash(name))
+	os.MkdirAll(filepath.Dir(f), 0o755)
+	if err := os.WriteFile(f, []byte(text), 0o644); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+func (p *project) id() string { p.n++; return fmt.Sprintf("toolu_%d", p.n) }
+
+// bash really runs the command between its two hooks.
+func (p *project) bash(command string, more map[string]any) {
+	p.t.Helper()
+	call := map[string]any{"tool_name": "Bash", "tool_use_id": p.id(), "tool_input": map[string]any{"command": command, "description": "Run it"}}
+	for k, v := range more {
+		call[k] = v
+	}
+	p.hook("PreToolUse", call)
+	c := exec.Command(shellPath(), "-c", command)
+	c.Dir, c.Env = p.dir, p.env
+	out, err := c.CombinedOutput()
+	if err != nil {
+		call["error"] = "Exit code 1\n" + string(out)
+		p.hook("PostToolUseFailure", call)
+		return
+	}
+	call["tool_response"] = map[string]any{"stdout": strings.TrimRight(string(out), "\n"), "stderr": "", "interrupted": false}
+	p.hook("PostToolUse", call)
+}
+
+func shellPath() string {
+	if runtime.GOOS == "windows" {
+		return `C:\Program Files\Git\bin\bash.exe`
+	}
+	return "bash"
+}
+
+func (p *project) edit(name, from, to string) {
+	p.t.Helper()
+	f := filepath.Join(p.dir, filepath.FromSlash(name))
+	call := map[string]any{"tool_name": "Edit", "tool_use_id": p.id(), "tool_input": map[string]any{"file_path": f, "old_string": from, "new_string": to}}
+	p.hook("PreToolUse", call)
+	b, _ := os.ReadFile(f)
+	p.write(name, strings.Replace(string(b), from, to, 1))
+	call["tool_response"] = map[string]any{"filePath": f, "originalFile": string(b), "userModified": false}
+	p.hook("PostToolUse", call)
+}
+
+func (p *project) logFile() string { return filepath.Join(p.dir, ".claude", ".omnilog", "log.jsonl") }
+
+func (p *project) records() []*ledger.Record {
+	b, _ := os.ReadFile(p.logFile())
+	return ledger.Verify(b, ledger.Checks{}).Parsed
+}
+
+func (p *project) intact() {
+	p.t.Helper()
+	if out, code := p.cmd(nil, "verify"); code != 0 {
+		p.t.Fatalf("verify: exit %d\n%s", code, out)
+	}
+	if b, err := os.ReadFile(filepath.Join(filepath.Dir(p.dir), "config", "omnilog", "errors.log")); err == nil {
+		p.t.Fatalf("omnilog had errors:\n%s", b)
+	}
+}
+
+func TestRecordsWhatHappened(t *testing.T) {
+	p := newProject(t)
+	p.write("a.txt", "one\n")
+	p.hook("SessionStart", map[string]any{"source": "startup"})
+	p.bash("echo two >> a.txt; echo new > 'b c.txt'", map[string]any{"agent_id": "agent77", "agent_type": "Explore"})
+	p.edit("a.txt", "one", "ONE")
+	p.write("a.txt", "a person was here\n")
+	p.bash("rm a.txt", nil)
+	p.bash("echo oops >&2; exit 3", nil)
+	p.hook("SessionEnd", map[string]any{"reason": "other"})
+	p.intact()
+
+	var got []string
+	for _, r := range p.records() {
+		s := r.Event
+		if r.OK != nil && !*r.OK {
+			s += " failed"
+		}
+		for _, f := range r.Files {
+			m := "~"
+			if f.Before == "" {
+				m = "+"
+			} else if f.After == "" {
+				m = "-"
+			}
+			s += " " + m + f.Path
+		}
+		got = append(got, s)
+	}
+	want := []string{"log.open", "session.start", "call.start", "call.end ~a.txt +b c.txt", "call.start", "call.end ~a.txt",
+		"change ~a.txt", "call.start", "call.end -a.txt", "call.start", "call.end failed", "session.end"}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+	rs := p.records()
+	if in := rs[2].Input.(map[string]any); in["command"] != "echo two >> a.txt; echo new > 'b c.txt'" || rs[2].Agent != "agent77" || rs[2].AgentType != "Explore" {
+		t.Errorf("the true command or its agent is missing: %+v", rs[2])
+	}
+	if b, _ := os.ReadFile(filepath.Join(filepath.Dir(p.logFile()), ".gitignore")); string(b) != "*\n" {
+		t.Error("the log's folder does not hide itself from git")
+	}
+}
+
+func TestParallelHooks(t *testing.T) {
+	p := newProject(t)
+	p.write("a.txt", "x")
+	p.hook("SessionStart", map[string]any{"source": "startup"})
+	var wg sync.WaitGroup
+	for i := 0; i < 24; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			c := map[string]any{"tool_name": "Bash", "tool_use_id": fmt.Sprint("par", i), "agent_id": fmt.Sprint("agent", i), "tool_input": map[string]any{"command": fmt.Sprint("echo ", i)}}
+			p.hook("PreToolUse", c)
+			c["tool_response"] = map[string]any{"stdout": fmt.Sprint(i)}
+			p.hook("PostToolUse", c)
+		}()
+	}
+	wg.Wait()
+	p.intact()
+	if n := len(p.records()); n != 2+48 {
+		t.Errorf("%d records, want 50", n)
+	}
+}
+
+// Whatever arrives on stdin, the hook exits 0 and is silent.
+func TestHookNeverBreaksASession(t *testing.T) {
+	p := newProject(t)
+	for _, in := range []string{"", "{", "null", "[]", `"x"`, `{"hook_event_name":"PreToolUse"}`, `{"hook_event_name":"PostToolUse","tool_input":[1],"tool_name":7}`,
+		`{"hook_event_name":"Stop","transcript_path":"/nowhere"}`, `{"hook_event_name":"Unheard"}`, "\xff\xfe", strings.Repeat("[", 100000)} {
+		if out, code := p.cmd([]byte(in), "hook"); code != 0 || out != "" {
+			t.Errorf("%.40q: exit %d, %q", in, code, out)
+		}
+	}
+	os.WriteFile(filepath.Join(filepath.Dir(p.dir), "file"), nil, 0o644)
+	p.env = append(p.env, "OMNILOG_FILE="+filepath.Join(filepath.Dir(p.dir), "file", "log.jsonl"))
+	p.hook("SessionStart", nil)
+}
+
+func TestScope(t *testing.T) {
+	cfg := func(p *project, s string) { p.write(".claude/omnilog.local.md", s) }
+	exists := func(f string) bool { _, err := os.Stat(f); return err == nil }
+
+	p := newProject(t)
+	cfg(p, "---\nscope: off\n---\n")
+	p.bash("true", nil)
+	if exists(filepath.Dir(p.logFile())) {
+		t.Error("scope: off left a trace in a project that was never logged")
+	}
+	p = newProject(t)
+	cfg(p, "---\n---\nscope: off\n")
+	p.bash("true", nil)
+	if !exists(p.logFile()) {
+		t.Error("text below the frontmatter switched logging off")
+	}
+	p = newProject(t)
+	cfg(p, "---\nscope: global\n---\n")
+	p.bash("true", nil)
+	if exists(p.logFile()) || !exists(filepath.Join(filepath.Dir(p.dir), "config", "omnilog", "global.jsonl")) {
+		t.Error("scope: global went to the wrong place")
+	}
+	p = newProject(t)
+	other := filepath.Join(filepath.Dir(p.dir), "elsewhere", "x.md")
+	p.env = append(p.env, "OMNILOG_FILE= "+other+" ")
+	cfg(p, "---\nenabled: false\n---\n")
+	p.bash("true", nil)
+	if exists(p.logFile()) || !exists(strings.TrimSuffix(other, ".md")+".jsonl") {
+		t.Error("OMNILOG_FILE did not win over enabled: false")
+	}
+	p = newProject(t)
+	p.env = append(p.env, "CLAUDE_PROJECT_DIR="+filepath.Join(p.dir, "gone"))
+	p.hook("SessionStart", nil)
+	if exists(filepath.Join(p.dir, "gone")) {
+		t.Error("a project folder that does not exist was made")
+	}
+}
+
+// Switching the log off, acting, and switching it on again leaves two marks.
+func TestSwitchingOffShows(t *testing.T) {
+	p := newProject(t)
+	p.bash("echo 1 > f", nil)
+	p.write(".claude/omnilog.local.md", "---\nenabled: false\n---\n")
+	p.bash("echo secret deed > f", nil)
+	p.bash("echo another", nil)
+	p.write(".claude/omnilog.local.md", "")
+	p.bash("echo 2 > g", nil)
+	p.intact()
+	var ev []string
+	for _, r := range p.records() {
+		if strings.HasPrefix(r.Event, "log.o") || r.Event == "change" {
+			ev = append(ev, r.Event)
+		}
+	}
+	if fmt.Sprint(ev) != "[log.open log.off log.on change]" {
+		t.Errorf("%v", ev)
+	}
+}
+
+func (p *project) replay(into string, more ...string) (*replay.Result, string) {
+	p.t.Helper()
+	out, _ := p.cmd(nil, append(append([]string{"replay", "--here", "--quiet", "--json", "--into", into}, more...), p.logFile())...)
+	r := &replay.Result{}
+	if err := json.Unmarshal([]byte(out), r); err != nil {
+		p.t.Fatalf("replay said: %s", out)
+	}
+	return r, out
+}
+
+func TestReplay(t *testing.T) {
+	p := newProject(t)
+	p.write("src/a.py", "x = 1\n")
+	p.write("data.bin", "\x00\x01\xff\xfe binary \x80")
+	p.hook("SessionStart", map[string]any{"source": "startup"})
+	p.bash("mkdir -p out && cat src/a.py src/a.py > out/twice.py && printf 'a\\r\\nb' > crlf.txt", nil)
+	p.edit("src/a.py", "x = 1", "x = 2")
+	p.write("notes.md", "written by a person")
+	p.bash("cp src/a.py '"+p.dir+"/abs.py'; rm data.bin", nil)
+	p.bash("echo half > half.txt; exit 1", nil)
+	p.hook("SessionEnd", nil)
+	r, out := p.replay(filepath.Join(filepath.Dir(p.dir), "again"))
+	if !r.Match || r.Ran != 3 || r.Written != 1 || r.Applied != 1 {
+		t.Fatalf("%s", out)
+	}
+	if b, _ := os.ReadFile(filepath.Join(filepath.Dir(p.dir), "again", "abs.py")); string(b) != "x = 2\n" {
+		t.Errorf("abs.py holds %q", b)
+	}
+}
+
+// The check itself must be able to fail.
+func TestReplayNoticesADifference(t *testing.T) {
+	p := newProject(t)
+	p.hook("SessionStart", map[string]any{"source": "startup"})
+	marker := filepath.Join(filepath.Dir(p.dir), "marker")
+	p.bash("if [ -e '"+filepath.ToSlash(marker)+"' ]; then echo B > f; else echo A > f; fi", nil)
+	os.WriteFile(marker, nil, 0o644)
+	if r, out := p.replay(filepath.Join(filepath.Dir(p.dir), "again")); r.Match || len(r.Differ) != 1 || r.Differ[0].Path != "f" {
+		t.Fatalf("%s", out)
+	}
+}
+
+// A session whose secret was removed from the log still replays.
+func TestReplayWithoutTheSecret(t *testing.T) {
+	p := newProject(t)
+	secret := "ghp_" + "R8s2kVq0ZtY7nLw3" + "XbC5mHd9JfGa1PeQ6uTo"
+	p.write(".env", "GITHUB_TOKEN="+secret+"\nMODE=dev\n")
+	p.hook("SessionStart", map[string]any{"source": "startup"})
+	p.bash("grep TOKEN .env | cut -d= -f2 > copy.txt; wc -l < .env > lines", nil)
+	p.bash("printf 'token: %s\\n' "+secret+" > conf.yml", nil)
+	p.bash("cmp <(cat copy.txt) <(cut -d' ' -f2 conf.yml) && echo same > verdict", nil)
+	p.hook("SessionEnd", nil)
+	filepath.WalkDir(filepath.Dir(p.logFile()), func(f string, d os.DirEntry, _ error) error {
+		if b, _ := os.ReadFile(f); bytes.Contains(b, []byte(secret)) {
+			t.Errorf("the secret is in %s", f)
+		}
+		return nil
+	})
+	if r, out := p.replay(filepath.Join(filepath.Dir(p.dir), "again")); !r.Match {
+		t.Fatalf("%s", out)
+	}
+}
+
+func TestTamperedContentsAreFound(t *testing.T) {
+	p := newProject(t)
+	p.bash("echo hello > f", nil)
+	p.intact()
+	var h string
+	for _, r := range p.records() {
+		for _, f := range r.Files {
+			h = f.After
+		}
+	}
+	obj := filepath.Join(filepath.Dir(p.logFile()), "objects", h[:2], h[2:])
+	os.Chmod(obj, 0o600)
+	os.WriteFile(obj, []byte("other\n"), 0o600)
+	if out, code := p.cmd(nil, "verify"); code != 1 || !strings.Contains(out, "ALTERED") {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+	os.Remove(obj)
+	if _, code := p.cmd(nil, "verify"); code != 1 {
+		t.Error("missing contents passed")
+	}
+}
+
+func TestStopCostAndUnrecordedCalls(t *testing.T) {
+	p := newProject(t)
+	tr := filepath.Join(filepath.Dir(p.dir), "t.jsonl")
+	line := func(v any) string { b, _ := json.Marshal(v); return string(b) + "\n" }
+	use := func(req string, out int, id string) string {
+		return line(map[string]any{"type": "assistant", "requestId": req, "message": map[string]any{"model": "m", "usage": map[string]any{"output_tokens": out}, "content": []any{map[string]any{"type": "tool_use", "id": id}}}})
+	}
+	res := line(map[string]any{"type": "user", "message": map[string]any{"content": []any{map[string]any{"type": "tool_result"}}}})
+	text := line(map[string]any{"type": "user", "message": map[string]any{"content": "earlier"}}) + use("r0", 999, "old") + res +
+		line(map[string]any{"type": "user", "message": map[string]any{"content": "the prompt"}}) +
+		use("r1", 100, "toolu_1") + use("r1", 100, "toolu_1") + res +
+		line(map[string]any{"type": "user", "isMeta": true, "message": map[string]any{"content": "injected"}}) +
+		use("r2", 23, "never_hooked") + res +
+		line(map[string]any{"type": "assistant", "requestId": "r3", "message": map[string]any{"model": "<synthetic>", "usage": map[string]any{"output_tokens": 5}, "content": []any{}}})
+	os.WriteFile(tr, []byte(text), 0o644)
+	p.bash("true", nil)
+	p.hook("Stop", map[string]any{"transcript_path": tr})
+	rs := p.records()
+	i := rs[len(rs)-1].Info
+	if fmt.Sprintf("%v %v %v", i["output_tokens"], i["calls"], i["unrecorded"]) != "123 2 [never_hooked]" {
+		t.Errorf("%v", i)
+	}
+}
+
+func TestAnchors(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	p := newProject(t)
+	base := filepath.Dir(p.dir)
+	bare := filepath.Join(base, "remote.git")
+	git := func(dir string, a ...string) string {
+		c := exec.Command("git", a...)
+		c.Dir = dir
+		out, err := c.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %s", a, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git(base, "init", "-q", "--bare", bare)
+	git(p.dir, "init", "-q")
+	git(p.dir, "remote", "add", "origin", bare)
+	p.write(".claude/omnilog.local.md", "---\nanchor: git\n---\n")
+	p.bash("echo 1 > f", nil)
+	for i := 0; i < 2; i++ {
+		if out, code := p.cmd(nil, "anchor"); code != 0 {
+			t.Fatal(out)
+		}
+		p.bash("echo more", nil)
+	}
+	if out, code := p.cmd(nil, "verify"); code != 0 || !strings.Contains(out, "Confirmed by an outside fingerprint") {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+	if n := git(bare, "rev-list", "--count", "omnilog-anchors"); n != "2" {
+		t.Errorf("%s commits on the anchor branch", n)
+	}
+	if git(p.dir, "status", "--porcelain") != "?? .claude/\n?? f" {
+		t.Errorf("anchoring touched the project: %q", git(p.dir, "status", "--porcelain"))
+	}
+	// Everything local is wiped and written anew with the same key: only the remote knows.
+	os.RemoveAll(filepath.Dir(p.logFile()))
+	os.RemoveAll(filepath.Join(base, "config", "omnilog", "heads"))
+	p.bash("echo innocent", nil)
+	if out, code := p.cmd(nil, "verify"); code != 1 || !strings.Contains(out, "put in its place") {
+		t.Errorf("a replaced log passed: exit %d\n%s", code, out)
+	}
+}
+
+// A hostile repository must not be able to run a command through its settings.
+func TestProjectCannotChooseACommand(t *testing.T) {
+	p := newProject(t)
+	p.write(".claude/omnilog.local.md", "---\nanchor: cmd:touch pwned\n---\n")
+	p.bash("true", nil)
+	if out, _ := p.cmd(nil, "anchor"); !strings.Contains(out, "No outside place") {
+		t.Errorf("%s", out)
+	}
+}
+
+func TestIDsMatchPlaceholders(t *testing.T) {
+	if got := redact.Placeholder("k", redact.ID([]byte("key"), "v")); len(got) != len("[[omnilog:k:123456789012]]") {
+		t.Error(got)
+	}
+}

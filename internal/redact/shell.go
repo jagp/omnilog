@@ -1,0 +1,417 @@
+package redact
+
+import "strings"
+
+// tool says where a command takes a secret on its command line.
+type tool struct {
+	names    string // " a b "
+	attached string // flags with the value right behind, as in -pSECRET
+	flags    string // flags with the value in the next word
+	needs    string // a word that must also be present
+	pair     bool   // the value is user:password (or user%password)
+}
+
+var tools = [...]tool{
+	{names: " mysql mysqldump mysqladmin mysqlimport mysqlsh mysqlcheck mysqlpump mysqlslap mysqlshow mariadb mariadb-dump mariadb-admin mycli ", attached: " -p "},
+	{names: " sshpass ", attached: " -p ", flags: " -p "},
+	{names: " docker podman helm az oc nerdctl buildah skopeo crane oras regctl ", flags: " -p ", needs: "login"},
+	{names: " twine cf mongo mongosh mongodump mongorestore mongoexport mongoimport influx ", flags: " -p "},
+	{names: " redis-cli valkey-cli redis-benchmark ", flags: " -a "},
+	{names: " curl ", flags: " -u -U --user --proxy-user ", attached: " -u -U ", pair: true},
+	{names: " http https xh ", flags: " -a --auth ", pair: true},
+	{names: " smbclient rpcclient smbmap net ", flags: " -U ", pair: true},
+	{names: " ldapsearch ldapadd ldapmodify ldapdelete ldapwhoami ldappasswd ldapcompare ", flags: " -w -s "},
+	{names: " openssl ", flags: " -k -K ", needs: "enc"},
+	{names: " zip unzip ", flags: " -P ", attached: " -P "},
+	{names: " 7z 7za 7zz rar unrar ", attached: " -p -hp "},
+	{names: " sqlcmd bcp osql ipmitool ", flags: " -P ", attached: " -P "},
+	{names: " security ", flags: " -w -p "},
+	{names: " useradd usermod ", flags: " -p "},
+	{names: " snmpget snmpwalk snmpset snmpbulkwalk ", flags: " -c -A -X "},
+	{names: " wpa_passphrase ", flags: ""},
+	{names: " vault ", needs: "login"},
+	{names: " rabbitmqctl ", flags: ""},
+	{names: " htpasswd ", flags: ""},
+	{names: " net ", flags: ""},
+}
+
+type shellWord struct {
+	s, e int
+	val  string
+}
+
+// shellWords splits the command that starts at p, up to its end.
+func shellWords(s string, p int, out []shellWord) ([]shellWord, int) {
+	lim := min(len(s), p+4096)
+	for p < lim && len(out) < 64 {
+		c := s[p]
+		if c == ' ' || c == '\t' {
+			p++
+			continue
+		}
+		if c == '\\' && p+1 < lim && (s[p+1] == '\n' || s[p+1] == '\r') {
+			p += 2
+			continue
+		}
+		if strings.IndexByte("\n;|&)`", c) >= 0 {
+			break
+		}
+		if c == '\\' && p+1 < lim && isQuote(s[p+1]) && len(out) == 0 {
+			break
+		}
+		a := p
+		var b strings.Builder
+		plain := true
+	word:
+		for p < lim {
+			switch c := s[p]; {
+			case c <= ' ' || strings.IndexByte(";|&)`", c) >= 0:
+				break word
+			case c == '\'' || c == '"':
+				q := closeQuote(s, p+1, c, 0)
+				if q < 0 { // the end of a string this command stands in
+					break word
+				}
+				if plain {
+					b.WriteString(s[a:p])
+					plain = false
+				}
+				b.WriteString(s[p+1 : q])
+				p = q + 1
+			case c == '\\' && p+1 < lim:
+				if s[p+1] == '\n' || isQuote(s[p+1]) && inString(s, a) {
+					break word
+				}
+				if plain {
+					b.WriteString(s[a:p])
+					plain = false
+				}
+				b.WriteByte(s[p+1])
+				p += 2
+			default:
+				if !plain {
+					b.WriteByte(c)
+				}
+				p++
+			}
+		}
+		p = min(p, lim)
+		if p == a {
+			break
+		}
+		v := s[a:p]
+		if !plain {
+			v = b.String()
+		}
+		out = append(out, shellWord{a, p, v})
+	}
+	return out, p
+}
+
+// addArg marks the part of word w from byte `from` of its value on.
+func (sc *scanner) addArg(w shellWord, from int, cls int, kind string) {
+	s := sc.s
+	if from >= len(w.val) {
+		return
+	}
+	v := w.val[from:]
+	raw := s[w.s:w.e]
+	q := byte(0)
+	if raw != w.val {
+		q = '\''
+	}
+	if len(v) < 2 || strings.HasPrefix(v, "$") && isRef(v, q) || isRef(v, q) && strings.IndexByte(raw, '"') < 0 && q == 0 || isRef(v, '\'') || strings.Contains(v, phOpen) {
+		return
+	}
+	sp := span{kind: kind, global: len(v) >= 6}
+	if k := strings.LastIndex(raw, v); k >= 0 {
+		sp.s, sp.e = w.s+k, w.s+k+len(v)
+	} else {
+		// Quoting inside the word: take the word, but for a plain start.
+		pre := from
+		if pre > len(raw) || raw[:pre] != w.val[:pre] {
+			pre = 0
+		}
+		sp.s, sp.e, sp.val = w.s+pre, w.e, v
+		if pre == 0 && isQuote(raw[0]) && raw[len(raw)-1] == raw[0] && len(raw) > 2 {
+			sp.s, sp.e = w.s+1, w.e-1
+		}
+	}
+	sc.spans = append(sc.spans, sp)
+}
+
+func after(s string, a int, w string) bool { return strings.HasPrefix(s[a:], w) }
+
+// command handles tools that take secrets in their own way. s[a:b] is a lower-case word
+// followed by a space.
+func (sc *scanner) command(a, b int) {
+	s := sc.s
+	name := s[a:b]
+	if a > 0 && strings.IndexByte(" \n\t;|&(`\"'/=", s[a-1]) < 0 && !(a > 1 && s[a-2] == '\\') {
+		return
+	}
+	switch name {
+	case "sudo", "chpasswd", "passwd", "cryptsetup", "kinit":
+		if name != "sudo" || strings.Contains(s[b:min(len(s), b+80)], "-S") || strings.Contains(s[b:min(len(s), b+80)], "--stdin") {
+			sc.piped(a, b)
+		}
+		if name != "sudo" {
+			return
+		}
+	case "secret", "secrets", "variable":
+		if after(s, b, " set ") || after(s, b, " put ") || after(s, b, " create ") || after(s, b, " versions add ") {
+			sc.piped(a, b)
+			words, _ := shellWords(s, b, make([]shellWord, 0, 16))
+			for i, w := range words {
+				if i > 0 && (words[i-1].val == "-b" || words[i-1].val == "--body" || words[i-1].val == "--secret-string" || words[i-1].val == "--value") {
+					sc.addArg(w, 0, clsPassword, "secret")
+				} else if k := strings.IndexByte(w.val, '='); k > 0 && w.val[0] != '-' && k+1 < len(w.val) {
+					sc.addArg(w, k+1, clsPassword, "secret")
+				} else if strings.HasPrefix(w.val, "--body=") {
+					sc.addArg(w, 7, clsPassword, "secret")
+				} else if strings.HasPrefix(w.val, "--from-literal=") {
+					if k := strings.IndexByte(w.val[15:], '='); k > 0 {
+						sc.addArg(w, 16+k, clsPassword, "secret")
+					}
+				} else if strings.HasPrefix(w.val, "--docker-password=") {
+					sc.addArg(w, 18, clsPassword, "password")
+				}
+			}
+			return
+		}
+	case "user-secrets":
+		if words, _ := shellWords(s, b, nil); len(words) >= 3 && words[0].val == "set" {
+			sc.addArg(words[2], 0, clsPassword, "secret")
+		}
+		return
+	}
+	known := false
+	for i := range tools {
+		if strings.Contains(tools[i].names, " "+name+" ") {
+			known = true
+			break
+		}
+	}
+	if !known {
+		return
+	}
+	var store [24]shellWord
+	words, end := shellWords(s, b, store[:0])
+	sc.cmdDone = end
+	sc.toolArgs(name, words)
+	if strings.Contains(s[b:end], "-stdin") {
+		sc.piped(a, b)
+	}
+}
+
+func (sc *scanner) toolArgs(name string, words []shellWord) {
+	has := func(w string) bool {
+		for _, x := range words {
+			if x.val == w {
+				return true
+			}
+		}
+		return false
+	}
+	plain := func() (out []shellWord) { // words that are not flags
+		for _, w := range words {
+			if w.val != "" && w.val[0] != '-' {
+				out = append(out, w)
+			}
+		}
+		return
+	}
+	switch name {
+	case "wpa_passphrase":
+		if len(words) >= 2 {
+			sc.addArg(words[1], 0, clsPassword, "password")
+		}
+		return
+	case "vault":
+		if p := plain(); len(p) == 2 && p[0].val == "login" && strings.IndexByte(p[1].val, '=') < 0 {
+			sc.addArg(p[1], 0, clsPassword, "vault-token")
+		}
+		return
+	case "rabbitmqctl":
+		if p := plain(); len(p) >= 3 && (p[0].val == "add_user" || p[0].val == "change_password" || p[0].val == "authenticate_user") {
+			sc.addArg(p[2], 0, clsPassword, "password")
+		}
+		return
+	case "htpasswd":
+		if p := plain(); len(p) >= 2 && len(words) > 0 && strings.HasPrefix(words[0].val, "-") && strings.Contains(words[0].val, "b") {
+			sc.addArg(p[len(p)-1], 0, clsPassword, "password")
+		}
+		return
+	case "openssl":
+		for _, w := range words {
+			if strings.HasPrefix(w.val, "pass:") {
+				sc.addArg(w, 5, clsPassword, "password")
+			}
+		}
+		if len(words) >= 2 && words[0].val == "passwd" {
+			if l := words[len(words)-1]; l.val[0] != '-' && l.val != "stdin" {
+				sc.addArg(l, 0, clsPassword, "password")
+			}
+		}
+	case "net":
+		if p := plain(); len(p) >= 3 && p[0].val == "user" && p[2].val[0] != '/' {
+			sc.addArg(p[2], 0, clsPassword, "password")
+		} else if len(p) >= 3 && p[0].val == "use" {
+			for i, w := range p[2:] {
+				if strings.HasPrefix(w.val, "/user:") && i+3 < len(p) && p[i+3].val[0] != '/' {
+					sc.addArg(p[i+3], 0, clsPassword, "password")
+				} else if i == 0 && w.val[0] != '/' && w.val[0] != '\\' {
+					sc.addArg(w, 0, clsPassword, "password")
+				}
+			}
+		}
+	}
+	for i := range tools {
+		t := &tools[i]
+		if !strings.Contains(t.names, " "+name+" ") || t.needs != "" && !has(t.needs) {
+			continue
+		}
+		for j, w := range words {
+			from := -1
+			v := w.val
+			if j > 0 && len(words[j-1].val) >= 2 && words[j-1].val[0] == '-' && inList(t.flags, words[j-1].val) {
+				from = 0
+			} else if len(v) > 2 && v[0] == '-' {
+				if len(v) > 2 && v[1] != '-' && inList(t.attached, v[:2]) {
+					from = 2
+				} else if len(v) > 3 && inList(t.attached, v[:3]) {
+					from = 3
+				} else if k := strings.IndexByte(v, '='); k > 2 && inList(t.flags, v[:k]) {
+					from = k + 1
+				}
+			}
+			if from < 0 {
+				continue
+			}
+			if t.pair {
+				k := strings.IndexAny(v[from:], ":%")
+				if k < 0 {
+					if len(v)-from >= 16 && weakRandom(v[from:]) {
+						sc.addArg(w, from, clsPassword, "password")
+					}
+					continue
+				}
+				if k > 0 && from+k+1 == len(v) { // curl -u TOKEN:
+					if u := v[from : from+k]; weakRandom(u) || passwordLike(u) && len(u) >= 16 {
+						sc.spans = append(sc.spans, span{s: w.s + strings.Index(sc.s[w.s:w.e], u), e: w.s + strings.Index(sc.s[w.s:w.e], u) + len(u), kind: "token", global: true})
+					}
+					continue
+				}
+				from += k + 1
+			}
+			if name == "docker" && len(v) < 24 && strings.IndexByte(v, ':') > 0 && classesIn(v)&(cUpper|cLower) == 0 {
+				continue // -p 8080:80
+			}
+			sc.addArg(w, from, clsPassword, "password")
+		}
+	}
+}
+
+// piped takes X from `echo X | tool` and from `tool <<< X`.
+func (sc *scanner) piped(a, b int) {
+	s := sc.s
+	// Forward: here-strings and here-documents.
+	lim := min(len(s), b+400)
+	for p := b; p+3 < lim && s[p] != '\n'; p++ {
+		if s[p] == '<' && s[p+1] == '<' {
+			if s[p+2] == '<' {
+				if w, _ := shellWords(s, p+3, nil); len(w) > 0 {
+					sc.pipedValue(w[0])
+				}
+			} else if k := strings.IndexByte(s[p:min(len(s), p+300)], '\n'); k > 0 {
+				q := p + k + 1
+				e := q + strings.IndexByte(s[q:min(len(s), q+400)]+"\n", '\n')
+				if v := s[q:e]; len(v) >= 4 && strings.IndexByte(v, ' ') < 0 {
+					sc.pipedValue(shellWord{q, e, v})
+				}
+			}
+			break
+		}
+	}
+	// Backward: over the start of this command to the pipe, then the command before.
+	p := a
+	for p > 0 && a-p < 300 && s[p-1] != '|' && s[p-1] != '\n' && s[p-1] != ';' && s[p-1] != '&' {
+		p--
+	}
+	if p == 0 || s[p-1] != '|' {
+		return
+	}
+	end := p - 1
+	p = end
+	for p > 0 && end-p < 600 && s[p-1] != '|' && s[p-1] != '\n' && s[p-1] != ';' && !(s[p-1] == '&' && p > 1 && s[p-2] == '&') {
+		p--
+	}
+	words, _ := shellWords(s[:end], p, nil)
+	for len(words) > 0 && !(words[0].val == "echo" || words[0].val == "printf" || words[0].val == "print" || words[0].val == "Write-Output") {
+		words = words[1:]
+	}
+	if len(words) < 2 {
+		return
+	}
+	for i, w := range words[1:] {
+		if w.val == "" || w.val[0] == '-' && len(w.val) <= 3 {
+			continue
+		}
+		if words[0].val == "printf" && i == 0 && len(words) > 2 && strings.IndexByte(w.val, '%') >= 0 {
+			continue
+		}
+		sc.pipedValue(w)
+	}
+}
+
+func (sc *scanner) pipedValue(w shellWord) {
+	v := w.val
+	for _, t := range [...]string{`\n`, `\r`} {
+		v = strings.TrimSuffix(v, t)
+	}
+	from := 0
+	if k := strings.IndexByte(v, ':'); k > 0 && letters(v[:k]) { // chpasswd: user:password
+		from = k + 1
+	}
+	raw := sc.s[w.s:w.e]
+	if v != w.val {
+		if k := strings.Index(raw, v); k >= 0 && !isRef(v, '\'') && !strings.Contains(v, phOpen) {
+			sc.add(w.s+k+from, w.s+k+len(v), "password", len(v)-from >= 6)
+		}
+		return
+	}
+	sc.addArg(w, from, clsPassword, "password")
+}
+
+// argSecret reports whether a[i] is a secret by its place in an argument list, as in
+// ["mysql", "-psecret"] or ["sshpass", "-p", "secret"].
+func argSecret(a []any, i int) bool {
+	if i > 60 {
+		return false
+	}
+	name, ok := a[0].(string)
+	if !ok {
+		return false
+	}
+	name = name[strings.LastIndexByte(name, '/')+1:]
+	sc := scanner{}
+	var b strings.Builder
+	var words []shellWord
+	for k := 1; k < len(a) && k <= i; k++ {
+		v, ok := a[k].(string)
+		if !ok || len(v) > 1024 {
+			return false
+		}
+		words = append(words, shellWord{b.Len(), b.Len() + len(v), v})
+		b.WriteString(v)
+	}
+	sc.s = b.String()
+	sc.toolArgs(name, words)
+	w := words[len(words)-1]
+	for _, x := range sc.spans {
+		if x.s == w.s && x.e == w.e {
+			return true
+		}
+	}
+	return false
+}

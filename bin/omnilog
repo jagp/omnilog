@@ -1,0 +1,18 @@
+#!/bin/sh
+# Starts the omnilog program built for this system. (Windows runs omnilog.exe instead.)
+# A hook must never break a session, so a system without a build logs nothing, quietly.
+d=${0%/*}
+case $(uname -sm) in
+"Linux x86_64") b=omnilog-linux-amd64 ;;
+"Linux aarch64" | "Linux arm64") b=omnilog-linux-arm64 ;;
+"Darwin arm64") b=omnilog-darwin-arm64 ;;
+"Darwin x86_64") b=omnilog-darwin-amd64 ;;
+MINGW* | MSYS* | CYGWIN*) b=omnilog.exe ;;
+*) b= ;;
+esac
+if [ -z "$b" ] || [ ! -x "$d/$b" ]; then
+  [ "$1" = hook ] && exit 0
+  echo "omnilog: no build for $(uname -sm)" >&2
+  exit 2
+fi
+exec "$d/$b" "$@"
