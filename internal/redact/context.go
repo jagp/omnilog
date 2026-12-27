@@ -6,9 +6,10 @@ import "strings"
 const (
 	clsNone     = 0
 	clsWeak     = 1 // key, auth, signature: the value must also look random
-	clsSecret   = 2 // token, api key, secret: any value that is not a word
-	clsPassword = 3 // password: any value
-	clsPin      = 4 // pin, otp: digits
+	clsToken    = 2 // token, which lexers have too: any value that is not a word
+	clsSecret   = 3 // api key, secret, auth token
+	clsPassword = 4 // password: any value
+	clsPin      = 5 // pin, otp: digits
 )
 
 // Where a name and value stand.
@@ -45,14 +46,55 @@ func kindOf(cls int, key string) string {
 }
 
 func inList(list, w string) bool {
-	return len(w) < 40 && strings.Contains(list, " "+w+" ")
+	if w == "" || len(w) >= 40 {
+		return false
+	}
+	for at := 1; at < len(list); {
+		k := strings.Index(list[at:], w)
+		if k < 0 {
+			return false
+		}
+		k += at
+		at = k + len(w)
+		if at < len(list) && list[k-1] == ' ' && list[at] == ' ' {
+			return true
+		}
+	}
+	return false
 }
 
-// Words that end a name without changing what it names.
-const neutralSuffix = " old new prod production dev staging test live backup primary secondary default current raw plain plaintext value val str string text b64 base64 encoded data confirm confirmation again repeat main admin user root db local temp tmp hash hashed encrypted "
+// isNeutral reports words that end a name without changing what it names.
+func isNeutral(w string) bool {
+	switch w {
+	case "base", "old", "new", "prod", "production", "dev", "staging", "test", "live", "backup", "primary", "secondary",
+		"default", "current", "raw", "plain", "plaintext", "value", "val", "str", "string", "text", "b64", "base64",
+		"encoded", "data", "confirm", "confirmation", "again", "repeat", "main", "admin", "user", "root", "db",
+		"local", "temp", "tmp", "hash", "hashed", "encrypted":
+		return true
+	}
+	return false
+}
 
-// Words that make a name mean something about the secret rather than the secret.
-const otherSuffix = " name names field fields type types url uri path file files filename ids header headers label labels env regex re pattern length len count size expiry expires expiration expired exp ttl policy prompt error errors err message msg placeholder hint enabled disabled required format ref refs arn algorithm alg method mode provider manager service store reset age max min limit index idx param params validator valid verified invalid handler callback fn func function class group kind scope scopes endpoint host port username state status strength rotation version bucket usage stdin list map parser stream pos info only form page button view request response link position offset start end line span budget used window rate cost tokenizer model set get event action selector title description desc location dir folder issuer audience source src provided present exists changed updated created at by to for from with id "
+// isOther reports words that make a name mean something about the secret rather than the secret.
+func isOther(w string) bool {
+	switch w {
+	case "name", "names", "field", "fields", "type", "types", "url", "uri", "path", "file", "files", "filename",
+		"ids", "header", "headers", "label", "labels", "env", "regex", "re", "pattern", "length", "len", "count",
+		"size", "expiry", "expires", "expiration", "expired", "exp", "ttl", "policy", "prompt", "error", "errors",
+		"err", "message", "msg", "placeholder", "hint", "enabled", "disabled", "required", "format", "ref", "refs",
+		"arn", "algorithm", "alg", "method", "mode", "provider", "manager", "service", "store", "reset", "age",
+		"max", "min", "limit", "index", "idx", "param", "params", "validator", "valid", "verified", "invalid",
+		"handler", "callback", "fn", "func", "function", "class", "group", "kind", "scope", "scopes", "endpoint",
+		"host", "port", "username", "state", "status", "strength", "rotation", "version", "bucket", "usage", "stdin",
+		"list", "map", "parser", "stream", "pos", "info", "only", "form", "page", "button", "view", "request",
+		"response", "link", "position", "offset", "start", "end", "line", "span", "budget", "used", "window", "rate",
+		"cost", "tokenizer", "model", "set", "get", "event", "action", "selector", "title", "description", "desc",
+		"location", "dir", "folder", "issuer", "audience", "source", "src", "provided", "present", "exists",
+		"changed", "updated", "created", "at", "by", "to", "for", "from", "with", "id":
+		return true
+	}
+	return false
+}
 
 const nonSecretPass = " bypass compass trespass surpass encompass overpass underpass renderpass onepass multipass subpass singlepass firstpass lastpass keepass minipass askpass "
 
@@ -99,7 +141,7 @@ func classify(name string) int {
 			continue
 		}
 		last = f[seg[ns-1]:]
-		if ns == 1 || !inList(neutralSuffix, last) {
+		if ns == 1 || !isNeutral(last) {
 			break
 		}
 		f = f[:seg[ns-1]]
@@ -108,7 +150,7 @@ func classify(name string) int {
 	if last == "" {
 		return 0
 	}
-	if ns > 1 && inList(otherSuffix, last) {
+	if ns > 1 && isOther(last) {
 		switch {
 		case strings.HasSuffix(f, "secretid"):
 			return clsSecret
@@ -120,11 +162,19 @@ func classify(name string) int {
 	has := func(w string) bool { return strings.Contains(f, w) }
 	ends := func(w string) bool { return strings.HasSuffix(f, w) }
 	switch last {
-	case "pass", "pw", "psw", "pswd", "pwd", "mdp", "pword", "passw", "senha", "parola", "passwords", "passwds":
+	case "pass", "pw", "psw", "pswd", "pwd", "mdp", "pword", "passw", "senha", "parola", "passwords", "passwds", "passe", "psk":
 		return clsPassword
 	case "pin", "otp", "cvv", "cvc", "totp", "mfa":
 		return clsPin
-	case "pat", "jwt", "cred", "creds", "pepper", "clave", "bearer", "token", "secret", "credential", "credentials", "mnemonic", "community", "kek":
+	case "token":
+		if name[0]|0x20 == 'x' && name[1] == '-' { // an HTTP header
+			return clsSecret
+		}
+		if f == "token" || !has("api") && !has("auth") && !has("access") && !has("secret") && !has("bot") && !has("session") && !has("refresh") && !has("bearer") {
+			return clsToken
+		}
+		return clsSecret
+	case "pat", "jwt", "cred", "creds", "pepper", "clave", "bearer", "secret", "credential", "credentials", "mnemonic", "community", "kek":
 		return clsSecret
 	}
 	if has("public") && !has("pass") {
@@ -137,7 +187,7 @@ func classify(name string) int {
 		}
 		return clsPassword
 	}
-	if ends("pwd") || ends("pass") && !inList(nonSecretPass, last) {
+	if ends("pwd") || len(last) >= 4 && (ends("pw") || ends("psk")) || ends("pass") && !inList(nonSecretPass, last) {
 		return clsPassword
 	}
 	if ends("secret") || ends("secretkey") || ends("token") || ends("apikey") || ends("seedphrase") || ends("seedwords") || ends("credentials") ||
@@ -146,7 +196,7 @@ func classify(name string) int {
 	}
 	if last == "key" || strings.HasSuffix(last, "key") {
 		for _, k := range [...]string{"access", "signing", "encryption", "encrypt", "master", "auth", "license", "licence", "account", "shared", "app", "application",
-			"service", "deploy", "client", "ssh", "product", "activation", "unseal", "crypt", "crypto", "cipher", "hmac", "aes", "secure", "security", "storage", "subscription", "admin", "write", "ingest", "integration", "webhook", "token", "jwt", "cookie", "session", "bot"} {
+			"service", "deploy", "client", "enc", "ssh", "product", "activation", "unseal", "crypt", "crypto", "cipher", "hmac", "aes", "secure", "security", "storage", "subscription", "admin", "write", "ingest", "integration", "webhook", "token", "jwt", "cookie", "session", "bot"} {
 			if strings.HasSuffix(f, k+"key") {
 				return clsSecret
 			}
@@ -155,6 +205,9 @@ func classify(name string) int {
 			return 0
 		}
 		return clsWeak
+	}
+	if last == "auth" && (ns > 1 || name[0] == '_') {
+		return clsToken
 	}
 	switch last {
 	case "keys", "auth", "authorization", "session", "sessionid", "sess", "sid", "sessid", "phpsessid", "jsessionid", "code", "nonce", "salt", "seed", "cookie", "cookies", "webhook", "license",
@@ -235,6 +288,8 @@ func isRef(v string, q byte) bool {
 		return true
 	}
 	switch v[0] {
+	case '`':
+		return true
 	case '$':
 		if len(v) == 1 {
 			return true
@@ -255,7 +310,7 @@ func isRef(v string, q byte) bool {
 	case '{':
 		return strings.HasPrefix(v, "{{") || strings.HasPrefix(v, "{%") || v == "{}" || v[len(v)-1] == '}'
 	case '[':
-		return strings.HasPrefix(v, phOpen) || v[len(v)-1] == ']'
+		return strings.HasPrefix(v, phOpen) || v[len(v)-1] == ']' || letters(v[1:])
 	case '%':
 		return len(v) < 4 || v[len(v)-1] == '%' || v[1] == '(' || v[1] == '{'
 	case '@':
@@ -265,10 +320,10 @@ func isRef(v string, q byte) bool {
 	case '#':
 		return strings.HasPrefix(v, "#{")
 	}
-	if strings.HasPrefix(v, "--") && letters(v) {
+	if strings.HasPrefix(v, "--") && letters(v) || strings.HasPrefix(v, "\\$") {
 		return true
 	}
-	if allSame(v) && class[v[0]]&cDigit == 0 && v[0] != 'a' {
+	if len(v) > 2 && allSame(v) && class[v[0]]&cDigit == 0 && v[0] != 'a' {
 		return true
 	}
 	if strings.Contains(v, "${") || strings.Contains(v, "{{") || strings.Contains(v, "$(") || strings.HasPrefix(v, "...") || strings.HasPrefix(v, "***") || strings.HasPrefix(v, "xxx") || strings.HasPrefix(v, "XXX") || strings.HasPrefix(v, "•") || strings.HasPrefix(v, "…") {
@@ -311,7 +366,7 @@ func letters(v string) bool {
 // whether it is distinctive enough to replace everywhere.
 func acceptValue(cls int, v string, q byte, ctx context) (global, ok bool) {
 	n := len(v)
-	if n < 4 || n > 8192 || isRef(v, q) || strings.Contains(v, phOpen) {
+	if n < 4 || n > 8192 || isRef(v, q) || publicID(v) || strings.Contains(v, phOpen) {
 		return false, false
 	}
 	c := classesIn(v)
@@ -332,7 +387,7 @@ func acceptValue(cls int, v string, q byte, ctx context) (global, ok bool) {
 		if weakRandom(v) && !(strings.IndexByte(v, '/') >= 0 && score(v) < 90) {
 			return true, true
 		}
-		return true, strongPassword(v)
+		return true, strongPassword(v) || ctx == ctxFlag && n >= 8 && c&(cUpper|cLower) == cUpper|cLower && c&cDigit != 0 && strings.IndexAny(v, "./:@,") < 0
 	case clsPin:
 		if digits && n <= 10 && (ctx != ctxCode || q != 0) {
 			return n >= 6, true
@@ -348,7 +403,7 @@ func acceptValue(cls int, v string, q byte, ctx context) (global, ok bool) {
 				return false, false
 			}
 		}
-		if cls == clsSecret && (n < 8 || q == 0 && n < 16) || ctx == ctxCode && q == 0 && n < 6 {
+		if (cls == clsToken || cls == clsSecret) && n < 8 || ctx == ctxCode && q == 0 && n < 6 {
 			return false, false
 		}
 		return n >= 8, true
@@ -358,6 +413,10 @@ func acceptValue(cls int, v string, q byte, ctx context) (global, ok bool) {
 	}
 	if k := strings.Index(v, "://"); k > 0 && k < 12 {
 		return false, false // the URL rules decide
+	}
+	if cls != clsPassword && strings.IndexByte(v, '/') > 0 && c&cDigit == 0 && score(v) < 60 || strings.HasSuffix(v, "/tcp") || strings.HasSuffix(v, "/udp") ||
+		q == 0 && ctx == ctxLoose && c&cDigit == 0 && strings.IndexByte(v, '.') > 0 && codeish(v) {
+		return false, false // prod/db/password, 464/tcp, var.db_password
 	}
 	if commonWord(v) {
 		// admin, changeme and the like are real passwords, but only next to the word.
@@ -372,15 +431,18 @@ func acceptValue(cls int, v string, q byte, ctx context) (global, ok bool) {
 	}
 	if letters(v) && score(v) < 60 {
 		if ctx == ctxCode {
-			if q == 0 || cls != clsPassword {
+			if q == 0 || cls < clsSecret || cls == clsSecret && n < 8 {
 				return false, false
 			}
-			return false, v[0]&0x20 != 0 && !mentionsSecret(v) && strings.IndexAny(v, "._-") < 0
+			return false, v[0]&0x20 != 0 && strings.IndexAny(v, "._- ") < 0
 		}
 		if cls == clsPassword {
 			return n >= 6, ctx != ctxProse || q != 0
 		}
 		// Token fields often hold names: `token: github-app`.
+		if n >= 6 && strings.IndexAny(v, "._- ") < 0 && ctx != ctxProse && (q != 0 || cls == clsSecret) {
+			return n >= 8, true
+		}
 		return n >= 8, (ctx == ctxTight || ctx == ctxFlag) && n >= 6 && !strings.HasSuffix(v, "_KEY") && !strings.HasSuffix(v, "_TOKEN")
 	}
 	if q == 0 && codeish(v) {
@@ -394,7 +456,7 @@ func acceptValue(cls int, v string, q byte, ctx context) (global, ok bool) {
 		if strings.Contains(v, "%s") || strings.Contains(v, "%v") || strings.Contains(v, "%d") || strings.Contains(v, "{}") || strings.IndexAny(v, "<>\\()[]{}|") >= 0 && !passwordLike(v) {
 			return false, false
 		}
-		if cls == clsSecret && n < 8 {
+		if (cls == clsToken || cls == clsSecret) && n < 8 {
 			return false, passwordLike(v) && c&cDigit != 0 && c&(cUpper|cLower) != 0
 		}
 		if classesIn(v)&cAlnum == 0 {
@@ -404,7 +466,7 @@ func acceptValue(cls int, v string, q byte, ctx context) (global, ok bool) {
 	if classesIn(v)&cAlnum == 0 && n < 6 {
 		return false, false
 	}
-	if cls == clsSecret && q == 0 && ctx == ctxLoose && !passwordLike(v) {
+	if (cls == clsToken || cls == clsSecret) && q == 0 && ctx == ctxLoose && !passwordLike(v) {
 		return false, false
 	}
 	return true, true
@@ -434,12 +496,6 @@ func marked(v string) bool {
 	return score(v) > 60 || c&cDigit != 0 && (sym || c&(cUpper|cLower) == cUpper|cLower || len(v) >= 7 && !strings.HasSuffix(v, "32") && !strings.HasSuffix(v, "64")) || sym && len(v) >= 8 && strings.IndexAny(v, "()=<>&%$") < 0
 }
 
-func mentionsSecret(v string) bool {
-	var b [64]byte
-	l := string(lowerInto(b[:0], v))
-	return strings.Contains(l, "pass") || strings.Contains(l, "secret") || strings.Contains(l, "token") || strings.Contains(l, "key") || strings.Contains(l, "auth")
-}
-
 // codeish reports whether an unquoted value is an expression: a call, a member, an index.
 func codeish(v string) bool {
 	k := 0
@@ -457,12 +513,12 @@ func codeish(v string) bool {
 		case class[c]&cDigit != 0:
 			digit = true
 		case class[c]&(cUpper|cLower) != 0 || c == '_':
-		case c == '.' || c == ':' || c == '?' || c == '-' && k+1 < len(v) && v[k+1] == '>':
+		case c == '.' || c == ':' && k+1 < len(v) && (v[k+1] == ':' || v[k-1] == ':') || c == '?' || c == '-' && k+1 < len(v) && v[k+1] == '>':
 			parts++
 		case c == '(' || c == '[' || c == '{':
 			return k > a && (!digit || strings.IndexAny(v[k:], ")]}") > 0 || k == len(v)-1)
 		case c == ',' || c == ';' || c == ')':
-			return parts > 0 || !digit
+			return parts > 0 || !digit && k == len(v)-1
 		default:
 			return false
 		}
@@ -476,7 +532,7 @@ func phrase(cls int, v string, ctx context) bool {
 	if ctx == ctxCode && cls != clsPassword {
 		return false
 	}
-	words, odd, stops, lower, punct := 0, 0, 0, 0, 0
+	words, odd, stops, soft, lower, punct := 0, 0, 0, 0, 0, 0
 	for p := 0; p < len(v); {
 		for p < len(v) && v[p] <= ' ' {
 			p++
@@ -497,9 +553,13 @@ func phrase(cls int, v string, ctx context) bool {
 		}
 		if len(t) < 20 {
 			var b [20]byte
-			if inList(plainWords, string(lowerInto(b[:0], t))) {
+			l := string(lowerInto(b[:0], t))
+			if inList(" the a an is are was be must should your my to for of in on this that these not no use used if it can will with and or by as when after before do does has have you we ", l) {
 				stops++
 				continue
+			}
+			if inList(plainWords, l) {
+				soft++
 			}
 		}
 		if class[w[0]]&cLower != 0 {
@@ -509,11 +569,17 @@ func phrase(cls int, v string, ctx context) bool {
 			odd++
 		}
 	}
+	if words < 4 {
+		stops += soft
+	}
 	if ctx == ctxCode {
 		return stops == 0 && punct == 0 && (odd > 0 && words <= 4 || lower == words && words >= 4 && words <= 24)
 	}
 	if odd > 0 && words <= 6 && stops <= 1 {
 		return true
+	}
+	if ctx == ctxLoose && cls != clsPassword && class[v[0]]&cUpper != 0 {
+		return false // secret:   Manage GitHub secrets
 	}
 	return stops == 0 && punct == 0 && words >= 2 && words <= 24 && (lower == words || words <= 4 && ctx != ctxLoose && ctx != ctxProse)
 }
@@ -523,8 +589,8 @@ func (sc *scanner) isCode() bool {
 	if sc.code == 0 {
 		sc.code = -1
 		s := sc.s
-		if len(s) > 1<<16 {
-			s = s[:1<<16]
+		if len(s) > 1<<14 {
+			s = s[:1<<14]
 		}
 		if len(s) > 60 {
 			n := 0
@@ -559,7 +625,13 @@ func (sc *scanner) word(i int) {
 		b++
 	}
 	sc.keyDone = b
+	if a+8 == b && s[a:b] == "chpasswd" && (b == len(s) || s[b] != ' ') {
+		sc.command(a, b)
+	}
 	if b >= len(s) {
+		if a > 0 && s[a-1] == ' ' && a < b {
+			sc.proseBefore(a, classify(s[a:b]), "password")
+		}
 		return
 	}
 	dashes := 0
@@ -571,11 +643,29 @@ func (sc *scanner) word(i int) {
 		return
 	}
 	next := s[b]
-	if next == ' ' && dashes == 0 && b >= sc.cmdDone && class[s[a]]&cLower != 0 && b-a <= 16 {
+	if next == ' ' && dashes == 0 && (b >= sc.cmdDone || s[a] == 's') && class[s[a]]&(cLower|cDigit) != 0 && b-a <= 16 {
 		sc.command(a, b)
 	}
 	// Leave quickly unless something that can be a value follows.
 	switch next {
+	case '<':
+		if !after(s, b, "</") && !after(s, b, "<<") {
+			return
+		}
+	case '.', ')':
+		if next == '.' && after(s, b, ".*") && b+2 < len(s) { // a search pattern: password.*x
+			if cls := classify(s[a:b]); cls >= clsToken {
+				sc.value(b+2, cls, s[a:b], ctxTight, kindOf(cls, s[a:b]))
+			}
+			return
+		}
+		if next == ')' && b-a <= 20 {
+			sc.sqlValues(a, b, classify(s[a:b]))
+		}
+		if a > 0 && s[a-1] == ' ' {
+			sc.proseBefore(a, classify(s[a:b]), "password")
+		}
+		return
 	case '=', ':', '"', '\'', '\\', ']', '>', '|', '`', '*', ',', '(', 0xc3, '\n', '\r', '%', ';', '\t', '}', '!':
 	case ' ':
 	default:
@@ -597,9 +687,23 @@ func (sc *scanner) word(i int) {
 	if cls == clsNone && next == '=' && a > 0 && (s[a-1] == '&' || s[a-1] == '?') && (strings.EqualFold(name, "sig") || strings.HasSuffix(name, "ignature")) {
 		cls = clsWeak
 	}
+	if next == '(' || next == '=' && b+1 < len(s) && s[b+1] == '(' {
+		sc.credentialCall(name, b)
+	}
 	if cls == clsNone {
 		sc.special(a, b, name)
 		return
+	}
+	if a > 3 && s[a-1] == ' ' {
+		if cls == clsWeak && len(name) <= 4 && name[0]|0x20 == 'k' && secretKeyWord(s[max(0, a-14):a-1]) {
+			cls, name = clsSecret, "api key"
+		}
+		if next == ' ' || next == '\n' || next == ',' {
+			sc.proseBefore(a, cls, kindOf(cls, name))
+		}
+	}
+	if (name == "PWD" || name == "OLDPWD") && (a == 0 || s[a-1] != ';') && (next != '=' || b+2 >= len(s) || strings.IndexByte("/$.~\"'`{", s[b+1]) >= 0 || s[b+2] == ':') {
+		return // the working directory, but for ODBC strings
 	}
 	if name == "PASS" && next == ':' && b+1 < len(s) && s[b+1] == ' ' {
 		return // test output
@@ -616,6 +720,12 @@ func (sc *scanner) word(i int) {
 	sc.key(a, b, cls, name)
 }
 
+// secretKeyWord reports whether before ends in a word that makes "key" a secret one.
+func secretKeyWord(before string) bool {
+	w := before[strings.LastIndexAny(before, " \n\t\"'(*")+1:]
+	return len(w) >= 3 && inList(" leaked hardcoded shared pre-shared radius-server api access secret private signing encryption license licence auth ssh master service account deploy admin app application ", string(lowerInto(nil, w)))
+}
+
 // special handles words that are not names of secrets themselves.
 func (sc *scanner) special(a, b int, name string) {
 	s := sc.s
@@ -626,6 +736,10 @@ func (sc *scanner) special(a, b int, name string) {
 		}
 		k := strings.IndexByte(s[b:min(len(s), b+80)], '\'')
 		if k > 0 && strings.IndexByte(s[b:b+k], ';') < 0 {
+			sc.value(b+k, clsPassword, name, ctxData, "password")
+		}
+	case "SecureString", "ConvertTo-SecureString", "securestring", "convertto-securestring": // PowerShell
+		if k := strings.IndexAny(s[b:min(len(s), b+40)], "'\"\n|;)"); k > 0 && isQuote(s[b+k]) {
 			sc.value(b+k, clsPassword, name, ctxData, "password")
 		}
 	case "send": // expect scripts: send "x\r"
@@ -715,6 +829,15 @@ func (sc *scanner) key(a, b, cls int, name string) {
 	if a > 0 {
 		before = s[a-1]
 	}
+	if before == '$' { // PHP and PowerShell assign to $password; elsewhere it is a reference
+		k := b
+		for k < n && s[k] == ' ' {
+			k++
+		}
+		if k+1 < n && (s[k] == '=' && s[k+1] != '=' || after(s, k, "==") && k+3 < n && (isQuote(s[k+3]) || isQuote(s[k+2]))) {
+			before = ' '
+		}
+	}
 	if before == '$' || before == '{' && a > 1 && s[a-2] == '$' || before == '%' {
 		// ${PASSWORD:-default}
 		if before == '{' && b+2 < n && s[b] == ':' && (s[b+1] == '-' || s[b+1] == '=') {
@@ -798,6 +921,11 @@ func (sc *scanner) key(a, b, cls int, name string) {
 	case '<':
 		if q+1 < n && s[q+1] == '-' {
 			q += 2
+		} else if after(s, q, "<<") {
+			break // NAME<<EOF, below
+		} else if after(s, q, "</") { // <name>db.password</name><value>x</value>
+			sc.sibling(a, q, cls, kind)
+			return
 		} else {
 			return
 		}
@@ -813,14 +941,19 @@ func (sc *scanner) key(a, b, cls int, name string) {
 		sc.table(a, b, cls, kind)
 		return
 	case ',', ';', '\n', '\r', '\t':
-		if quoted && c == ',' && callBefore(s, a) {
+		if c == ',' && !quoted && !spaced {
+			sc.sqlValues(a, b, cls)
+		}
+		if quoted && c == ',' && (before == '-' || callBefore(s, a)) {
 			q++
 			for q < n && s[q] == ' ' {
 				q++
 			}
 			if q < n && isQuote(s[q]) {
 				v := sc.extract(q, ctxCode)
-				if v.ok && passwordLike(v.val) && classesIn(v.val)&cDigit != 0 {
+				if before == '-' && v.ok && s[q+1] != '-' {
+					sc.accept(v, cls, ctxFlag, kind)
+				} else if v.ok && passwordLike(v.val) && classesIn(v.val)&cDigit != 0 {
 					sc.accept(v, cls, ctxCode, kind)
 				}
 			}
@@ -828,12 +961,27 @@ func (sc *scanner) key(a, b, cls int, name string) {
 		}
 		sc.table(a, b, cls, kind)
 		sc.sibling(a, q, cls, kind)
-		if c == '\n' && before == '\n' && cls >= clsSecret && q+1 < n {
+		if c == '\n' && before == '\n' && cls >= clsToken && q+1 < n {
 			sc.nextLine(q+1, cls, kind)
 		}
 		return
+	case '-', 0xe2: // password - x, password -> x, password → x
+		if !spaced || cls < clsToken {
+			return
+		}
+		for _, w := range [...]string{"- ", "-> ", "--> ", "→ ", "– ", "— ", "=> ", "│ "} {
+			if after(s, q, w) {
+				sc.loose(q+len(w), cls, kind)
+				return
+			}
+		}
+		return
 	case '(':
-		if q+1 < n && isQuote(s[q+1]) && cls >= clsSecret {
+		if spaced && cls >= clsToken && !sc.isCode() {
+			sc.loose(q+1, cls, kind)
+			return
+		}
+		if q+1 < n && isQuote(s[q+1]) && cls >= clsToken {
 			v := sc.extract(q+1, ctxCode)
 			if v.ok && !(v.e+2 < n && s[v.e+1] == ',') && strings.IndexByte(v.val, ' ') < 0 && (passwordLike(v.val) || cls == clsPassword) && !strings.HasSuffix(v.val, ":") {
 				sc.accept(v, cls, ctxCode, kind)
@@ -843,8 +991,11 @@ func (sc *scanner) key(a, b, cls int, name string) {
 	default:
 		if quoted {
 			sc.sibling(a, q, cls, kind)
+			if before != '`' {
+				return
+			}
 		}
-		if cls >= clsSecret && spaced {
+		if cls >= clsToken && spaced {
 			sc.prose(a, q, cls, kind, name)
 		}
 		return
@@ -860,17 +1011,25 @@ func (sc *scanner) key(a, b, cls int, name string) {
 	if r > q && ctx == ctxTight {
 		ctx = ctxLoose
 	}
+	if after(s, r, "string(") { // PHP var_dump: string(7) "x"
+		if k := strings.Index(s[r:min(n, r+16)], ") \""); k > 0 {
+			r += k + 2
+		}
+	}
+	if !quoted && isQuote(s[r]) && s[r-1] == '=' && openQuote(s, a) == s[r] {
+		return // "password=" + x: the quote closes the string that the name is in
+	}
 	if s[r] == '\n' || s[r] == '\r' {
 		if s[r] == '\r' {
 			r++
 		}
-		if cls >= clsSecret && r+1 < n {
+		if cls >= clsToken && r+1 < n {
 			sc.nextLine(r+1, cls, kind)
 		}
 		return
 	}
 	if (s[r] == '|' || s[r] == '>') && r+1 < n && strings.IndexByte("\n\r-+ ", s[r+1]) >= 0 {
-		if k := strings.IndexByte(s[r:min(n, r+20)], '\n'); k > 0 && cls >= clsSecret {
+		if k := strings.IndexByte(s[r:min(n, r+20)], '\n'); k > 0 && cls >= clsToken {
 			sc.block(r+k+1, a, cls, kind)
 		}
 		return
@@ -931,6 +1090,11 @@ func nameInQuotes(s string, a int) bool {
 }
 
 func callBefore(s string, a int) bool {
+	for k := 0; k < 60 && a > 1 && s[a-1] == '.'; k++ { // "javax.net.ssl.keyStorePassword"
+		for a--; a > 0 && k < 60 && class[s[a-1]]&cIdent != 0; k++ {
+			a--
+		}
+	}
 	p := a - 1
 	for p >= 0 && a-p < 4 && (isQuote(s[p]) || s[p] == '\\' || s[p] == ' ') {
 		p--
@@ -939,7 +1103,10 @@ func callBefore(s string, a int) bool {
 }
 
 // inString reports whether position a is inside a double or single quoted string on its line.
-func inString(s string, a int) bool {
+func inString(s string, a int) bool { return openQuote(s, a) != 0 }
+
+// openQuote returns the quote of that string, or 0.
+func openQuote(s string, a int) byte {
 	var q byte
 	p := a
 	for p > 0 && a-p < 300 && s[p-1] != '\n' {
@@ -955,7 +1122,7 @@ func inString(s string, a int) bool {
 			q = 0
 		}
 	}
-	return q != 0
+	return q
 }
 
 // shellAssign recognises NAME=value at the start of a command.
@@ -993,7 +1160,13 @@ func (sc *scanner) value(p, cls int, name string, ctx context, kind string) {
 		for e < len(s) && e-v.e < 300 && s[e] != '\n' && s[e] != '\r' && class[s[e]] != 0 && !isQuote(s[e]) && s[e] != '\\' {
 			e++
 		}
-		line := strings.TrimRight(s[v.s:e], " \t")
+		line := s[v.s:e]
+		for _, c := range [...]string{" #", " //", " ;"} {
+			if k := strings.Index(line, c); k > 0 {
+				line = line[:k]
+			}
+		}
+		line = strings.TrimRight(line, " \t")
 		if len(line) > len(v.val) {
 			if _, ok := acceptValue(cls, line, 0, ctx); ok && phrase(cls, line, ctx) && (cls == clsPassword || strings.Contains(kind+name, "nemonic") || strings.Contains(name, "phrase")) {
 				v.e, v.val = v.s+len(line), line
@@ -1140,7 +1313,7 @@ func (sc *scanner) extract(p int, ctx context) (v found) {
 					v.s, v.e = open, y+1
 				}
 				x = y + 1
-			case class[c]&cTok != 0 && ctx != ctxCode && (ctx == ctxTight || ctx == ctxFlag):
+			case class[c]&cTok != 0 && !after(s, x, "/>") && (ctx == ctxTight || ctx == ctxFlag):
 				y := x
 				for y < n && class[s[y]]&cTok != 0 {
 					y++
@@ -1362,7 +1535,7 @@ func (sc *scanner) nextLine(p, cls int, kind string) {
 	}
 	v := strings.TrimRight(s[p:e], " ")
 	t := strings.Trim(v, `"'`)
-	if len(t) < 5 || strings.IndexAny(t, " (){}<>=") >= 0 || !passwordLike(t) || sc.isCode() && !weakRandom(t) || strings.HasSuffix(t, ":") || strings.Contains(t, ": ") {
+	if len(t) < 5 || classesIn(t)&cDigit == 0 && score(t) < 60 || strings.IndexAny(t, " (){}<>=") >= 0 || !passwordLike(t) || sc.isCode() && !weakRandom(t) || strings.HasSuffix(t, ":") || strings.Contains(t, ": ") {
 		return
 	}
 	if g, ok := acceptValue(cls, t, '"', ctxLoose); ok {
@@ -1477,13 +1650,13 @@ func (sc *scanner) element(a, q, cls int, kind string, before byte) {
 // variable "db_password" { default = "V" }.
 func (sc *scanner) sibling(a, q, cls int, kind string) {
 	s := sc.s
-	if cls < clsSecret {
+	if cls < clsToken {
 		return
 	}
 	left := s[max(0, a-24):a]
 	var buf [24]byte
 	l := string(lowerInto(buf[:0], left))
-	if !strings.Contains(l, "name") && !strings.Contains(l, "key") && !strings.Contains(l, "variable") && !strings.Contains(l, "id") && !strings.Contains(l, "var") {
+	if !strings.Contains(l, "name") && !strings.Contains(l, "key") && !strings.Contains(l, "variable") && !strings.Contains(l, "output") && !strings.Contains(l, "id") && !strings.Contains(l, "var") {
 		return
 	}
 	win := s[q:min(len(s), q+240)]
@@ -1503,7 +1676,7 @@ func (sc *scanner) sibling(a, q, cls int, kind string) {
 		case strings.HasPrefix(t, "default"):
 			w = 7
 		}
-		if w == 0 || isAlnum(win[at-1]) {
+		if w == 0 || at > 0 && isAlnum(win[at-1]) {
 			at++
 			continue
 		}
@@ -1549,7 +1722,7 @@ func (sc *scanner) cell(p, cls int, kind string) {
 // table reads the column under a CSV or table heading.
 func (sc *scanner) table(a, b, cls int, kind string) {
 	s := sc.s
-	if cls < clsSecret || sc.isCode() {
+	if cls < clsToken || sc.isCode() {
 		return
 	}
 	ls := a
@@ -1579,11 +1752,21 @@ func (sc *scanner) table(a, b, cls int, kind string) {
 			return
 		}
 	}
+	if ls != sc.tableHead {
+		if ls < sc.tableEnd {
+			return
+		}
+		sc.tableHead, sc.tableCols = ls, 0
+	}
+	if sc.tableCols++; sc.tableCols > 8 {
+		return
+	}
 	col := strings.Count(s[ls:a], string(sep))
 	cols := strings.Count(head, string(sep)) + 1
 	for p, rows := le+1, 0; p < len(s) && rows < 1000; rows++ {
 		e := p + strings.IndexByte(s[p:min(len(s), p+2048)]+"\n", '\n')
 		row := strings.TrimRight(s[p:e], "\r")
+		sc.tableEnd = e
 		if strings.Count(row, string(sep))+1 != cols || strings.Contains(row, "(") {
 			return
 		}
@@ -1607,16 +1790,23 @@ func (sc *scanner) table(a, b, cls int, kind string) {
 // prose handles names followed by a space: "password is x", "password x", ENV PASSWORD x.
 func (sc *scanner) prose(a, q, cls int, kind, name string) {
 	s := sc.s
-	if s[q] == '=' || s[q] == ':' || s[q] == '&' || s[q] == '|' {
+	if s[q] == '=' || s[q] == ':' || s[q] == '&' || s[q] == '|' || sc.depth == 3 || a > 0 && s[a-1] == '/' {
 		return
 	}
-	// The value may stand before: "use x as the password", "x is the password".
-	if cls >= clsSecret {
-		sc.proseBefore(a, cls, kind)
+	if a > 3 && (after(s, a-3, "-e ") || a > 6 && after(s, a-6, "--env ")) {
+		return // docker run -e PASSWORD image
 	}
+	if name == "secret" || name == "secrets" { // kubectl get secret name
+		w := s[max(0, a-12):a]
+		for _, x := range [...]string{"get ", "describe ", "delete ", "edit ", "patch ", "create ", "apply ", "label ", "annotate "} {
+			if strings.HasSuffix(w, x) {
+				return
+			}
+		}
+	}
+	bare := len(name) <= 6 && (strings.EqualFold(name, "pass") || strings.EqualFold(name, "passes") || strings.EqualFold(name, "passed")) // mostly the verb
 	if isQuote(s[q]) {
 		v := sc.extract(q, ctxData)
-		bare := strings.HasPrefix(strings.ToLower(name), "pass") && len(name) <= 6 // "pass 'x'" is mostly the verb
 		if v.ok && (cls == clsPassword && !sc.isCode() && !bare || passwordLike(v.val) && !(bare && strings.IndexByte(v.val, '=') > 0)) && strings.IndexByte(v.val, ' ') < 0 {
 			ctx := ctxProse
 			if sc.isCode() {
@@ -1626,6 +1816,7 @@ func (sc *scanner) prose(a, q, cls int, kind, name string) {
 		}
 		return
 	}
+	digit := func(v string) bool { return !bare || classesIn(v)&cDigit != 0 }
 	conf := false // NAME value, by position: a configuration line or a set command
 	ls := a
 	for ls > 0 && s[ls-1] != '\n' && a-ls < 200 {
@@ -1637,12 +1828,19 @@ func (sc *scanner) prose(a, q, cls int, kind, name string) {
 		for e < len(s) && class[s[e]]&cBreak == 0 {
 			e++
 		}
-		conf = !sc.isCode() && (e == len(s) || s[e] == '\n' || s[e] == '\r' || pre == "ENV")
+		conf = !sc.isCode() && !strings.HasSuffix(name, "words") && (e == len(s) || s[e] == '\n' || s[e] == '\r' || pre == "ENV")
 	} else {
 		w := pre[strings.LastIndexAny(pre, " \t")+1:]
 		conf = w == "set" || w == "setx" || w == "SET" || w == "put" || strings.Contains(pre, "login ") && strings.Contains(pre, "machine ")
 	}
 	p := q
+	prev := false                                  // the word before links the name to a value
+	if name == "PASSWORD" && after(s, q, "FOR ") { // SQL: SET PASSWORD FOR 'a'@'b' = 'x'
+		if k := strings.Index(s[q:min(len(s), q+120)], "= "); k > 0 {
+			sc.value(q+k+2, cls, name, ctxData, kind)
+		}
+		return
+	}
 	for words := 0; words < 8 && p < len(s) && p-q < 100; words++ {
 		e := p
 		for e < len(s) && class[s[e]]&cBreak == 0 {
@@ -1653,18 +1851,31 @@ func (sc *scanner) prose(a, q, cls int, kind, name string) {
 		if t == "" {
 			return
 		}
+		if w[len(w)-1] == ':' {
+			// "password for admin: x"
+			if e < len(s) && s[e] == ' ' && !sc.isCode() {
+				sc.value(e+1, cls, name, ctxLoose, kind)
+			}
+			return
+		}
 		link := false
 		switch t {
-		case "is", "was", "be", "to", "=", "are", "as", "set", "now", "changed", "currently", "still", "called", "equals", "being":
+		case "is", "was", "be", "to", "=", "are", "as", "set", "now", "changed", "currently", "still", "called", "equals", "being", "with", "ist", "es", "est", "jest":
 			link = true
 		}
 		if !link && !inList(plainWords, t) {
 			t = strings.Trim(t, "*")
+			if conf && words < 3 && strings.HasPrefix(t, "--") || len(t) == 1 && t[0] >= '0' && t[0] <= '9' { // rootpw --plaintext x, password 7 x
+				for p = e; p < len(s) && s[p] == ' '; p++ {
+				}
+				prev = true
+				continue
+			}
 			if t == "" || t[0] == '-' || t[0] == '[' || strings.EqualFold(name, "pass") && strings.IndexByte(t, '=') > 0 {
 				return
 			}
-			if passwordLike(t) && len(t) >= 6 || conf && words == 0 && cls == clsPassword && len(t) >= 4 {
-				if words > 0 && !linked(s[q:p]) {
+			if passwordLike(t) && len(t) >= 6 && digit(t) || conf && words == 0 && cls == clsPassword && len(t) >= 4 {
+				if words > 0 && !prev && !(linked(s[q:p]) && words < 3) {
 					return
 				}
 				p += strings.Index(w, t)
@@ -1680,21 +1891,12 @@ func (sc *scanner) prose(a, q, cls int, kind, name string) {
 				return
 			}
 			// "the password is swordfish." at the end of a sentence
-			if words > 0 && cls == clsPassword && linked(s[q:p]) && (e == len(s) || s[e] == '\n' || w != t) && letters(t) && len(t) >= 5 && !sc.isCode() && !participle(t) {
+			if words > 0 && cls == clsPassword && !bare && linkedIs(s[q:p]) && name[len(name)-1] != 's' && (e == len(s) || s[e] == '\n' || w != t) && letters(t) && len(t) >= 5 && !sc.isCode() && !participle(t) {
 				sc.add(p, p+len(t), kind, len(t) >= 7)
 				return
 			}
-			if words > 0 && linked(s[q:p]) {
-				return
-			}
 		}
-		if w[len(w)-1] == ':' {
-			// "password for admin: x"
-			if e < len(s) && s[e] == ' ' && !sc.isCode() {
-				sc.value(e+1, cls, name, ctxLoose, kind)
-			}
-			return
-		}
+		prev = link
 		if strings.IndexByte(".;?", w[len(w)-1]) >= 0 || e >= len(s) || s[e] == '\n' {
 			return
 		}
@@ -1704,7 +1906,7 @@ func (sc *scanner) prose(a, q, cls int, kind, name string) {
 		}
 		if p < len(s) && isQuote(s[p]) && (link || words > 0 && linked(s[q:p])) {
 			v := sc.extract(p, ctxData)
-			if v.ok && strings.IndexByte(v.val, ' ') < 0 {
+			if v.ok && strings.IndexByte(v.val, ' ') < 0 && digit(v.val) {
 				sc.accept(v, cls, ctxProse, kind)
 			}
 			return
@@ -1712,8 +1914,16 @@ func (sc *scanner) prose(a, q, cls int, kind, name string) {
 	}
 }
 
+// loose takes the next word if it looks like a password.
+func (sc *scanner) loose(p, cls int, kind string) {
+	v := sc.extract(p, ctxProse)
+	if v.ok && passwordLike(v.val) && classesIn(v.val)&cDigit != 0 && len(v.val) >= 6 && strings.IndexAny(v.val, " (){}<>/") < 0 && !sc.isCode() {
+		sc.accept(v, cls, ctxProse, kind)
+	}
+}
+
 func linked(s string) bool {
-	for _, w := range [...]string{"is ", "was ", "to ", "be ", "= ", "as "} {
+	for _, w := range [...]string{"is ", "with ", "was ", "to ", "be ", "= ", "as ", "ist ", "es ", "est ", "jest "} {
 		if strings.HasPrefix(s, w) || strings.Contains(s, " "+w) {
 			return true
 		}
@@ -1721,12 +1931,20 @@ func linked(s string) bool {
 	return false
 }
 
+func linkedIs(s string) bool {
+	return strings.HasPrefix(s, "is ") || strings.HasPrefix(s, "was ") || strings.Contains(s, " is ") || strings.Contains(s, " was ")
+}
+
 func participle(w string) bool {
 	return strings.HasSuffix(w, "ed") || strings.HasSuffix(w, "ing") || strings.HasSuffix(w, "able") || strings.HasSuffix(w, "ly") || strings.HasSuffix(w, "ible") || strings.HasSuffix(w, "sensitive")
 }
 
+// proseBefore takes the value from "use x as the password" and "x is the password".
 func (sc *scanner) proseBefore(a, cls int, kind string) {
 	s := sc.s
+	if cls < clsToken {
+		return
+	}
 	p := a
 	for k := 0; k < 4; k++ {
 		for p > 0 && s[p-1] == ' ' && a-p < 60 {
@@ -1749,10 +1967,14 @@ func (sc *scanner) proseBefore(a, cls int, kind string) {
 			for p > 0 && class[s[p-1]]&cBreak == 0 && e-p < 200 {
 				p--
 			}
+			for p < e && isQuote(s[p]) {
+				p++
+			}
 			v := s[p:e]
-			if passwordLike(v) && len(v) >= 6 && !codeish(v) && strings.IndexAny(v, "()<>{}/\\") < 0 {
-				if g, ok := acceptValue(cls, v, 0, ctxProse); ok {
-					sc.add(p, e, kind, g)
+			word := w == "as" && cls >= clsSecret && len(v) >= 6 && letters(v) && !commonWord(v) && !participle(v) && !sc.isCode()
+			if (passwordLike(v) || word) && len(v) >= 6 && !codeish(v) && strings.IndexAny(v, "()<>{}/\\") < 0 {
+				if g, ok := acceptValue(cls, v, '"', ctxProse); ok {
+					sc.add(p, e, kind, g && marked(v))
 				}
 			}
 			return

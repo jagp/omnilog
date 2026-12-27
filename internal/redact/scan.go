@@ -33,6 +33,14 @@ type scanner struct {
 	cmdDone     int  // command lines before this are dealt with
 	urlDone     int
 	symDone     int
+	joins       [][2]int // quotes and signs between two pieces of what may be one token
+	tableHead   int      // start of the last table heading, how often it was used, and
+	tableCols   int      // where its rows end
+	tableEnd    int
+	safe        [][2]int // parts that are not secret, whatever they look like
+	seedDone    int      // words before this were looked at for seed phrases
+	passLines   bool     // may hold host:port:db:user:password lines
+	kube        bool     // may hold a Kubernetes Secret
 }
 
 func (sc *scanner) add(s, e int, kind string, global bool) {
@@ -42,10 +50,10 @@ func (sc *scanner) add(s, e int, kind string, global bool) {
 }
 
 // triggers are three letters from every word that can announce a secret or name a tool
-// that takes one, chosen to be rare in other words. '-' and 'm' count as the same letter.
-const triggers = "pas pwd psw sec key tok aut cre coo ses sig pin otp cvv cvc jwt mfa bea asi mne cov " +
+// that takes one, chosen to be rare in other words. '-' and 'm' count as the same letter, '`' and space too.
+const triggers = "pas pwd psw psk sec key tok aut cre coo ses sig pin otp cvv cvc jwt mfa bea asi mne cov " +
 	"sen nnw ras two aro lav otd mdp mmu tif lic " + // senha kennwort contrasena wachtwoord parola clave motdepasse, community, identified, licence
-	"cur sql iad smc ssh cke odm lda nss zip ngo smb tpa sud chp vau rad rmo abb wpa bcp ipm elm az` twi cra sko gct snm xh` ttp osq inf rar "
+	"cur gin rgo ctl sql iad smc ssh cke odm lda nss zip ngo smb tpa sud chp vau rad rmo abb wpa bcp ipm elm `az twi cra sko gct snm xh` ttp osq inf rar `7z "
 
 // scan fills sc.spans, in one pass over the text and a few rare extra ones.
 func (sc *scanner) scan() {
@@ -53,6 +61,7 @@ func (sc *scanner) scan() {
 	s := sc.s
 	n := len(s)
 	var roll uint32
+	words, wordEnd := 0, 0 // short lower-case words in a row, and where the last one ends
 	for i := 0; i < n; {
 		cl := class[s[i]]
 		if cl&cTok == 0 {
@@ -73,15 +82,32 @@ func (sc *scanner) scan() {
 				j++
 			}
 		} else {
-			for j < n && class[s[j]]&cTok != 0 {
+			all := cl
+			for j < n {
+				c := class[s[j]]
+				if c&cTok == 0 {
+					break
+				}
+				all |= c
 				roll = roll<<5 | uint32(s[j]&31)
 				if k := roll & 0x7fff; trigram[k>>6]&(1<<(k&63)) != 0 {
 					sc.word(max(j-2, 0))
 				}
 				j++
 			}
-			if j < n && (s[j] == '=' || s[j] == ':' || s[j] == '"' || s[j] == '\'') && j-i >= 2 && s[j-1]|0x20 == 'w' && s[j-2]|0x20 == 'p' {
+			if j < n && (s[j] == '=' || s[j] == ':' || s[j] == ' ' || s[j] == '"' || s[j] == '\'') && j-i >= 2 && (s[j-1]|0x20 == 'w' && s[j-2]|0x20 == 'p' || s[j-1] == 'T' && s[j-2] == 'A' && j-i >= 3 && s[j-3] == 'P') {
 				sc.word(j - 2)
+			}
+			if all&(cUpper|cDigit) == 0 && j-i >= 3 && j-i <= 8 && cl&cLower != 0 {
+				if i-wordEnd > 6 {
+					words = 0
+				}
+				wordEnd = j
+				if words++; words >= 12 && j > sc.seedDone {
+					sc.phrases(max(sc.seedDone, j-160), j)
+				}
+			} else if all&(cUpper|cLower) != 0 {
+				words = 0
 			}
 		}
 		if j-i >= 10 {
@@ -94,9 +120,16 @@ func (sc *scanner) scan() {
 	}
 	if !sc.lite && sc.depth < 3 {
 		sc.joined()
-		sc.phrases()
-		sc.pgpass()
-		sc.kubeSecrets()
+		if len(s) <= 1<<14 && sc.depth == 0 {
+			sc.short()
+		}
+		if sc.passLines {
+			sc.pgpass()
+		}
+		if sc.kube {
+			sc.kubeSecrets()
+			sc.kubeJSON()
+		}
 	}
 }
 
@@ -120,6 +153,17 @@ func (sc *scanner) run(i, j int) int {
 	if j-i >= 48 && j < len(s) && (s[j] == '\n' || s[j] == '\r') {
 		if e := sc.wrapped(i, j); e > 0 {
 			return e
+		}
+	}
+	for q := i; q > 1 && s[q-1] == '.' && i-q < 12; { // SG.xxx, dp.pt.xxx
+		q--
+		for q > 0 && class[s[q-1]]&cIdent != 0 && i-q < 12 {
+			q--
+		}
+		if len(prefixAt[s[q]]) > 0 {
+			if e := sc.format(q, j); e > 0 {
+				return e
+			}
 		}
 	}
 	for p := i; p < j-6; {
@@ -148,7 +192,27 @@ func (sc *scanner) stop(i int) int {
 	switch c := s[i]; c {
 	case '[':
 		return placeholderEnd(s, i)
+	case '"', '\'', '\\':
+		if !sc.lite && i > 0 && (class[s[i-1]]&cTok != 0 || s[i-1] == '=' || s[i-1] == '.') {
+			if k := len(sc.joins); k > 0 && sc.joins[k-1][1] > i {
+				return 0
+			}
+			if e := joinEnd(s, i, len(s) <= 1<<14); e > 0 && e < len(s) && (class[s[e]]&cTok != 0 || s[e] == '=' || s[e] == '.') {
+				sc.joins = append(sc.joins, [2]int{i, e})
+			}
+		}
+		return 0
 	case ':':
+		if k := i + 1; k < len(s) {
+			switch s[k] {
+			case '*', '5':
+				sc.passLines = sc.passLines || after(s, k, "*:") || after(s, k, "5432:")
+			case ' ', '"':
+				if i >= 5 && (after(s, k, " Secret") && s[i-4:i] == "kind" || s[i-5:i] == `kind"` && (after(s, k, ` "Secret"`) || after(s, k, `"Secret"`))) {
+					sc.kube = true
+				}
+			}
+		}
 		if i+3 < len(s) && s[i+1] == '/' && s[i+2] == '/' && i >= sc.urlDone {
 			sc.url(i)
 		}
@@ -170,11 +234,22 @@ func (sc *scanner) stop(i int) int {
 			}
 		}
 		return 0
+	case 0xc5:
+		if i >= 3 && s[i-3:i] == "has" && after(s, i, "ło") {
+			sc.key(i-3, i+3, clsPassword, "password")
+		}
+		return 0
 	case 0xe5, 0xe3, 0xd0:
 		if !sc.lite {
 			for _, w := range [...]string{"密码", "密碼", "口令", "密钥", "パスワード", "пароль", "Пароль"} {
 				if strings.HasPrefix(s[i:], w) {
-					sc.key(i, i+len(w), clsPassword, "password")
+					b := i + len(w)
+					for _, l := range [...]string{"：", "是", "为", "は"} {
+						if after(s, b, l) {
+							sc.value(b+len(l), clsPassword, "password", ctxLoose, "password")
+						}
+					}
+					sc.key(i, b, clsPassword, "password")
 					break
 				}
 			}
@@ -242,7 +317,7 @@ func (sc *scanner) url(i int) {
 	if len(name) >= 16 && weakRandom(name) && !isRef(name, 0) {
 		sc.add(a, a+colon, "url-credential", true)
 	}
-	if len(pw) < 2 || isRef(pw, 0) || isRef(name, 0) && wordy(pw) {
+	if len(pw) < 2 || isRef(pw, 0) || name != "" && isRef(name, 0) && wordy(pw) {
 		return
 	}
 	switch strings.ToLower(pw) {
@@ -340,7 +415,7 @@ func strongPassword(v string) bool {
 		return false
 	}
 	if strings.IndexByte(v, '@') >= 0 { // mail addresses, name@version
-		if k := strings.LastIndexByte(v, '@'); kinds == 1 && strings.IndexByte(v[k:], '.') > 0 || syms == 1 && k > 0 && wordy(v[:k]) && wordy(v[k+1:]) && k < len(v)-4 {
+		if k := strings.LastIndexByte(v, '@'); kinds == 1 && syms == 1 && (strings.IndexByte(v[:k], '.') > 0 || strings.IndexByte(v[:k], '_') > 0) || kinds == 1 && strings.IndexByte(v[k:], '.') > 0 || syms == 1 && k > 0 && wordy(v[:k]) && wordy(v[k+1:]) && k < len(v)-4 {
 			return false
 		}
 	}
@@ -366,63 +441,30 @@ func strongPassword(v string) bool {
 	if inner == 0 && (last == '!' || last == '#' || last == '@' || last == '$' || last == '%' || last == '*') && strings.IndexAny(v, "=.") < 0 {
 		return class[v[len(v)-2]]&cDigit != 0
 	}
+	if turns*3 >= len(v) && len(v) >= 12 && strings.IndexByte(v, '=') < 0 {
+		var b [72]byte
+		k := b[:0]
+		for i := 0; i < len(v) && len(k) < len(b); i++ {
+			if isAlnum(v[i]) {
+				k = append(k, v[i])
+			}
+		}
+		if score(string(k)) > 72 {
+			return true
+		}
+	}
 	return syms <= 3 && turns*2 >= len(v) && strings.IndexAny(v, "=") < 0
 }
 
 // joined finds secrets that quoting or concatenation splits in two: "sk-""abc",
 // 'sk-' + 'abc', s"k-"abc, a backslash at the end of a line.
 func (sc *scanner) joined() {
-	s := sc.s
-	command := len(s) <= 1<<14
-	var starts, ends []int // each join removes s[starts[k]:ends[k]]
-	tok := func(i int) bool { return i >= 0 && i < len(s) && (class[s[i]]&cTok != 0 || s[i] == '=' || s[i] == '.') }
-	flush := func() {
-		if len(starts) == 0 {
-			return
+	for from, k := 0, 1; k <= len(sc.joins); k++ {
+		if k == len(sc.joins) || sc.joins[k][0]-sc.joins[k-1][1] > 160 || k-from > 400 {
+			sc.window(sc.joins[from:k])
+			from = k
 		}
-		sc.window(starts, ends)
-		starts, ends = starts[:0], ends[:0]
 	}
-	done := 0
-	for i := 0; i < len(s); {
-		var k int
-		if command {
-			k = strings.IndexAny(s[i:], "\"'\\")
-		} else {
-			k = indexQuote(s[i:])
-		}
-		if k < 0 {
-			break
-		}
-		i += k
-		if i < done {
-			i = done
-			continue
-		}
-		e := joinEnd(s, i, command)
-		if e == 0 || !tok(i-1) || !tok(e) {
-			i++
-			continue
-		}
-		if n := len(starts); n > 0 && (i-ends[n-1] > 160 || n > 400) {
-			flush()
-		}
-		starts, ends = append(starts, i), append(ends, e)
-		done = e
-		i = e
-	}
-	flush()
-}
-
-func indexQuote(s string) int {
-	a := strings.IndexByte(s, '"')
-	if a >= 0 {
-		s = s[:a]
-	}
-	if b := strings.IndexByte(s, '\''); b >= 0 {
-		return b
-	}
-	return a
 }
 
 // joinEnd returns the end of a join that starts at i, or 0.
@@ -442,13 +484,13 @@ func joinEnd(s string, i int, command bool) int {
 		return j + 1
 	}
 	k := j
-	for k < len(s) && k-j < 40 && s[k] <= ' ' {
+	for k < len(s) && k-j < 40 && (s[k] <= ' ' || s[k] == '\\' && k+1 < len(s) && s[k+1] <= ' ') {
 		k++
 	}
 	if k < len(s) && (s[k] == '+' || s[k] == '.' || s[k] == '&' || s[k] == '~') || k > j && k < len(s) && (s[k] == '"' || s[k] == '\'') && strings.IndexByte(s[j:k], '\n') >= 0 {
 		if s[k] != '"' && s[k] != '\'' {
 			k++
-			for k < len(s) && k-j < 80 && (s[k] <= ' ') {
+			for k < len(s) && k-j < 80 && (s[k] <= ' ' || s[k] == '\\' && k+1 < len(s) && s[k+1] <= ' ') {
 				k++
 			}
 		}
@@ -464,24 +506,24 @@ func joinEnd(s string, i int, command bool) int {
 }
 
 // window scans the text around some joins with the joins taken out.
-func (sc *scanner) window(starts, ends []int) {
+func (sc *scanner) window(joins [][2]int) {
 	s := sc.s
-	a := max(0, starts[0]-100)
-	for x := starts[0] - 1; x > a; x-- {
+	a := max(0, joins[0][0]-100)
+	for x := joins[0][0] - 1; x > a; x-- {
 		if s[x] == '\n' {
 			a = x + 1
 		}
 	}
-	z := min(len(s), ends[len(ends)-1]+120)
+	z := min(len(s), joins[len(joins)-1][1]+120)
 	var b strings.Builder
 	var pos []int // pos[k]: where the k-th kept piece starts in the text and in b
 	at := a
-	for k := range starts {
-		if starts[k] > at {
+	for _, j := range joins {
+		if j[0] > at {
 			pos = append(pos, b.Len(), at)
-			b.WriteString(s[at:starts[k]])
+			b.WriteString(s[at:j[0]])
 		}
-		at = ends[k]
+		at = j[1]
 	}
 	pos = append(pos, b.Len(), at)
 	b.WriteString(s[at:z])
@@ -513,8 +555,9 @@ func (sc *scanner) window(starts, ends []int) {
 
 func isQuote(c byte) bool { return c == '"' || c == '\'' || c == '`' }
 
-// phrases finds seed phrases: twelve or more BIP39 words in a row.
-func (sc *scanner) phrases() {
+// phrases finds seed phrases, twelve or more BIP39 words in a row, in the row of short
+// words that begins after from and goes on past upto.
+func (sc *scanner) phrases(from, upto int) {
 	s := sc.s
 	n := len(s)
 	count, first, last := 0, 0, 0
@@ -525,7 +568,9 @@ func (sc *scanner) phrases() {
 		}
 		count = 0
 	}
-	for i := 0; i < n; {
+	i := from
+	defer func() { sc.seedDone = i }()
+	for i < n && (count > 0 || i < upto) {
 		// Every candidate word is 3 to 8 lower-case letters: skip others quickly.
 		if class[s[i]]&cLower == 0 {
 			i++
@@ -535,7 +580,7 @@ func (sc *scanner) phrases() {
 		for j < n && class[s[j]]&cLower != 0 {
 			j++
 		}
-		ok := j-i >= 3 && j-i <= 8 && (i == 0 || class[s[i-1]]&(cTok|cStop) == 0 || i > 1 && s[i-1] == 'n' && s[i-2] == '\\') && (j == n || class[s[j]]&cTok == 0)
+		ok := j-i >= 3 && j-i <= 8 && (i == 0 || class[s[i-1]]&cTok == 0 && (class[s[i-1]]&cStop == 0 || isQuote(s[i-1])) || i > 1 && s[i-1] == 'n' && s[i-2] == '\\') && (j == n || class[s[j]]&cTok == 0)
 		if ok && count > 0 {
 			gap := s[last:i]
 			ok = len(gap) <= 6 && strings.Trim(gap, " ,\"'\n\r\t.0123456789") == ""
@@ -598,7 +643,7 @@ func varied(s string) bool {
 		}
 		p = q
 	}
-	return len(seen) >= 9
+	return len(seen) >= 7
 }
 
 func bipWord(w string) bool {
@@ -619,14 +664,19 @@ func bipWord(w string) bool {
 	return lo*4 < len(bip39) && bip39[lo*4:lo*4+4] == k
 }
 
+// lineBreak returns where the line that holds p ends.
+func lineBreak(s string, p int) int {
+	if k := strings.IndexByte(s[p:], '\n'); k >= 0 {
+		return p + k
+	}
+	return len(s)
+}
+
 // pgpass handles host:port:database:user:password lines.
 func (sc *scanner) pgpass() {
 	s := sc.s
-	if !strings.Contains(s, ":5432:") && !strings.Contains(s, ":*:") && !strings.Contains(s, "pgpass") {
-		return
-	}
 	for p := 0; p < len(s); {
-		q := p + strings.IndexByte(s[p:]+"\n", '\n')
+		q := lineBreak(s, p)
 		l := s[p:q]
 		if len(l) > 1024 {
 			l = l[:1024]
@@ -690,7 +740,7 @@ func (sc *scanner) kubeSecrets() {
 		}
 		in, indent := false, 0
 		for p := a; p < z; {
-			q := p + strings.IndexByte(s[p:z]+"\n", '\n')
+			q := min(z, lineBreak(s, p))
 			l := strings.TrimRight(s[p:q], "\r ")
 			t := strings.TrimLeft(l, " ")
 			d := len(l) - len(t)
@@ -717,5 +767,56 @@ func (sc *scanner) kubeSecrets() {
 			p = q + 1
 		}
 		at = max(at, z)
+	}
+}
+
+// kubeJSON does the same for a Secret written as JSON.
+func (sc *scanner) kubeJSON() {
+	s := sc.s
+	for _, name := range [...]string{`"data"`, `"stringData"`} {
+		for at := 0; ; {
+			k := strings.Index(s[at:], name)
+			if k < 0 {
+				break
+			}
+			at += k + len(name)
+			p := at
+			for p < len(s) && p-at < 20 && (s[p] <= ' ' || s[p] == ':') {
+				p++
+			}
+			if p >= len(s) || s[p] != '{' {
+				continue
+			}
+			for p++; p < len(s); { // "name": "value",
+				var v found
+				for k := 0; k < 2; k++ {
+					for p < len(s) && (s[p] <= ' ' || s[p] == ',' || s[p] == ':') {
+						p++
+					}
+					if p >= len(s) || s[p] != '"' {
+						v.ok = false
+						break
+					}
+					e := closeQuote(s, p+1, '"', 0)
+					if e < 0 {
+						v.ok = false
+						break
+					}
+					v = found{s: p + 1, e: e, val: s[p+1 : e], q: '"', ok: true}
+					p = e + 1
+				}
+				if !v.ok {
+					break
+				}
+				if len(v.val) >= 4 && !isRef(v.val, '"') && !strings.Contains(v.val, phOpen) {
+					sp := span{s: v.s, e: v.e, kind: "k8s-secret", global: !commonWord(v.val)}
+					if x := decode64(v.val); printable(x) && len(x) >= 6 {
+						sp.more = []string{strings.TrimSpace(string(x))}
+					}
+					sc.spans = append(sc.spans, sp)
+				}
+			}
+			at = min(max(at, p), len(s))
+		}
 	}
 }

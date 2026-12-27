@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 
@@ -51,10 +52,17 @@ func Now(project, where string, p ledger.Point) error {
 	if err != nil {
 		return err
 	}
+	if !logName.MatchString(p.Log) {
+		return fmt.Errorf("%q is not a log's name", p.Log)
+	}
 	b = append(b, '\n')
 	switch {
 	case where == "git" || strings.HasPrefix(where, "git:"):
-		return pushGit(project, remote(where), p.Log, b)
+		r, err := remote(where)
+		if err != nil {
+			return err
+		}
+		return pushGit(project, r, p.Log, b)
 	case strings.HasPrefix(where, "dir:"):
 		d := strings.TrimPrefix(where, "dir:")
 		if err := os.MkdirAll(d, 0o755); err != nil {
@@ -83,11 +91,21 @@ func Now(project, where string, p ledger.Point) error {
 	return fmt.Errorf("unknown anchor %q", where)
 }
 
-func remote(where string) string {
-	if r := strings.TrimPrefix(strings.TrimPrefix(where, "git"), ":"); r != "" {
-		return r
+var logName = regexp.MustCompile(`^[0-9a-f]{16}$`)
+
+var remoteName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
+
+// remote names a remote that is set up in the project. It never passes on an address or an
+// option: git would run a command found in either.
+func remote(where string) (string, error) {
+	r := strings.TrimPrefix(strings.TrimPrefix(where, "git"), ":")
+	if r == "" {
+		r = "origin"
 	}
-	return "origin"
+	if !remoteName.MatchString(r) {
+		return "", fmt.Errorf("%q is not the name of a git remote", r)
+	}
+	return r, nil
 }
 
 func run(c *exec.Cmd) error {
@@ -120,7 +138,7 @@ func pushGit(project, remote, log string, add []byte) error {
 	var last error
 	for try := 0; try < 4; try++ {
 		parent := ""
-		if _, err := git(project, nil, "fetch", "-q", "--no-tags", remote, "refs/heads/"+Branch); err == nil {
+		if _, err := git(project, nil, "fetch", "-q", "--no-tags", "--", remote, "refs/heads/"+Branch); err == nil {
 			parent, _ = git(project, nil, "rev-parse", "FETCH_HEAD")
 		}
 		name := log + ".jsonl"
@@ -156,7 +174,7 @@ func pushGit(project, remote, log string, add []byte) error {
 		if err != nil {
 			return err
 		}
-		if _, last = git(project, nil, "push", "-q", "--no-verify", remote, commit+":refs/heads/"+Branch); last == nil {
+		if _, last = git(project, nil, "push", "-q", "--no-verify", "--", remote, commit+":refs/heads/"+Branch); last == nil {
 			return nil
 		}
 	}
@@ -168,7 +186,11 @@ func Fetch(project, where string) ([]ledger.Point, error) {
 	var b []byte
 	switch {
 	case where == "git" || strings.HasPrefix(where, "git:"):
-		if _, err := git(project, nil, "fetch", "-q", "--no-tags", remote(where), "refs/heads/"+Branch); err != nil {
+		r, err := remote(where)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := git(project, nil, "fetch", "-q", "--no-tags", "--", r, "refs/heads/"+Branch); err != nil {
 			return nil, err
 		}
 		names, err := git(project, nil, "ls-tree", "--name-only", "FETCH_HEAD")

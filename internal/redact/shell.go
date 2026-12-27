@@ -21,18 +21,46 @@ var tools = [...]tool{
 	{names: " http https xh ", flags: " -a --auth ", pair: true},
 	{names: " smbclient rpcclient smbmap net ", flags: " -U ", pair: true},
 	{names: " ldapsearch ldapadd ldapmodify ldapdelete ldapwhoami ldappasswd ldapcompare ", flags: " -w -s "},
-	{names: " openssl ", flags: " -k -K ", needs: "enc"},
+	{names: " openssl ", flags: " -k -K "},
 	{names: " zip unzip ", flags: " -P ", attached: " -P "},
 	{names: " 7z 7za 7zz rar unrar ", attached: " -p -hp "},
 	{names: " sqlcmd bcp osql ipmitool ", flags: " -P ", attached: " -P "},
 	{names: " security ", flags: " -w -p "},
 	{names: " useradd usermod ", flags: " -p "},
 	{names: " snmpget snmpwalk snmpset snmpbulkwalk ", flags: " -c -A -X "},
+	{names: " mosquitto_pub mosquitto_sub ", flags: " -P "},
+	{names: " ssh-keygen ", flags: " -N -P "},
+	{names: " ncftpput ncftpget psexec ", flags: " -p "},
+	{names: " lftp ", flags: " -u ", pair: true},
+	{names: " doctl ", flags: " -t ", needs: "auth"},
+	{names: " ab ", flags: " -A -P ", pair: true},
+	{names: " steghide ", flags: " -p "},
+	{names: " ccrypt ", flags: " -K "},
+	{names: " caddy ", flags: " --plaintext "},
+	{names: " mkpasswd cargo ansible-vault sqlplus sqlcl mc composer ", flags: ""},
 	{names: " wpa_passphrase ", flags: ""},
 	{names: " vault ", needs: "login"},
 	{names: " rabbitmqctl ", flags: ""},
 	{names: " htpasswd ", flags: ""},
 	{names: " net ", flags: ""},
+}
+
+// isTool reports whether name is in tools (TestTools checks that).
+func isTool(name string) bool {
+	switch name {
+	case "7z", "7za", "7zz", "ab", "steghide", "ccrypt", "ansible-vault", "az", "bcp", "buildah", "caddy", "cargo", "cf", "composer", "crane",
+		"curl", "docker", "doctl", "helm", "htpasswd", "http", "https", "influx", "ipmitool", "ldapadd",
+		"ldapcompare", "ldapdelete", "ldapmodify", "ldappasswd", "ldapsearch", "ldapwhoami", "lftp", "mariadb",
+		"mariadb-admin", "mariadb-dump", "mc", "mkpasswd", "mongo", "mongodump", "mongoexport", "mongoimport",
+		"mongorestore", "mongosh", "mosquitto_pub", "mosquitto_sub", "mycli", "mysql", "mysqladmin", "mysqlcheck",
+		"mysqldump", "mysqlimport", "mysqlpump", "mysqlsh", "mysqlshow", "mysqlslap", "ncftpget", "ncftpput",
+		"nerdctl", "net", "oc", "openssl", "oras", "osql", "podman", "psexec", "rabbitmqctl", "rar",
+		"redis-benchmark", "redis-cli", "regctl", "rpcclient", "security", "skopeo", "smbclient", "smbmap",
+		"snmpbulkwalk", "snmpget", "snmpset", "snmpwalk", "sqlcl", "sqlcmd", "sqlplus", "ssh-keygen", "sshpass",
+		"twine", "unrar", "unzip", "useradd", "usermod", "valkey-cli", "vault", "wpa_passphrase", "xh", "zip":
+		return true
+	}
+	return false
 }
 
 type shellWord struct {
@@ -159,7 +187,7 @@ func (sc *scanner) command(a, b int) {
 			return
 		}
 	case "secret", "secrets", "variable":
-		if after(s, b, " set ") || after(s, b, " put ") || after(s, b, " create ") || after(s, b, " versions add ") {
+		if after(s, b, " set ") || after(s, b, " put ") || strings.HasSuffix(s[:a], "create ") || after(s, b, " create ") || after(s, b, " versions add ") {
 			sc.piped(a, b)
 			words, _ := shellWords(s, b, make([]shellWord, 0, 16))
 			for i, w := range words {
@@ -185,14 +213,7 @@ func (sc *scanner) command(a, b int) {
 		}
 		return
 	}
-	known := false
-	for i := range tools {
-		if strings.Contains(tools[i].names, " "+name+" ") {
-			known = true
-			break
-		}
-	}
-	if !known {
+	if !isTool(name) {
 		return
 	}
 	var store [24]shellWord
@@ -221,7 +242,44 @@ func (sc *scanner) toolArgs(name string, words []shellWord) {
 		}
 		return
 	}
+	last := func(p []shellWord, n int, w string) { // the last of at least n words, the first being w
+		if len(p) >= n && (w == "" || p[0].val == w) {
+			sc.addArg(p[len(p)-1], 0, clsPassword, "password")
+		}
+	}
 	switch name {
+	case "mkpasswd":
+		if p := plain(); len(p) > 0 && !strings.HasPrefix(p[len(p)-1].val, "sha") && !strings.HasPrefix(p[len(p)-1].val, "yes") {
+			last(p, 1, "")
+		}
+		return
+	case "cargo":
+		last(plain(), 2, "login")
+		return
+	case "mc":
+		if p := plain(); len(p) >= 6 && p[0].val == "alias" {
+			last(p[:6], 6, "alias")
+		}
+		return
+	case "composer":
+		if p := plain(); len(p) >= 4 && p[0].val == "config" && strings.HasPrefix(p[1].val, "http-basic") {
+			last(p, 4, "config")
+		}
+		return
+	case "ansible-vault":
+		if p := plain(); len(p) >= 2 && p[0].val == "encrypt_string" {
+			sc.addArg(p[1], 0, clsPassword, "secret")
+		}
+		return
+	case "sqlplus", "sqlcl":
+		for _, w := range words {
+			if a, b := strings.IndexByte(w.val, '/'), strings.LastIndexByte(w.val, '@'); a > 0 && b > a+1 {
+				if k := strings.Index(sc.s[w.s:w.e], w.val[a:b]); k >= 0 && !isRef(w.val[a+1:b], 0) {
+					sc.add(w.s+k+1, w.s+k+b-a, "password", b-a > 6)
+				}
+			}
+		}
+		return
 	case "wpa_passphrase":
 		if len(words) >= 2 {
 			sc.addArg(words[1], 0, clsPassword, "password")
@@ -257,18 +315,25 @@ func (sc *scanner) toolArgs(name string, words []shellWord) {
 		if p := plain(); len(p) >= 3 && p[0].val == "user" && p[2].val[0] != '/' {
 			sc.addArg(p[2], 0, clsPassword, "password")
 		} else if len(p) >= 3 && p[0].val == "use" {
-			for i, w := range p[2:] {
-				if strings.HasPrefix(w.val, "/user:") && i+3 < len(p) && p[i+3].val[0] != '/' {
-					sc.addArg(p[i+3], 0, clsPassword, "password")
-				} else if i == 0 && w.val[0] != '/' && w.val[0] != '\\' {
+			for i, w := range p[2:] { // net use Z: \\host\share [password] [/user:name]
+				if strings.HasPrefix(p[i+1].val, "\\") && w.val[0] != '/' && w.val[0] != '*' {
 					sc.addArg(w, 0, clsPassword, "password")
+				}
+			}
+		}
+	}
+	if name == "curl" {
+		for j, w := range words {
+			if j > 0 && (words[j-1].val == "-b" || words[j-1].val == "--cookie") {
+				if k := strings.IndexByte(w.val, '='); k > 0 && strings.IndexByte(w.val, ';') < 0 && len(w.val)-k > 4 {
+					sc.addArg(w, k+1, clsPassword, "cookie")
 				}
 			}
 		}
 	}
 	for i := range tools {
 		t := &tools[i]
-		if !strings.Contains(t.names, " "+name+" ") || t.needs != "" && !has(t.needs) {
+		if !inList(t.names, name) || t.needs != "" && !has(t.needs) {
 			continue
 		}
 		for j, w := range words {
@@ -289,7 +354,7 @@ func (sc *scanner) toolArgs(name string, words []shellWord) {
 				continue
 			}
 			if t.pair {
-				k := strings.IndexAny(v[from:], ":%")
+				k := strings.IndexAny(v[from:], ":%,")
 				if k < 0 {
 					if len(v)-from >= 16 && weakRandom(v[from:]) {
 						sc.addArg(w, from, clsPassword, "password")
@@ -409,7 +474,7 @@ func argSecret(a []any, i int) bool {
 	sc.toolArgs(name, words)
 	w := words[len(words)-1]
 	for _, x := range sc.spans {
-		if x.s == w.s && x.e == w.e {
+		if x.s <= w.s+3 && x.s >= w.s && x.e == w.e { // the flag of -pSECRET goes too
 			return true
 		}
 	}

@@ -3,6 +3,7 @@ package replay
 import (
 	"bytes"
 	"regexp"
+	"strings"
 
 	"github.com/jagp/omnilog/internal/redact"
 )
@@ -21,13 +22,58 @@ type secrets struct {
 	loose int               // placeholders matched by position only
 }
 
-func standIn(id string) string { return "omnilogStandIn" + id }
+// looks are the forms that scripts test for: a command that masks or checks tokens must
+// treat the stand-in as it treated the real one.
+var looks = map[string]string{
+	"github-token": "ghp_", "gitlab-token": "glpat-", "slack-token": "xoxb-", "stripe-key": "sk_test_", "anthropic-key": "sk-ant-api03-",
+	"openai-key": "sk-proj-", "ai-api-key": "sk-", "google-api-key": "AIzaSy", "npm-token": "npm_", "pypi-token": "pypi-",
+	"huggingface-token": "hf_", "webhook-secret": "whsec_", "sendgrid-key": "SG.", "digitalocean-token": "dop_v1_", "docker-token": "dckr_pat_",
+	"vault-token": "hvs.", "groq-key": "gsk_", "aws-bedrock-key": "ABSK",
+}
 
-func (s *secrets) of(id string) string {
+func standIn(kind, id string) string {
+	switch kind {
+	case "aws-key-id":
+		return "AKIA" + strings.ToUpper(id) + "OMNI"
+	case "jwt":
+		return "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJvbW5pbG9nIn0.omnilogStandIn" + id
+	}
+	if p, ok := looks[kind]; ok {
+		return p + "omnilogStandIn" + id + id[:10]
+	}
+	return "omnilogStandIn" + id
+}
+
+func (s *secrets) of(kind, id string) string {
 	if v, ok := s.value[id]; ok {
 		return v
 	}
-	return standIn(id)
+	return standIn(kind, id)
+}
+
+var word = regexp.MustCompile(`[^\s"'` + "`" + `,;]{6,}`)
+
+// learn takes the real values from a text that somebody has at hand, such as a .env file.
+// Only a value whose fingerprint is in the record is ever used.
+func (s *secrets) learn(text []byte) {
+	if s.mask == nil {
+		return
+	}
+	add := func(v string) { s.value[redact.ID(s.mask, v)] = v }
+	for _, l := range strings.Split(string(text), "\n") {
+		l = strings.TrimSpace(l)
+		add(l)
+		for _, sep := range []string{"=", ":"} {
+			if _, v, ok := strings.Cut(l, sep); ok {
+				v = strings.TrimSpace(v)
+				add(v)
+				add(strings.Trim(v, `"'`))
+			}
+		}
+		for _, w := range word.FindAllString(l, 100) {
+			add(w)
+		}
+	}
 }
 
 // fill puts values where the placeholders are.
@@ -36,7 +82,8 @@ func (s *secrets) fill(b []byte) []byte {
 		return b
 	}
 	return placeholder.ReplaceAllFunc(b, func(m []byte) []byte {
-		return []byte(s.of(string(placeholder.FindSubmatch(m)[2])))
+		x := placeholder.FindSubmatch(m)
+		return []byte(s.of(string(x[1]), string(x[2])))
 	})
 }
 
@@ -67,7 +114,7 @@ func (s *secrets) same(want, got []byte) bool {
 		next := want[at:end]
 		v, ok := found[id]
 		if !ok {
-			v = s.of(id)
+			v = s.of(string(want[m[2]:m[3]]), id)
 		}
 		if bytes.HasPrefix(got[pos:], []byte(v)) && follows(got[pos+len(v):], next, i+1 == len(ms)) {
 			pos += len(v)

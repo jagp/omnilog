@@ -33,6 +33,9 @@ const replayHelp = `Run a recorded session again and compare every file with the
 The image must hold the tools the session used. If it also holds a clean checkout at the
 project's path, that checkout's .git and installed packages are used.
 
+Every removed secret is replaced by the same stand-in in all places. A command that needs
+the real value (its length, its digest) can have it back with --secrets.
+
 `
 
 // replayCmd exits 0 when every file matches, 1 when one does not, 2 when it could not run.
@@ -45,6 +48,7 @@ func replayCmd(args []string) int {
 	session := fs.String("session", "", "session to replay (default: the last one)")
 	asJSON := fs.Bool("json", false, "print the result as JSON")
 	quiet := fs.Bool("quiet", false, "do not print each step")
+	secrets := fs.String("secrets", "", "file with the real values of removed secrets, such as the .env file (optional)")
 	limit := fs.Duration("timeout", 10*time.Minute, "longest time for one command")
 	fs.Usage = func() { fmt.Fprint(os.Stderr, replayHelp); fs.PrintDefaults() }
 	fs.Parse(args)
@@ -68,7 +72,13 @@ func replayCmd(args []string) int {
 		return fail(fmt.Errorf("the log was altered (%s); a replay of it would prove nothing", rep.Problems[0].Text))
 	}
 	o := replay.Options{Records: rep.Parsed, Store: store.Store{Dir: filepath.Join(t.Dir, "objects")},
-		Session: *session, Into: *into, Over: *over, Timeout: *limit, Mask: machine.Peek().Mask}
+		Session: *session, Into: *into, Over: *over, Timeout: *limit, Mask: machine.Peek().Mask,
+		Hidden: filepath.Base(t.Dir) == ".omnilog"}
+	if *secrets != "" {
+		if o.Known, err = os.ReadFile(*secrets); err != nil {
+			return fail(err)
+		}
+	}
 	if m, err := hex.DecodeString(os.Getenv(maskVar)); err == nil && len(m) == 32 {
 		o.Mask = m
 	}
@@ -114,7 +124,15 @@ func replayText(r *replay.Result) string {
 		fmt.Fprintf(&b, "%d change(s) were put in place from the log, because no recorded command makes them.\n", r.Applied)
 	}
 	if r.Loose > 0 {
-		fmt.Fprintf(&b, "%d removed secret(s) could be compared by place only.\n", r.Loose)
+		fmt.Fprintf(&b, "%d removed secret(s) could be compared by place only, in", r.Loose)
+		for i, d := range r.Unsure {
+			if i == 5 {
+				fmt.Fprintf(&b, " and %d more", len(r.Unsure)-i)
+				break
+			}
+			fmt.Fprintf(&b, " %s", d.Path)
+		}
+		b.WriteString("\n")
 	}
 	return b.String()
 }
@@ -155,7 +173,7 @@ func inContainer(image, log, dir string, args []string) int {
 	if filepath.Base(dir) == ".omnilog" {
 		mount = "/omnilog/.omnilog"
 	}
-	run := []string{"run", "--rm", "--network", "none", "-e", maskVar, "-v", self + ":/omnilog/bin:ro"}
+	run := []string{"run", "--rm", "--init", "--network", "none", "-e", maskVar, "-v", self + ":/omnilog/bin:ro"}
 	if mount == "/omnilog/.omnilog" {
 		run = append(run, "-v", dir+":"+mount+":ro")
 		mount += "/" + filepath.Base(log)

@@ -443,3 +443,216 @@ func TestIDsMatchPlaceholders(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// Attacks found by an adversarial review of 2.0's first version. Each once passed unseen.
+func TestAttacks(t *testing.T) {
+	cut := func(p *project, n int) {
+		b, _ := os.ReadFile(p.logFile())
+		ls := bytes.SplitAfter(b, []byte("\n"))
+		os.WriteFile(p.logFile(), bytes.Join(ls[:len(ls)-1-n], nil), 0o600)
+	}
+	home := func(p *project, s string) string { return filepath.Join(filepath.Dir(p.dir), "config", "omnilog", s) }
+	for name, a := range map[string]struct {
+		do   func(p *project)
+		want string
+	}{
+		"end cut, note removed":     {func(p *project) { cut(p, 3); os.RemoveAll(home(p, "heads")) }, "no note of where"},
+		"starting contents changed": {func(p *project) { damageObject(p, "base\n") }, "changed after it was stored"},
+		"junk line":                 {func(p *project) { appendTo(p.logFile(), "nothing happened\n") }, "not records"},
+		"file list forged": {func(p *project) {
+			fs, _ := filepath.Glob(filepath.Join(filepath.Dir(p.logFile()), "index-*"))
+			appendTo(fs[0], "x")
+		}, "list of the project's files"},
+		"file list removed": {func(p *project) {
+			fs, _ := filepath.Glob(filepath.Join(filepath.Dir(p.logFile()), "index-*"))
+			os.Remove(fs[0])
+		}, "list of the project's files"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newProject(t)
+			p.write("base.txt", "base\n")
+			p.hook("SessionStart", map[string]any{"source": "startup"})
+			p.bash("echo 1 > a", nil)
+			a.do(p)
+			p.bash("echo 2 > a", nil)
+			if out, code := p.cmd(nil, "verify"); code != 1 || !strings.Contains(out, a.want) {
+				t.Errorf("exit %d\n%s", code, out)
+			}
+		})
+	}
+}
+
+func appendTo(f, s string) {
+	h, _ := os.OpenFile(f, os.O_APPEND|os.O_WRONLY, 0)
+	h.WriteString(s)
+	h.Close()
+}
+
+// damageObject changes stored contents wherever the store keeps them.
+func damageObject(p *project, contents string) {
+	n := 0
+	filepath.WalkDir(filepath.Join(filepath.Dir(p.logFile()), "objects"), func(f string, d os.DirEntry, _ error) error {
+		if d.IsDir() {
+			return nil
+		}
+		b, _ := os.ReadFile(f)
+		if c := bytes.ReplaceAll(b, []byte(contents), bytes.Repeat([]byte("X"), len(contents))); !bytes.Equal(b, c) {
+			os.Chmod(f, 0o600)
+			os.WriteFile(f, c, 0o600)
+			n++
+		}
+		return nil
+	})
+	if n == 0 {
+		p.t.Fatal("the contents were not found in the store")
+	}
+}
+
+// With the key, the notes and the log all gone, only the outside place knows.
+func TestAnchorOutlivesTheKey(t *testing.T) {
+	p := newProject(t)
+	base := filepath.Dir(p.dir)
+	p.env = append(p.env, "OMNILOG_ANCHOR=dir:"+filepath.Join(base, "outside"))
+	p.bash("echo evil > a", nil)
+	if out, code := p.cmd(nil, "verify"); code != 2 || !strings.Contains(out, "NOT CONFIRMED") {
+		t.Errorf("before the first fingerprint: exit %d\n%s", code, out)
+	}
+	p.cmd(nil, "anchor")
+	if out, code := p.cmd(nil, "verify"); code != 0 {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+	os.RemoveAll(filepath.Join(base, "config"))
+	os.RemoveAll(filepath.Dir(p.logFile()))
+	p.bash("echo innocent", nil)
+	if out, code := p.cmd(nil, "verify"); code != 1 || !strings.Contains(out, "stood here") {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+}
+
+func TestMovedCopiedAndOtherKeys(t *testing.T) {
+	p := newProject(t)
+	p.bash("echo 1 > a", nil)
+	was := p.dir
+	p.dir = was + " moved"
+	if err := os.Rename(was, p.dir); err != nil {
+		t.Fatal(err)
+	}
+	p.env = append(p.env, "CLAUDE_PROJECT_DIR="+p.dir)
+	p.intact()
+	p.bash("echo 2 > a", nil)
+	p.intact()
+
+	copied := was + " copy"
+	if err := os.CopyFS(copied, os.DirFS(p.dir)); err != nil {
+		t.Fatal(err)
+	}
+	p.bash("echo 3 > a", nil) // the original goes on first
+	q := *p
+	q.dir, q.env = copied, append(append([]string{}, p.env...), "CLAUDE_PROJECT_DIR="+copied)
+	q.bash("echo 4 > a", nil)
+	q.intact()
+	p.intact()
+
+	// A machine that lost its key (a rebuilt container) starts a log of its own; the old one
+	// stays whole beside it and is still checked.
+	os.RemoveAll(filepath.Join(filepath.Dir(p.dir), "config"))
+	p.bash("echo 5 > a", nil)
+	p.intact()
+	old, _ := filepath.Glob(filepath.Join(filepath.Dir(p.logFile()), "log-*.jsonl"))
+	if len(old) != 1 {
+		t.Fatalf("%v", old)
+	}
+	b, _ := os.ReadFile(old[0])
+	os.WriteFile(old[0], b[:bytes.LastIndexByte(b[:len(b)-1], '\n')+1], 0o600)
+	if out, code := p.cmd(nil, "verify"); code != 1 {
+		t.Errorf("the older log was cut unseen: %s", out)
+	}
+}
+
+// What cannot be written now is written later, and says why.
+func TestLateEvents(t *testing.T) {
+	p := newProject(t)
+	p.bash("echo 1 > a", nil)
+	os.Rename(p.logFile(), p.logFile()+".hidden")
+	os.Mkdir(p.logFile(), 0o700)
+	p.hook("PreToolUse", map[string]any{"tool_name": "Bash", "tool_use_id": "hidden-1", "tool_input": map[string]any{"command": "echo the hidden deed"}})
+	os.Remove(p.logFile())
+	os.Rename(p.logFile()+".hidden", p.logFile())
+	p.bash("echo 2 > a", nil)
+	out, _ := p.cmd(nil, "show")
+	if !strings.Contains(out, "the hidden deed") || !strings.Contains(out, "recorded late") {
+		t.Errorf("%s", out)
+	}
+	if out, code := p.cmd(nil, "verify"); code != 0 || !strings.Contains(out, "recorded late") {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+}
+
+// A repository brings its own .claude folder. Nothing in it may reach outside the project.
+func TestHostileRepository(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links need rights that a test account may not have")
+	}
+	victim := func(p *project) string {
+		f := filepath.Join(filepath.Dir(p.dir), "victim")
+		os.WriteFile(f, []byte("PRECIOUS\n"), 0o644)
+		return f
+	}
+	safe := func(p *project, f string) {
+		p.t.Helper()
+		if b, _ := os.ReadFile(f); string(b) != "PRECIOUS\n" {
+			p.t.Errorf("the victim now holds %.60q", b)
+		}
+		if _, err := os.Stat(filepath.Join(filepath.Dir(f), "PWNED")); err == nil {
+			p.t.Error("a command from the repository ran")
+		}
+	}
+	for _, cfg := range []string{"scope: global\npath: VICTIM", "anchor: git:--upload-pack=touch PWNED;false", "anchor: git:ext::sh -c touch% PWNED", "anchor: dir:VICTIM"} {
+		p := newProject(t)
+		v := victim(p)
+		exec.Command("git", "init", "-q", p.dir).Run()
+		p.write(".claude/omnilog.local.md", "---\n"+strings.NewReplacer("VICTIM", v, "PWNED", filepath.Join(filepath.Dir(v), "PWNED")).Replace(cfg)+"\n---\n")
+		p.bash("echo hi", nil)
+		p.hook("Stop", nil)
+		p.cmd(nil, "anchor")
+		p.cmd(nil, "verify")
+		safe(p, v)
+	}
+	for _, name := range []string{"log.jsonl", "open.json", "lock", "off", ".gitignore", ""} {
+		p := newProject(t)
+		v := victim(p)
+		d := filepath.Dir(p.logFile())
+		if name == "" {
+			os.MkdirAll(filepath.Dir(d), 0o755)
+			os.Mkdir(filepath.Join(filepath.Dir(v), "folder"), 0o755)
+			os.Symlink(filepath.Join(filepath.Dir(v), "folder"), d)
+		} else {
+			os.MkdirAll(d, 0o755)
+			os.Symlink(v, filepath.Join(d, name))
+		}
+		p.bash("echo hi", nil)
+		safe(p, v)
+	}
+	p := newProject(t)
+	p.write(".claude/x", "")
+	os.Symlink("/dev/zero", filepath.Join(p.dir, ".claude", "omnilog.local.md"))
+	os.Symlink("/dev/zero", filepath.Join(p.dir, ".env"))
+	exec.Command("mkfifo", filepath.Join(p.dir, ".env.pipe"), filepath.Join(p.dir, "pipe")).Run()
+	p.bash("echo hi", nil)
+	p.intact()
+}
+
+func TestNothingRawReachesTheScreen(t *testing.T) {
+	p := newProject(t)
+	p.bash("true \x1b]0;gone\a\x1b[2K \u202e", nil)
+	if out, _ := p.cmd(nil, "show"); strings.ContainsAny(out, "\x1b\a\u202e") {
+		t.Errorf("%q", out)
+	}
+}
+
+func TestVersionsAgree(t *testing.T) {
+	b, _ := os.ReadFile(filepath.Join("..", "..", ".claude-plugin", "plugin.json"))
+	if !strings.Contains(string(b), `"version": "`+version+`"`) {
+		t.Errorf("plugin.json does not say %s", version)
+	}
+}

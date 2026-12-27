@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/jagp/omnilog/internal/machine"
+	"github.com/jagp/omnilog/internal/safe"
 )
 
 type Target struct {
@@ -22,6 +23,7 @@ type Target struct {
 type config struct {
 	scope, path, anchor string
 	enabled             *bool
+	set                 bool // a scope was given
 }
 
 func toBool(v string) *bool {
@@ -38,7 +40,7 @@ func toBool(v string) *bool {
 // read honours keys only inside the frontmatter fence; a file with no fence is read whole.
 func read(p string) config {
 	c := config{scope: "per-project"}
-	b, err := os.ReadFile(p)
+	b, err := safe.Read(p, 1<<20)
 	if err != nil {
 		return c
 	}
@@ -62,7 +64,7 @@ func read(p string) config {
 		}
 		switch strings.TrimSpace(k) {
 		case "scope":
-			c.scope = strings.ToLower(strings.Fields(v)[0])
+			c.scope, c.set = strings.ToLower(strings.Fields(v)[0]), true
 		case "path":
 			c.path = v
 		case "enabled":
@@ -91,10 +93,11 @@ func Resolve(cwd string) (t Target, ok bool) {
 	c := read(filepath.Join(t.Project, ".claude", "omnilog.local.md"))
 	user := read(filepath.Join(machine.ConfigDir(), "omnilog.local.md"))
 
-	// A project's own file may be written by whoever wrote the repository, so it can only
-	// choose the project's own git remote; other places come from the user's own file.
+	// A project's own file may come with the repository, so it gets no say in where on this
+	// machine omnilog writes or what it runs: `path:` and every place but the project's own
+	// origin count only in the user's own file.
 	t.Anchor = user.anchor
-	if t.Anchor == "" && (c.anchor == "git" || strings.HasPrefix(c.anchor, "git:")) {
+	if t.Anchor == "" && c.anchor == "git" {
 		t.Anchor = c.anchor
 	}
 	if a := strings.TrimSpace(os.Getenv("OMNILOG_ANCHOR")); a != "" {
@@ -102,16 +105,21 @@ func Resolve(cwd string) (t Target, ok bool) {
 	}
 
 	t.Log = filepath.Join(t.Project, ".claude", ".omnilog", "log.jsonl")
+	if !c.set && user.set {
+		c.scope = user.scope
+	}
 	if c.scope == "global" {
 		t.Log = filepath.Join(machine.ConfigDir(), "omnilog", "global.jsonl")
-		if c.path != "" {
-			t.Log = c.path
+		if user.path != "" {
+			t.Log = user.path
 		}
 	}
 	if f := strings.TrimSpace(os.Getenv("OMNILOG_FILE")); f != "" {
 		t.Log = f
 	} else if c.enabled != nil && !*c.enabled {
 		t.Off, t.Why = true, "enabled: false in .claude/omnilog.local.md"
+	} else if c.enabled == nil && user.enabled != nil && !*user.enabled {
+		t.Off, t.Why = true, "enabled: false in the user's omnilog.local.md"
 	} else if c.scope == "off" {
 		t.Off, t.Why = true, "scope: off in .claude/omnilog.local.md"
 	}

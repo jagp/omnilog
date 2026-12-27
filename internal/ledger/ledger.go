@@ -36,6 +36,8 @@ type File struct {
 	Bytes  int64  `json:"bytes,omitempty"`
 	// Unstored: too large to keep, only fingerprinted.
 	Unstored bool `json:"unstored,omitempty"`
+	// Unread: the file changed, but could not be opened to see how.
+	Unread bool `json:"unread,omitempty"`
 }
 
 // Break says that the log did not end where this machine last left it.
@@ -113,6 +115,19 @@ func ASCII(b []byte) []byte {
 func sum(b []byte) string {
 	s := sha256.Sum256(b)
 	return hex.EncodeToString(s[:])
+}
+
+// halfRecord is how every record that was cut off while being written begins.
+var halfRecord = []byte(`{"v":2,"seq":`)
+
+// Half reports whether bytes that are not records can be what crashes left behind.
+func Half(b []byte) bool {
+	for _, l := range bytes.Split(b, []byte("\n")) {
+		if !bytes.HasPrefix(l, halfRecord) && !bytes.HasPrefix(halfRecord, l) {
+			return false
+		}
+	}
+	return true
 }
 
 func signed(hash string) []byte { return []byte("omnilog2:" + hash) }

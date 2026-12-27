@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/jagp/omnilog/internal/redact"
+	"github.com/jagp/omnilog/internal/safe"
 )
 
 // known collects values that are secret because of where they live: this process's
@@ -28,16 +29,15 @@ func known(project string) []redact.Known {
 	}
 	files, _ := filepath.Glob(filepath.Join(project, ".env*"))
 	for _, f := range files {
-		fh, err := os.Open(f)
+		b, err := safe.Read(f, 1<<20) // some secret managers serve .env as a named pipe
 		if err != nil {
 			continue
 		}
-		for sc := bufio.NewScanner(fh); sc.Scan(); {
+		for sc := bufio.NewScanner(bytes.NewReader(b)); sc.Scan(); {
 			if k, v, ok := strings.Cut(sc.Text(), "="); ok {
 				add(strings.TrimPrefix(strings.TrimSpace(k), "export "), v)
 			}
 		}
-		fh.Close()
 	}
 	return out
 }
@@ -59,29 +59,29 @@ func secretName(k string) bool {
 // gitHead reads the commit, branch and origin straight from .git, starting no process.
 func gitHead(project string) map[string]any {
 	dir := filepath.Join(project, ".git")
-	if b, err := os.ReadFile(dir); err == nil { // a worktree: .git is a file that points on
+	if b, err := safe.Read(dir, 8<<20); err == nil { // a worktree: .git is a file that points on
 		p := strings.TrimSpace(strings.TrimPrefix(string(b), "gitdir:"))
 		if !filepath.IsAbs(p) {
 			p = filepath.Join(project, p)
 		}
 		dir = p
 	}
-	b, err := os.ReadFile(filepath.Join(dir, "HEAD"))
+	b, err := safe.Read(filepath.Join(dir, "HEAD"), 8<<20)
 	if err != nil {
 		return nil
 	}
 	out := map[string]any{}
 	common := dir
-	if c, err := os.ReadFile(filepath.Join(dir, "commondir")); err == nil {
+	if c, err := safe.Read(filepath.Join(dir, "commondir"), 8<<20); err == nil {
 		common = filepath.Join(dir, strings.TrimSpace(string(c)))
 	}
 	head := strings.TrimSpace(string(b))
 	if ref, ok := strings.CutPrefix(head, "ref: "); ok {
 		out["branch"] = strings.TrimPrefix(ref, "refs/heads/")
 		head = ""
-		if b, err := os.ReadFile(filepath.Join(common, filepath.FromSlash(ref))); err == nil {
+		if b, err := safe.Read(filepath.Join(common, filepath.FromSlash(ref)), 8<<20); err == nil {
 			head = strings.TrimSpace(string(b))
-		} else if b, err := os.ReadFile(filepath.Join(common, "packed-refs")); err == nil {
+		} else if b, err := safe.Read(filepath.Join(common, "packed-refs"), 8<<20); err == nil {
 			for _, l := range strings.Split(string(b), "\n") {
 				if h, ok := strings.CutSuffix(strings.TrimSpace(l), " "+ref); ok {
 					head = h
@@ -92,7 +92,7 @@ func gitHead(project string) map[string]any {
 	if head != "" {
 		out["commit"] = head
 	}
-	if b, err := os.ReadFile(filepath.Join(common, "config")); err == nil {
+	if b, err := safe.Read(filepath.Join(common, "config"), 8<<20); err == nil {
 		in := false
 		for _, l := range strings.Split(string(b), "\n") {
 			l = strings.TrimSpace(l)
@@ -143,8 +143,9 @@ func (l *line) toolResult() bool {
 // readTurn walks the transcript backward to the prompt that opened this turn, adding up
 // the real output tokens (once per API request) and the ids of the calls it made. The
 // rules and the evidence for them are in docs/autologging.md, section 2.
-func readTurn(transcript string) (t turn) {
-	b, err := os.ReadFile(transcript)
+// whole reads a subagent's own transcript from its first line.
+func readTurn(transcript string, whole bool) (t turn) {
+	b, err := safe.Read(transcript, 1<<30)
 	if err != nil {
 		return
 	}
@@ -191,7 +192,7 @@ func readTurn(transcript string) (t turn) {
 			continue
 		}
 		if l.Type == "user" {
-			if l.toolResult() || (l.Meta && open(i)) {
+			if whole || l.toolResult() || (l.Meta && open(i)) {
 				continue
 			}
 			break

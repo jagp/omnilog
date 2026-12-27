@@ -40,6 +40,11 @@ type Options struct {
 	Key    []byte
 	Known  []Known
 	Hashes map[string]string // id -> kind of secrets found by earlier actions
+	// Safe texts are known not to be secret: the project folder, home, the temporary
+	// folder. Nothing in them is redacted wherever they stand, written with either slash,
+	// JSON-escaped backslashes or another case of the drive letter. What is around them
+	// is still examined. Texts of fewer than four characters are ignored.
+	Safe []string
 }
 
 type Hit struct {
@@ -74,6 +79,7 @@ type Redactor struct {
 	mac    sync.Pool
 	git    atomic.Bool // bare object ids are expected
 	digest atomic.Bool // bare digests are expected
+	safe   []safeText
 }
 
 // New returns a Redactor. It is cheap: no pattern is compiled here.
@@ -95,6 +101,9 @@ func New(o Options) *Redactor {
 		}
 		r.neg = make([]atomic.Uint64, 1<<14)
 	}
+	for _, s := range o.Safe {
+		r.safe = addSafe(r.safe, s)
+	}
 	for _, k := range o.Known {
 		r.learnKnown(k)
 	}
@@ -115,7 +124,7 @@ func cleanKind(k string) string {
 
 func (r *Redactor) learnKnown(k Known) {
 	v := strings.TrimSpace(k.Value)
-	if len(v) < 6 || strings.Contains(v, phOpen) {
+	if len(v) < 6 || strings.Contains(v, phOpen) || r.isSafe(v) {
 		return
 	}
 	cls := 0
@@ -123,8 +132,9 @@ func (r *Redactor) learnKnown(k Known) {
 		cls = classify(k.Name)
 	}
 	// A value that itself holds a secret (a URL with a password, JSON) gives up that part.
-	sc := scanner{s: v}
+	sc := scanner{s: v, safe: r.safeIn(v)}
 	sc.scan()
+	sc.spans = guard(v, sc.spans, sc.safe)
 	for _, sp := range sc.spans {
 		if sp.global {
 			r.learn(sp.value(v), sp.kind)
@@ -176,11 +186,14 @@ func (r *Redactor) learn(v, kind string) {
 // Learn finds the secrets in texts so that later calls replace them everywhere, also
 // where nothing around them gives them away.
 func (r *Redactor) Learn(texts ...string) {
+	if failClosed {
+		defer func() { _ = recover() }() // Text will fail on it too, and closed
+	}
 	for _, s := range texts {
 		r.noteCommands(s)
-		sc := scanner{s: s, git: r.git.Load(), digest: r.digest.Load()}
+		sc := scanner{s: s, git: r.git.Load(), digest: r.digest.Load(), safe: r.safeIn(s)}
 		sc.scan()
-		r.learnSpans(s, sc.spans)
+		r.learnSpans(s, guard(s, sc.spans, sc.safe))
 		if r.hashes != nil {
 			r.hashSpans(s, func(int, int, string) {})
 		}
@@ -202,6 +215,22 @@ func (r *Redactor) noteCommands(s string) {
 }
 
 func (r *Redactor) learnSpans(s string, sp []span) {
+	r.mu.RLock()
+	if len(sp) > 0 && len(r.m.pats) > 0 {
+		// Something already known, perhaps encoded, is not a new secret.
+		k := 0
+		for _, x := range r.m.find(s, nil) {
+			for k < len(sp) && sp[k].e <= x.s {
+				k++
+			}
+			for j := k; j < len(sp) && sp[j].s < x.e; j++ {
+				if l := &sp[j]; x.s >= l.s && x.e <= l.e && 3*(x.e-x.s) >= 2*(l.e-l.s) {
+					l.id, l.global, l.more = x.id, false, nil
+				}
+			}
+		}
+	}
+	r.mu.RUnlock()
 	for _, x := range sp {
 		if x.global {
 			r.learn(x.value(s), x.kind)
@@ -215,27 +244,92 @@ func (r *Redactor) learnSpans(s string, sp []span) {
 // Text returns s with every secret replaced.
 func (r *Redactor) Text(s string) string { return r.text(s, false) }
 
-func (r *Redactor) text(s string, lite bool) string {
-	// Replacing can uncover context that was hidden, so repeat until nothing is found:
-	// that is also what makes redaction idempotent.
-	for i := 0; i < 6; i++ {
-		sp := r.spans(s, lite)
-		if len(sp) == 0 {
-			break
+// failClosed turns a panic, which would be a bug here, into the loss of one text rather
+// than of the session or a secret. Tests switch it off.
+var failClosed = true
+
+const failed = "[[omnilog: text dropped, redaction failed]]"
+
+func (r *Redactor) text(s string, lite bool) (out string) {
+	if failClosed {
+		defer func() {
+			if recover() != nil {
+				out = failed
+			}
+		}()
+	}
+	sp := r.spans(s, lite)
+	return r.settle(s, sp, lite)
+}
+
+// settle replaces sp in s, then looks again at what the replacing may have uncovered:
+// that is also what makes redaction idempotent.
+func (r *Redactor) settle(s string, sp []span, lite bool) string {
+	for i := 0; i < 6 && len(sp) > 0; i++ {
+		var near [][2]int // around each replacement, in the new text
+		if len(s) > 64<<10 && len(sp) < len(s)>>13 {
+			shift := 0
+			for _, x := range sp {
+				n := len(r.placeholderText(s, x))
+				near = append(near, [2]int{x.s + shift, x.s + shift + n})
+				shift += n - (x.e - x.s)
+			}
 		}
 		s = r.build(s, sp)
+		if near == nil {
+			sp = r.spans(s, lite)
+			continue
+		}
+		sp = nil
+		code := scanner{s: s}
+		code.isCode()
+		for k := 0; k < len(near); {
+			a, b := lineStart(s, near[k][0]), lineEnd(s, near[k][1])
+			for k++; k < len(near) && near[k][0] <= b; k++ {
+				b = lineEnd(s, near[k][1])
+			}
+			for _, x := range r.spansIn(s[a:b], lite, code.code) {
+				if x.val == "" && x.id == "" {
+					x.val = s[a+x.s : a+x.e]
+				}
+				x.s, x.e = x.s+a, x.e+a
+				sp = append(sp, x)
+			}
+		}
 	}
 	return s
 }
 
+const nearby = 4 << 10
+
+// lineStart returns the start of a line at least `nearby` before i, lineEnd the end of
+// one as far after it, as long as lines have a sane length.
+func lineStart(s string, i int) int {
+	i = max(0, i-nearby)
+	for lim := max(0, i-1<<16); i > lim && s[i-1] != '\n'; {
+		i--
+	}
+	return i
+}
+
+func lineEnd(s string, i int) int {
+	i = min(len(s), i+nearby)
+	for lim := min(len(s), i+1<<16); i < lim && s[i] != '\n'; {
+		i++
+	}
+	return i
+}
+
 // spans returns the non-overlapping, sorted parts of s to replace, with val and id set.
-func (r *Redactor) spans(s string, lite bool) []span {
+func (r *Redactor) spans(s string, lite bool) []span { return r.spansIn(s, lite, 0) }
+
+func (r *Redactor) spansIn(s string, lite bool, code int8) []span {
 	if len(s) < 4 {
 		return nil
 	}
-	sc := scanner{s: s, lite: lite, git: r.git.Load(), digest: r.digest.Load()}
+	sc := scanner{s: s, lite: lite, code: code, git: r.git.Load(), digest: r.digest.Load(), safe: r.safeIn(s)}
 	sc.scan()
-	sp := sc.spans
+	sp := guard(s, sc.spans, sc.safe)
 	if len(sp) > 0 {
 		r.learnSpans(s, sp)
 	}
@@ -252,15 +346,15 @@ func (r *Redactor) spans(s string, lite bool) []span {
 	if len(sp) == 0 {
 		return nil
 	}
-	return merge(s, guard(s, sp))
+	return merge(guard(s, sp, sc.safe))
 }
 
-// guard takes existing placeholders out of the spans.
-func guard(s string, sp []span) []span {
-	if !strings.Contains(s, phOpen) {
+// guard takes existing placeholders and safe texts out of the spans.
+func guard(s string, sp []span, safe [][2]int) []span {
+	if len(sp) == 0 {
 		return sp
 	}
-	var ph [][2]int
+	ph := append([][2]int(nil), safe...)
 	for i := 0; ; {
 		j := strings.Index(s[i:], phOpen)
 		if j < 0 {
@@ -277,6 +371,9 @@ func guard(s string, sp []span) []span {
 	if len(ph) == 0 {
 		return sp
 	}
+	if len(safe) > 0 {
+		sort.Slice(ph, func(i, j int) bool { return ph[i][0] < ph[j][0] })
+	}
 	var out []span
 	for _, x := range sp {
 		k := sort.Search(len(ph), func(k int) bool { return ph[k][1] > x.s })
@@ -289,7 +386,7 @@ func guard(s string, sp []span) []span {
 			if k < len(ph) && ph[k][0] < b {
 				b = ph[k][0]
 			}
-			if b-a >= 4 {
+			if b-a >= 4 && !wordy(s[a:b]) {
 				out = append(out, span{s: a, e: b, kind: x.kind})
 			}
 			if k >= len(ph) || b == x.e {
@@ -322,7 +419,7 @@ func placeholderEnd(s string, i int) int {
 	return k + 15
 }
 
-func merge(s string, sp []span) []span {
+func merge(sp []span) []span {
 	sort.SliceStable(sp, func(i, j int) bool {
 		if sp[i].s != sp[j].s {
 			return sp[i].s < sp[j].s
@@ -338,7 +435,7 @@ func merge(s string, sp []span) []span {
 			l := &out[n-1]
 			switch {
 			case x.s == l.s && x.e == l.e:
-				if l.id == "" && l.val == "" {
+				if x.id != "" || l.id == "" && l.val == "" {
 					l.id, l.val = x.id, x.val
 				}
 			case x.e > l.e:
@@ -346,6 +443,8 @@ func merge(s string, sp []span) []span {
 					l.kind = x.kind
 				}
 				l.e, l.id, l.val = x.e, "", ""
+			case x.id != "" && l.id == "" && 3*(x.e-x.s) >= 2*(l.e-l.s): // the same secret, a little more of it
+				l.id = x.id
 			}
 			continue
 		}
@@ -369,6 +468,15 @@ func (r *Redactor) build(s string, sp []span) string {
 
 // placeholder counts a hit and returns what stands for it.
 func (r *Redactor) placeholder(s string, x span) string {
+	p := r.placeholderText(s, x)
+	id := p[len(p)-14 : len(p)-2]
+	r.mu.Lock()
+	r.hits[id]++
+	r.mu.Unlock()
+	return p
+}
+
+func (r *Redactor) placeholderText(s string, x span) string {
 	id := x.id
 	if id == "" {
 		id = r.id(x.value(s))
@@ -380,13 +488,19 @@ func (r *Redactor) placeholder(s string, x span) string {
 		kind = cleanKind(x.kind)
 		r.kinds[id] = kind
 	}
-	r.hits[id]++
 	return Placeholder(kind, id)
 }
 
 // Bytes returns file contents with every secret replaced and every other byte as it was.
 // It returns b itself when there is nothing to replace.
-func (r *Redactor) Bytes(b []byte) []byte {
+func (r *Redactor) Bytes(b []byte) (res []byte) {
+	if failClosed {
+		defer func() {
+			if recover() != nil {
+				res = []byte(failed)
+			}
+		}()
+	}
 	if len(b) < 4 {
 		return b
 	}
@@ -405,7 +519,7 @@ func (r *Redactor) Bytes(b []byte) []byte {
 	if len(sp) == 0 {
 		return b
 	}
-	return []byte(r.text(r.build(s, sp), lite))
+	return []byte(r.settle(s, sp, lite))
 }
 
 // utf16 handles the files Windows PowerShell writes: secrets there have a zero byte
@@ -461,7 +575,7 @@ func (r *Redactor) Value(v any) any {
 const maxDepth = 200
 
 // keyed reports whether v is secret because of the name it has in its object.
-func keyed(key, v string) (string, bool) {
+func (r *Redactor) keyed(key, v string) (string, bool) {
 	if key == "" || len(key) > 100 || len(v) > 8192 || strings.Contains(v, phOpen) {
 		return "", false
 	}
@@ -469,7 +583,7 @@ func keyed(key, v string) (string, bool) {
 	if cls == 0 {
 		return "", false
 	}
-	if _, ok := acceptValue(cls, v, '"', ctxData); !ok {
+	if _, ok := acceptValue(cls, v, '"', ctxData); !ok || r.safeIn(v) != nil {
 		return "", false
 	}
 	return kindOf(cls, key), true
@@ -482,7 +596,7 @@ func (r *Redactor) learnValue(v any, key string, depth int) {
 	switch x := v.(type) {
 	case string:
 		r.Learn(x)
-		if k, ok := keyed(key, x); ok {
+		if k, ok := r.keyed(key, x); ok {
 			r.learn(x, k)
 		}
 	case map[string]any:
@@ -502,7 +616,7 @@ func (r *Redactor) value(v any, key string, depth int) any {
 		return "[[omnilog: nested too deep]]"
 	}
 	whole := func(s string) (any, bool) {
-		if k, ok := keyed(key, s); ok {
+		if k, ok := r.keyed(key, s); ok {
 			return r.placeholder(s, span{s: 0, e: len(s), kind: k}), true
 		}
 		return nil, false

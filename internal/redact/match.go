@@ -70,10 +70,12 @@ func (m *matcher) add(v, id string) {
 	put(strings.ReplaceAll(q, "+", "%20"), false, false)
 	put(url.PathEscape(v), false, false)
 	put(lowerPercent(q), false, false)
-	j := jsonEscape(v, false)
+	j := jsonEscape(v, "")
 	put(j, false, false)
-	put(jsonEscape(v, true), false, false)
-	put(jsonEscape(j, false), false, false) // JSON inside JSON
+	put(jsonEscape(v, "<>&"), false, false)
+	put(jsonEscape(v, "<>&'"), false, false)
+	put(jsonEscape(j, ""), false, false) // JSON inside JSON
+	put(jsonEscape(jsonEscape(v, "<>&"), ""), false, false)
 	put(strings.ReplaceAll(v, "'", `'\''`), false, false)
 	put(shellEscape(v, "\"\\$`!"), false, false)
 	put(shellEscape(v, "\"\\$`! '&;|<>()*?#~[]{}"), false, false)
@@ -103,7 +105,7 @@ func shellEscape(v, set string) string {
 	return b.String()
 }
 
-func jsonEscape(v string, html bool) string {
+func jsonEscape(v, html string) string {
 	const hx = "0123456789abcdef"
 	var b strings.Builder
 	for i := 0; i < len(v); i++ {
@@ -117,7 +119,7 @@ func jsonEscape(v string, html bool) string {
 			b.WriteString(`\r`)
 		case c == '\t':
 			b.WriteString(`\t`)
-		case c < 0x20 || html && (c == '<' || c == '>' || c == '&' || c == '\''):
+		case c < 0x20 || strings.IndexByte(html, c) >= 0:
 			b.WriteString(`\u00`)
 			b.WriteByte(hx[c>>4])
 			b.WriteByte(hx[c&15])
@@ -216,11 +218,15 @@ func escaped(s string, i int) bool {
 // hashSpans looks for values whose fingerprint an earlier action recorded. Only whole
 // tokens can be recognised that way.
 func (r *Redactor) hashSpans(s string, fn func(a, b int, kind string)) {
+	big := false
 	try := func(a, b int) bool {
 		if b-a < 6 || b-a > 512 {
 			return false
 		}
 		t := s[a:b]
+		if big && letters(t) {
+			return false
+		}
 		h := uint64(14695981039346656037)
 		for i := 0; i < len(t); i++ {
 			h = (h ^ uint64(t[i])) * 1099511628211
@@ -241,6 +247,7 @@ func (r *Redactor) hashSpans(s string, fn func(a, b int, kind string)) {
 		return true
 	}
 	n := len(s)
+	big = n > 32<<10 // in long texts, plain words are not worth their time
 	for i := 0; i < n; {
 		if class[s[i]]&cBreak != 0 {
 			i++

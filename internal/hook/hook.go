@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -17,6 +18,7 @@ import (
 	"github.com/jagp/omnilog/internal/lock"
 	"github.com/jagp/omnilog/internal/machine"
 	"github.com/jagp/omnilog/internal/redact"
+	"github.com/jagp/omnilog/internal/safe"
 	"github.com/jagp/omnilog/internal/scope"
 	"github.com/jagp/omnilog/internal/store"
 	"github.com/jagp/omnilog/internal/watch"
@@ -25,6 +27,7 @@ import (
 type event struct {
 	Session    string         `json:"session_id"`
 	Transcript string         `json:"transcript_path"`
+	AgentTr    string         `json:"agent_transcript_path"`
 	Cwd        string         `json:"cwd"`
 	Name       string         `json:"hook_event_name"`
 	Model      any            `json:"model"`
@@ -80,15 +83,23 @@ type run struct {
 	calls []openCall
 	idx   *watch.Index
 	had   bool // an index existed
+	raw   []byte
+	alien bool // the index is not the one omnilog wrote
+	wrote bool // this event's own record is in the log
 }
 
 // Handle records one event. It returns an error only for omnilog's own error file: the
-// caller always exits 0.
-func Handle(raw []byte, app string) error {
+// caller always exits 0. An event that cannot be written now is kept for the next hook.
+func Handle(raw []byte, app string) (err error) {
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.UseNumber()
 	r := &run{}
 	if err := d.Decode(&r.e); err != nil {
+		r.e = event{Name: "unreadable"}
+		if wd, e := os.Getwd(); e == nil {
+			r.t, _ = scope.Resolve(wd)
+			r.late(fmt.Errorf("an event of %d bytes could not be read: %w", len(raw), err))
+		}
 		return err
 	}
 	if r.e.Name == "" || (strings.HasPrefix(r.e.Name, "Stop") && r.e.StopActive) {
@@ -98,41 +109,161 @@ func Handle(raw []byte, app string) error {
 	if r.t, ok = scope.Resolve(r.e.Cwd); !ok {
 		return nil
 	}
+	defer func() {
+		if p := recover(); p != nil {
+			err = fmt.Errorf("panic: %v", p)
+		}
+		if err != nil && !r.wrote {
+			r.late(err)
+		}
+	}()
 	if r.t.Off {
 		if _, err := os.Stat(r.t.Log); err != nil {
 			return nil // never logged here: leave no trace
 		}
-	} else if err := prepare(r.t.Dir, r.t.Log); err != nil {
+	}
+	if err := prepare(r.t.Dir, r.t.Log); err != nil {
 		return err
 	}
-	done := lock.Take(filepath.Join(r.t.Dir, "lock"), 20*time.Second)
+	done := lock.Take(filepath.Join(r.t.Dir, "lock"), 10*time.Second)
 	if done == nil {
-		return errors.New("the log stayed locked by another hook")
+		return errors.New("the log stayed locked by another program")
 	}
 	defer done()
 
 	r.m = machine.Open()
-	r.w = &ledger.Writer{Path: r.t.Log, Key: r.m.Sign, Pub: r.m.Pub(), App: app, Head: r.m.Head(r.t.Log)}
+	r.moved(app)
+	r.w = writer(r.m, r.t.Log, app)
 	if err := r.w.Begin(); err != nil {
 		return err
 	}
-	defer func() { r.w.Close(); r.m.SetHead(r.t.Log, r.w.Last) }()
-
+	defer func() { r.w.Close() }()
+	if err := r.lateNow(); err != nil {
+		return err
+	}
 	if gone, err := r.offSwitch(); gone || err != nil {
 		return err
 	}
 	r.st = store.Store{Dir: filepath.Join(r.t.Dir, "objects")}
 	r.seen = r.m.Seen()
-	r.red = redact.New(redact.Options{Key: r.m.Mask, Known: known(r.t.Project), Hashes: r.seen})
+	r.red = r.redactor(r.seen)
 	defer func() { r.m.Remember(r.seen, r.red.Found()) }()
-	if b, err := os.ReadFile(filepath.Join(r.t.Dir, "open.json")); err == nil {
+	if b, err := safe.Read(filepath.Join(r.t.Dir, "open.json"), 16<<20); err == nil {
 		json.Unmarshal(b, &r.calls)
 	}
 	return r.dispatch()
 }
 
-// prepare makes the log's folder. A folder of omnilog's own hides itself from git.
+func writer(m *machine.Machine, log, app string) *ledger.Writer {
+	w := &ledger.Writer{Path: log, Key: m.Sign, Pub: m.Pub(), App: app, Head: m.Head(log)}
+	w.Find = func(name string) (*ledger.Point, string) {
+		p, from := m.Find(name)
+		m.Forget(from)
+		return p, from
+	}
+	w.Note = func(p ledger.Point) { m.SetHead(log, p) }
+	return w
+}
+
+func (r *run) redactor(seen map[string]string) *redact.Redactor {
+	home, _ := os.UserHomeDir()
+	ok := []string{r.t.Project, r.e.Cwd, home, os.TempDir(), filepath.Dir(r.t.Log)}
+	if real, err := filepath.EvalSymlinks(r.t.Project); err == nil {
+		ok = append(ok, real)
+	}
+	return redact.New(redact.Options{Key: r.m.Mask, Known: known(r.t.Project), Hashes: seen, Safe: ok})
+}
+
+// moved marks the end of the old log when a project's record starts to go somewhere else.
+func (r *run) moved(app string) {
+	old := r.m.Swap(r.t.Project, r.t.Log)
+	if old == "" || old == r.t.Log {
+		return
+	}
+	if _, err := os.Stat(old); err != nil || prepare(scope.AuxDir(old), old) != nil {
+		return
+	}
+	done := lock.Take(filepath.Join(scope.AuxDir(old), "lock"), time.Second)
+	if done == nil {
+		return
+	}
+	defer done()
+	w := writer(r.m, old, app)
+	if w.Begin() != nil {
+		return
+	}
+	defer w.Close()
+	w.Append(&ledger.Record{Event: "log.off", Session: r.e.Session, Info: map[string]any{"why": "this project's record now goes to another log"}})
+}
+
+// late keeps an event that could not be recorded, so that the next hook records it.
+func (r *run) late(why error) {
+	defer func() { recover() }()
+	if r.t.Log == "" || r.t.Off {
+		return
+	}
+	if r.m == nil {
+		r.m = machine.Open()
+	}
+	f := r.m.Late(r.t.Log)
+	if f == "" {
+		return
+	}
+	red := r.redactor(nil)
+	in := red.Value(map[string]any(r.e.Input))
+	b, _ := json.Marshal(map[string]any{"at": time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), "event": r.e.Name, "session": r.e.Session,
+		"agent": r.e.AgentID, "call": r.e.Call, "tool": r.e.Tool, "input": in, "why": red.Text(why.Error())})
+	if len(b) > 1<<20 {
+		b, _ = json.Marshal(map[string]any{"event": r.e.Name, "session": r.e.Session, "call": r.e.Call, "tool": r.e.Tool, "why": "too large to keep"})
+	}
+	os.MkdirAll(filepath.Dir(f), 0o700)
+	if st, err := os.Stat(f); err == nil && st.Size() > 16<<20 {
+		return
+	}
+	if h, err := os.OpenFile(f, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
+		h.Write(append(b, '\n'))
+		h.Close()
+	}
+}
+
+// lateNow records the events that waited.
+func (r *run) lateNow() error {
+	f := r.m.Late(r.t.Log)
+	b, err := safe.Read(f, 32<<20)
+	if err != nil || r.t.Off {
+		return nil
+	}
+	for _, l := range bytes.Split(b, []byte("\n")) {
+		var m map[string]any
+		d := json.NewDecoder(bytes.NewReader(l))
+		d.UseNumber()
+		if d.Decode(&m) != nil {
+			continue
+		}
+		str := func(k string) string { s, _ := m[k].(string); return s }
+		rec := &ledger.Record{Event: "late", Session: str("session"), Agent: str("agent"), Call: str("call"), Tool: str("tool"), Input: m["input"],
+			Info: map[string]any{"event": m["event"], "at": m["at"], "why": m["why"]}}
+		if err := r.w.Append(rec); err != nil {
+			return err
+		}
+	}
+	return os.Remove(f)
+}
+
+// prepare makes the log's folder, and refuses one that is not omnilog's own any more. A
+// folder of its own hides itself from git.
 func prepare(dir, log string) error {
+	if err := safe.Own(dir, true); err != nil {
+		return err
+	}
+	for _, f := range []string{log, filepath.Join(dir, "lock")} {
+		if err := safe.Own(f, false); err != nil {
+			return err
+		}
+	}
+	if err := safe.Own(filepath.Join(dir, "objects"), true); err != nil {
+		return err
+	}
 	if _, err := os.Stat(dir); err == nil {
 		return nil
 	}
@@ -142,10 +273,7 @@ func prepare(dir, log string) error {
 	if err := os.MkdirAll(filepath.Dir(log), 0o700); err != nil {
 		return err
 	}
-	if n := filepath.Base(dir); n == ".omnilog" || strings.HasSuffix(n, ".d") {
-		return os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("*\n"), 0o600)
-	}
-	return nil
+	return safe.Write(filepath.Join(dir, ".gitignore"), []byte("*\n"))
 }
 
 // offSwitch makes turning the log off leave a mark: one record when it stops, one when it
@@ -157,7 +285,7 @@ func (r *run) offSwitch() (stop bool, err error) {
 	switch {
 	case r.t.Off && !was:
 		if err = r.w.Append(&ledger.Record{Event: "log.off", Session: r.e.Session, Info: map[string]any{"why": r.t.Why}}); err == nil {
-			err = os.WriteFile(mark, nil, 0o600)
+			err = safe.Write(mark, nil)
 		}
 	case !r.t.Off && was:
 		if err = r.w.Append(&ledger.Record{Event: "log.on", Session: r.e.Session}); err == nil {
@@ -186,7 +314,11 @@ func (r *run) append(rec *ledger.Record) error {
 		rec.Files[i].Path = r.red.Text(rec.Files[i].Path)
 	}
 	rec.Secrets = r.red.Hits()
-	return r.w.Append(rec)
+	err := r.w.Append(rec)
+	if err == nil && rec.Event != "change" {
+		r.wrote = true
+	}
+	return err
 }
 
 func (r *run) dispatch() error {
@@ -203,7 +335,7 @@ func (r *run) dispatch() error {
 		if err := r.outsideChanges(); err != nil {
 			return err
 		}
-		return r.append(r.record("agent.end"))
+		return r.agentEnd()
 	case "SessionEnd":
 		return r.sessionEnd()
 	}
@@ -218,15 +350,21 @@ func (r *run) loadIndex() {
 	if r.idx != nil {
 		return
 	}
-	b, err := os.ReadFile(r.indexFile())
-	r.had = err == nil
+	b, err := safe.Read(r.indexFile(), 1<<30)
+	r.had, r.raw = err == nil, b
+	if known, same := r.m.Vouched(r.indexFile(), b); !same {
+		// Not the list this machine wrote. If it did write one, somebody has changed or
+		// removed it, perhaps to hide a change. Either way, trust none of it.
+		r.had, r.alien, b = false, known, nil
+	}
 	r.idx = watch.Load(b)
 }
 
 func (r *run) saveIndex() {
-	f := r.indexFile()
-	if os.WriteFile(f+".new", r.idx.Bytes(), 0o600) == nil {
-		os.Rename(f+".new", f)
+	f, b := r.indexFile(), r.idx.Bytes()
+	r.m.Vouch(f, r.raw, b)
+	if safe.Write(f, b) == nil {
+		r.raw = b
 	}
 }
 
@@ -263,6 +401,11 @@ func (r *run) manifest() (map[string]any, error) {
 
 func (r *run) sessionStart(late map[string]any) error {
 	r.look()
+	if r.alien {
+		if err := r.relist(); err != nil {
+			return err
+		}
+	}
 	man, err := r.manifest()
 	if err != nil {
 		return err
@@ -294,10 +437,10 @@ func (r *run) sessionStart(late map[string]any) error {
 		r.calls = keep
 		r.saveCalls()
 	}
-	return os.WriteFile(filepath.Join(r.t.Dir, "session-"+safe(r.e.Session)), nil, 0o600)
+	return safe.Write(filepath.Join(r.t.Dir, "session-"+plain(r.e.Session)), nil)
 }
 
-func safe(s string) string {
+func plain(s string) string {
 	return strings.Map(func(c rune) rune {
 		if c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '-' {
 			return c
@@ -309,7 +452,7 @@ func safe(s string) string {
 // begun makes sure that a session has its starting point, even when omnilog was switched
 // on in the middle of it.
 func (r *run) begun() error {
-	if _, err := os.Stat(filepath.Join(r.t.Dir, "session-"+safe(r.e.Session))); err == nil {
+	if _, err := os.Stat(filepath.Join(r.t.Dir, "session-"+plain(r.e.Session))); err == nil {
 		return nil
 	}
 	return r.sessionStart(map[string]any{"late": true})
@@ -317,7 +460,7 @@ func (r *run) begun() error {
 
 func (r *run) saveCalls() {
 	b, _ := json.Marshal(r.calls)
-	os.WriteFile(filepath.Join(r.t.Dir, "open.json"), b, 0o600)
+	safe.Write(filepath.Join(r.t.Dir, "open.json"), b)
 }
 
 // others lists calls, besides this one, that may be changing files right now.
@@ -335,8 +478,11 @@ func (r *run) others() (ids []string, behind bool) {
 // making its change: a person's edit, or a command still running in the background.
 func (r *run) outsideChanges() error {
 	r.loadIndex()
-	lost := !r.had
+	lost := !r.had || r.alien
 	files := r.look()
+	if lost {
+		return r.relist()
+	}
 	if len(files) == 0 {
 		return nil
 	}
@@ -349,10 +495,24 @@ func (r *run) outsideChanges() error {
 	if len(ids) > 0 {
 		by = "running calls"
 	}
-	if lost {
-		by = "unknown: omnilog's own list of files was missing, so every file counts as new"
-	}
 	rec.Info = map[string]any{"by": by}
+	return r.append(rec)
+}
+
+// relist records all files anew after omnilog's own list of them was lost or changed. What
+// happened to files in between can be seen only by comparing this list with the one before.
+func (r *run) relist() error {
+	man, err := r.manifest()
+	if err != nil {
+		return err
+	}
+	rec := r.record("log.files") // a project that omnilog has not seen at this place
+	if r.alien {
+		rec = r.record("log.break")
+		rec.Broke = &ledger.Break{Why: "omnilog's list of the project's files was removed or changed by something else", Seq: r.w.Last.Seq}
+	}
+	r.alien = false
+	rec.Info = map[string]any{"tree": man}
 	return r.append(rec)
 }
 
@@ -408,7 +568,26 @@ func (r *run) clean(v any) any {
 	if m, ok := v.(map[string]any); ok && m == nil {
 		return nil
 	}
-	return r.slim(r.red.Value(v))
+	return r.slim(plainKeys(r.red.Value(v)))
+}
+
+// plainKeys keeps input from passing itself off as a pointer into the store.
+func plainKeys(v any) any {
+	switch t := v.(type) {
+	case []any:
+		for i := range t {
+			t[i] = plainKeys(t[i])
+		}
+	case map[string]any:
+		for _, x := range t {
+			plainKeys(x)
+		}
+		if x, ok := t["$object"]; ok {
+			delete(t, "$object")
+			t["$object (input)"] = x
+		}
+	}
+	return v
 }
 
 func (r *run) pre() error {
@@ -416,13 +595,18 @@ func (r *run) pre() error {
 		return err
 	}
 	r.learnAll(r.e.Input)
+	alias := ""
 	writes := !readOnly[r.e.Tool]
 	call := openCall{Call: r.e.Call, Session: r.e.Session, Agent: r.e.AgentID, Writes: writes, At: time.Now().UnixMilli()}
 	if writes {
 		if err := r.outsideChanges(); err != nil {
 			return err
 		}
-		if p, watched := r.named(); p != "" && !watched {
+		p, rel := r.named()
+		if rel != "" && filepath.Clean(p) != filepath.Join(r.t.Project, filepath.FromSlash(rel)) {
+			alias = rel
+		}
+		if p != "" && rel == "" {
 			f := &ledger.File{Path: filepath.ToSlash(p)}
 			if e, ok := watch.One(p, p, r.keep); ok {
 				f.Before, f.Unstored = e.Hash, e.Big
@@ -433,28 +617,33 @@ func (r *run) pre() error {
 	rec := r.record("call.start")
 	rec.Call, rec.Tool = r.e.Call, r.e.Tool
 	rec.Input = r.clean(map[string]any(r.e.Input))
+	if alias != "" {
+		// The call reaches the project by another name (a symbolic link): say which file it is.
+		rec.Info = map[string]any{"file": r.red.Text(alias)}
+	}
 	rec.Overlap, _ = r.others()
 	r.calls = append(r.calls, call)
 	r.saveCalls()
 	return r.append(rec)
 }
 
-// named is the file a file tool names, and whether the watched tree holds it.
-func (r *run) named() (string, bool) {
+// named is the file a file tool names, and its path in the watched tree ("" outside it).
+func (r *run) named() (string, string) {
 	if !FileTools[r.e.Tool] {
-		return "", false
+		return "", ""
 	}
 	p, _ := r.e.Input["file_path"].(string)
 	if p == "" {
 		p, _ = r.e.Input["notebook_path"].(string)
 	}
 	if p == "" {
-		return "", false
+		return "", ""
 	}
 	if !filepath.IsAbs(p) {
 		p = filepath.Join(r.e.Cwd, p)
 	}
-	return p, watch.Watched(r.t.Project, p)
+	rel, _ := watch.Rel(r.t.Project, p)
+	return p, rel
 }
 
 func (r *run) post() error {
@@ -499,7 +688,15 @@ func (r *run) post() error {
 		rec.Info = map[string]any{"late": true}
 	}
 	if !readOnly[r.e.Tool] {
+		r.loadIndex()
+		lost := !r.had || r.alien
 		rec.Files = r.look()
+		if lost {
+			rec.Files = nil
+			if err := r.relist(); err != nil {
+				return err
+			}
+		}
 		if call != nil && call.Outside != nil {
 			f := *call.Outside
 			if e, there := watch.One(filepath.FromSlash(f.Path), f.Path, r.keep); there {
@@ -529,19 +726,32 @@ func (r *run) stop() error {
 	rec.Cwd = ""
 	ok := r.e.Name == "Stop"
 	rec.OK = &ok
-	t := readTurn(r.e.Transcript)
-	rec.Info = map[string]any{"calls": len(t.calls)}
+	t := readTurn(r.e.Transcript, false)
+	rec.Info = r.counted(t)
 	if t.cost > 0 {
 		rec.Info["output_tokens"] = t.cost
-	}
-	if miss := missing(r.t.Log, t.calls); len(miss) > 0 {
-		// Claude Code's transcript has calls that no hook reported.
-		rec.Info["unrecorded"] = miss
 	}
 	if err := r.append(rec); err != nil {
 		return err
 	}
 	return r.fingerprint()
+}
+
+func (r *run) counted(t turn) map[string]any {
+	info := map[string]any{"calls": len(t.calls)}
+	if miss := missing(r.t.Log, t.calls); len(miss) > 0 {
+		// Claude Code's transcript has calls that no hook reported.
+		info["unrecorded"] = miss
+	}
+	return info
+}
+
+func (r *run) agentEnd() error {
+	rec := r.record("agent.end")
+	if r.e.AgentTr != "" {
+		rec.Info = r.counted(readTurn(r.e.AgentTr, true))
+	}
+	return r.append(rec)
 }
 
 func (r *run) sessionEnd() error {

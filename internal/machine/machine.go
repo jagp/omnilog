@@ -5,6 +5,7 @@ package machine
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -17,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/jagp/omnilog/internal/ledger"
+	"github.com/jagp/omnilog/internal/safe"
 )
 
 type Machine struct {
@@ -114,7 +116,7 @@ func (m *Machine) Pub() string {
 	return base64.RawURLEncoding.EncodeToString(m.Sign.Public().(ed25519.PublicKey))
 }
 
-// Place names where a log stands on this machine, without giving the path away.
+// Place names where a log stands: this computer and this path, as a digest.
 func Place(log string) string {
 	if abs, err := filepath.Abs(log); err == nil {
 		log = abs
@@ -122,38 +124,119 @@ func Place(log string) string {
 	if real, err := filepath.EvalSymlinks(filepath.Dir(log)); err == nil {
 		log = filepath.Join(real, filepath.Base(log))
 	}
-	s := sha256.Sum256([]byte(log))
+	host, _ := os.Hostname()
+	s := sha256.Sum256([]byte(host + "\x00" + log))
 	return hex.EncodeToString(s[:8])
 }
 
-func (m *Machine) headFile(log string) string { return filepath.Join(m.Dir, "heads", Place(log)) }
+// A note says where this machine left a log. It is kept twice: by place, to notice a log that
+// was cut or replaced, and by name, to know one that was moved.
+type note struct {
+	ledger.Point
+	Path string `json:"path"`
+}
 
-// Head is where this machine last left the log at that path, or nil.
-func (m *Machine) Head(log string) *ledger.Point {
+func (m *Machine) file(kind, name string) string {
+	return filepath.Join(m.Dir, "heads", kind+name)
+}
+
+func (m *Machine) readNote(f string) *note {
 	if m.Dir == "" {
 		return nil
 	}
-	b, err := os.ReadFile(m.headFile(log))
+	b, err := safe.Read(f, 1<<16)
 	if err != nil {
 		return nil
 	}
-	p := &ledger.Point{}
-	if json.Unmarshal(b, p) != nil || p.Hash == "" {
+	n := &note{}
+	if json.Unmarshal(b, n) != nil || n.Hash == "" {
 		return nil
 	}
-	return p
+	return n
+}
+
+// Head is where this machine last left the log at that path, or nil.
+func (m *Machine) Head(log string) *ledger.Point {
+	if n := m.readNote(m.file("", Place(log))); n != nil {
+		return &n.Point
+	}
+	return nil
+}
+
+// Find is Head for a log known by name, wherever it stood.
+func (m *Machine) Find(name string) (*ledger.Point, string) {
+	if !ledger.Name(name) {
+		return nil, ""
+	}
+	if n := m.readNote(m.file("log-", name)); n != nil {
+		return &n.Point, n.Path
+	}
+	return nil, ""
 }
 
 func (m *Machine) SetHead(log string, p ledger.Point) {
 	if m.Dir == "" {
 		return
 	}
-	f := m.headFile(log)
-	b, _ := json.Marshal(p)
-	if os.WriteFile(f, b, 0o600) != nil {
+	b, _ := json.Marshal(note{p, log})
+	f := m.file("", Place(log))
+	if safe.Write(f, b) != nil {
 		os.MkdirAll(filepath.Dir(f), 0o700)
-		os.WriteFile(f, b, 0o600)
+		safe.Write(f, b)
 	}
+	if ledger.Name(p.Log) {
+		safe.Write(m.file("log-", p.Log), b)
+	}
+}
+
+// Forget drops the note for a place whose log has moved elsewhere.
+func (m *Machine) Forget(log string) {
+	if _, err := os.Lstat(log); err != nil && m.Dir != "" {
+		os.Remove(m.file("", Place(log)))
+	}
+}
+
+// Vouch keeps a digest of a working file that omnilog is about to write, beside the one of
+// the file it replaces: whichever a crash leaves is known. Vouched asks.
+func (m *Machine) Vouch(path string, old, now []byte) {
+	if m.Dir != "" {
+		safe.Write(m.file("file-", Place(path)), []byte(digest(old)+" "+digest(now)))
+	}
+}
+
+func (m *Machine) Vouched(path string, b []byte) (known, same bool) {
+	n, err := safe.Read(m.file("file-", Place(path)), 1<<10)
+	if err != nil {
+		return false, m.Dir == ""
+	}
+	return true, strings.Contains(string(n), digest(b))
+}
+
+func digest(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
+
+// Swap remembers which log a project writes to and returns the one before it, if another.
+func (m *Machine) Swap(project, log string) string {
+	if m.Dir == "" {
+		return ""
+	}
+	f := m.file("target-", Place(project))
+	b, err := safe.Read(f, 1<<16)
+	if err == nil && string(b) == log {
+		return ""
+	}
+	if safe.Write(f, []byte(log)) != nil {
+		os.MkdirAll(filepath.Dir(f), 0o700)
+		safe.Write(f, []byte(log))
+	}
+	return string(b)
+}
+
+// Late is where events wait that could not be written to a log when they happened.
+func (m *Machine) Late(log string) string {
+	if m.Dir == "" {
+		return ""
+	}
+	return m.file("late-", Place(log))
 }
 
 // Seen returns the fingerprints of secrets found by earlier actions (id -> kind).
@@ -162,12 +245,11 @@ func (m *Machine) Seen() map[string]string {
 	if m.Dir == "" {
 		return out
 	}
-	f, err := os.Open(filepath.Join(m.Dir, "seen"))
+	b, err := safe.Read(filepath.Join(m.Dir, "seen"), 64<<20)
 	if err != nil {
 		return out
 	}
-	defer f.Close()
-	for sc := bufio.NewScanner(f); sc.Scan(); {
+	for sc := bufio.NewScanner(bytes.NewReader(b)); sc.Scan(); {
 		if id, kind, ok := strings.Cut(sc.Text(), " "); ok {
 			out[id] = kind
 		}

@@ -1,6 +1,6 @@
 # Autologging — Claude Code Hook Schema (Verified Reference)
 
-Purpose: ground the `omnilog` logging component in facts, not guesses. This captures
+Purpose: ground omnilog in facts, not guesses. This captures
 what a hook actually receives and what it can reliably produce, verified against the
 official docs **and** against this machine's live transcript JSONL.
 
@@ -176,25 +176,27 @@ entirely** (never a placeholder value) rather than crash — and should not hard
 
 ---
 
-## 4. Windows / PowerShell execution **[DOCS + LOCAL]**
+## 4. How a hook is started
 
-- On Windows, command hooks run through **Git Bash** by default (or PowerShell when Git
-  Bash isn't installed). A `"shell": "powershell"` option now exists too.
-- This plugin invokes PowerShell explicitly in the command string, as `hooks/hooks.json` does:
+- **Exec form** (`command` + `args`) starts the program with no shell. `${CLAUDE_PLUGIN_ROOT}`
+  is expanded in `command`, and spaces in the path need no quoting. **[VERIFIED]** on Linux
+  with CLI 2.1.358.
+- On Windows, starting `bin/omnilog` finds `bin/omnilog.exe`; on Mac and Linux it is a `sh`
+  script that starts the build for that system. See the end-to-end test in `tests/e2e`.
+- Shell form runs through Git Bash on Windows (or PowerShell without it) and `/bin/sh`
+  elsewhere, which costs one more process. **[DOCS]**
+- A hook inherits Claude Code's environment, credentials included. **[VERIFIED]** omnilog
+  uses this to recognise those values, and never writes them.
 
-```json
-{
-  "type": "command",
-  "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/omnilog-tool.ps1\""
-}
-```
+### Payloads seen on 2.1.358 **[VERIFIED]**
 
-- `${CLAUDE_PLUGIN_ROOT}` expands to the installed plugin's directory, and the path
-  must stay double-quoted because plugin cache paths contain spaces.
-  `$CLAUDE_PROJECT_DIR` expands to the project root and stays fixed inside worktrees.
-  Forward slashes work with `powershell -File` even on Windows.
-- `jq`-based examples are fragile here — jq is not guaranteed present in Git Bash.
-  A PowerShell script that reads stdin and parses the transcript with `ConvertFrom-Json` is the robust path on this machine.
+- `PreToolUse` fires before the tool runs, with `tool_use_id`; the matching
+  `PostToolUse` or `PostToolUseFailure` has the same id.
+- `cwd` is the shell's folder at that moment, so it follows a `cd` in an earlier command.
+- Inside a subagent, `agent_id` and `agent_type` are present; in the main agent they are not.
+- `Bash` results: `stdout`, `stderr`, `interrupted`; a background command adds
+  `backgroundTaskId` and returns at once.
+- A command that exits non-zero gives `PostToolUseFailure` with `error: "Exit code N\n..."`.
 
 ---
 
@@ -210,81 +212,19 @@ A logging hook should **always exit 0** and write to the file directly.
 
 ---
 
-## 6. Implications for the `omnilog` component
+## 6. What omnilog 2 does with this
 
-- **Append-only, immutable log:** the hook only ever _appends_; existing lines are never
-  rewritten or backfilled — even entries with known-bad values (the model's early
-  fabricated `<init:2500>`) remain as an immutable record. Corrections are made by
-  appending a new line, never editing an old one.
-- **Timestamp & token cost are now honorable for real** — the hook reads wall-clock
-  time and the transcript's `usage`. This replaces the fabricated `<init:2500>`-style
-  numbers the model was inventing.
-- **Failure convention (never placeholder):** when a real token count can't be computed
-  — parse error, schema drift, empty/aborted turn, or only `<synthetic>` messages — emit
-  the line with **no** cost field at all (`… <actionType>`), never `:?`, `:0`, or `:unknown`.
-  The `:tokens` suffix appears **only** when a genuine number was measured.
-- **`Stop` is the natural granularity for "every response"** — one line per turn,
-  with a real token total computed per §2.
-- **"Every action" (`PostToolUse` + `PostToolUseFailure`) fires per tool call** — noisy
-  by design (fine per the logging philosophy). Both are needed: `PostToolUse` no longer
-  fires on failure. Crucially, for `Bash`/`PowerShell`/`Agent` it CAN log a real summary:
-  the model-authored `description` param travels inside `tool_input`, so the hook logs it
-  verbatim — no synthesis needed.
-- **Resolved — log the model-authored description where it exists; `<toolName>` always:**
-  - `Bash`/`PowerShell`/`Agent` → log `tool_input.description` (the one-line summary I wrote
-    when calling the tool). Never the raw command — which also keeps secrets out of the log.
-  - `Edit`/`Write`/`Read` → the file's path relative to `$CLAUDE_PROJECT_DIR`, or the path as
-    given when it lies outside the project (never file content); `Grep`/`Glob` → the pattern.
-  - `WebFetch` → the URL's host only (a URL can carry a token). MCP and any other unlisted
-    tool → nothing but `<toolName>`: their `description` input is user data (a task body,
-    an email), not a model-authored summary.
-  - `{actionType}` = the literal tool name; the `:cost` suffix appears only on the `Stop` line.
+| Event                                | Records                                                             |
+| ------------------------------------ | ------------------------------------------------------------------- |
+| `SessionStart`                       | `session.start` with the list of all files                          |
+| `PreToolUse`                         | `change` if files moved since the last look, then `call.start`      |
+| `PostToolUse` / `PostToolUseFailure` | `call.end` with the result and the files that changed               |
+| `SubagentStop`                       | `agent.end`                                                         |
+| `Stop` / `StopFailure`               | `response` with the token cost of section 2 and any unrecorded call |
+| `SessionEnd`                         | `session.end` with the list of all files                            |
 
-Sources: `code.claude.com/docs/en/hooks.md`, `hooks-guide.md`, `sessions.md`;
-plus direct inspection of `~/.claude/projects/…/19a69f52-*.jsonl` on this machine.
+A token count that cannot be computed is left out, never guessed. The code is in
+`internal/hook`; the format is in [format.md](format.md).
 
-## 7. Implemented (this repo)
-
-Three scripts in `hooks/scripts/`, registered for five events in the plugin's
-`hooks/hooks.json` (each with `"matcher": "*"`):
-
-| Event                                | Script                     | Line format                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PostToolUse` / `PostToolUseFailure` | `omnilog-tool.ps1`         | `[ts] <detail> <ToolName>`, where detail is: shell → `tool_input.description`; `Agent`/`Task` → `Spun off new subagent (#id8) for <purpose>`; `Read`/`Edit`/`Write`/`MultiEdit`/`NotebookEdit` → project-relative path; `Grep`/`Glob` → pattern; `Skill` → skill name; `ToolSearch`/`WebSearch` → query; `WebFetch` → host; anything else → empty. A failure prefixes `failed:` to the detail. Logged in full, no width cap; no `:cost`. |
-| `Stop` / `StopFailure`               | `omnilog-stop.ps1`         | `[ts] response - N tool call(s) <Stop:tokens>`, or `[ts] response failed - N tool call(s) <StopFailure:tokens>`. Tokens = summed `output_tokens` for the turn, omitted if unmeasurable. Skipped when `stop_hook_active` is set.                                                                                                                                                                                                          |
-| `SubagentStop`                       | `omnilog-subagentstop.ps1` | `[ts] Subagent finished (#id8) <type> <SubagentStop>`; the id and type parts are dropped when the payload lacks them                                                                                                                                                                                                                                                                                                                     |
-
-All scripts read the hook JSON from stdin, append one line, and `exit 0` (never block).
-The log path resolves in `omnilog-lib.ps1#Resolve-OmnilogTarget`, highest priority first:
-`$env:OMNILOG_ENABLED=off` (kill switch) → `$env:OMNILOG_FILE` (trimmed; the test
-override) → `enabled: false` in `.claude/omnilog.local.md` → `scope:` from the same file
-(only keys inside the YAML `---` fence count):
-
-- `per-project` (default): `$CLAUDE_PROJECT_DIR/.claude/.omnilog/.omnilog.md`, or the
-  same path under `$PWD` when the variable is unset. If that file does not exist but a
-  legacy root `omnilog.md` does, the legacy file keeps receiving lines. A project dir that doesn't exist
-  means no log.
-- `global`: the config's `path:`, else `$CLAUDE_CONFIG_DIR` or `~/.claude`, plus `/omnilog.md`.
-- `off`: no log.
-
-The file is created on first write (`Initialize-OmnilogFile`). When its folder is named
-`.omnilog`, a `.gitignore` holding `*` is seeded beside it, so the log stays out of git in
-any project; a log anywhere else (`OMNILOG_FILE`, `path:`) gets no `.gitignore`.
-
-Verified offline against `evals/fixtures/` before activation: real turn -> summed cost;
-empty-turn and synthetic-only turns -> no cost field; agent spawn -> id reference captured.
-
-**Secrets (resolved):** the log stores model-authored _descriptions_, not raw material. Shell/agent
-tools log `tool_input.description` (e.g. `Rotate GitHub auth token <Bash>`) — never the
-command string; file tools log only the file's path, never content; `WebFetch` logs only
-the host; MCP tools and failure `error` text are never logged. So secret _values_ never
-reach the log. The per-project log is still git-ignored (its folder's seeded `.gitignore`): it records what was
-worked on, which is private even when it holds no secrets.
-
-### Shared lib & tests
-
-All three hooks read stdin as UTF-8 and write through `omnilog-lib.ps1`, the single place
-that enforces the log invariants: **ASCII-only** (Unicode transliterated, else stripped to
-`?`) and **one line per entry** (whitespace collapsed; never truncated). Verified by atomic tests under
-`tests/` (e.g. `ascii-sanitizer.ps1`, `hooks-ascii-output.ps1`; the Stop walk in
-`stop-cost.ps1`); `tests/run-all.ps1` discovers and runs them all.
+Sources: `code.claude.com/docs/en/hooks.md`, `hooks-guide.md`, `sessions.md`, and direct
+inspection of transcripts and hook payloads.

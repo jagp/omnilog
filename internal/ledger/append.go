@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -18,13 +19,16 @@ type Writer struct {
 	App  string
 	Head *Point // where this machine last left the log
 	Last Point  // where it is now
+	// Find looks up this machine's note of a log by its name, for one that has moved.
+	Find func(log string) (p *Point, path string)
+	// Note keeps the new end after each record.
+	Note func(Point)
 
 	f    *os.File
 	torn []byte
-	open bool // the log exists and has a readable last record
 }
 
-// Tail returns a log's last complete record line and any torn bytes after it.
+// Tail returns a log's last readable record and the bytes after it that are not records.
 func Tail(f *os.File) (line, torn []byte, err error) {
 	size, err := f.Seek(0, io.SeekEnd)
 	if err != nil || size == 0 {
@@ -36,32 +40,29 @@ func Tail(f *os.File) (line, torn []byte, err error) {
 		if _, err := f.ReadAt(b, size-n); err != nil && err != io.EOF {
 			return nil, nil, err
 		}
-		whole := bytes.TrimSuffix(b, []byte("\n"))
-		cut := bytes.LastIndexByte(whole, '\n')
-		if cut < 0 && n < size {
-			continue
+		rest := bytes.TrimSuffix(b, []byte("\n"))
+		end := len(rest)
+		for {
+			cut := bytes.LastIndexByte(rest[:end], '\n')
+			if cut < 0 && n < size {
+				break // the line begins further up: read more
+			}
+			if _, ok := Parse(rest[cut+1 : end]); ok {
+				if end < len(rest) {
+					torn = rest[end+1:]
+				}
+				return rest[cut+1 : end], torn, nil
+			}
+			if cut < 0 {
+				return nil, rest, nil
+			}
+			end = cut
 		}
-		last := whole[cut+1:]
-		if _, ok := Parse(last); ok {
-			return last, nil, nil
-		}
-		// The last line is not a record: a write that was cut off. Look one line up.
-		if cut < 0 {
-			return nil, last, nil
-		}
-		up := whole[:cut]
-		c2 := bytes.LastIndexByte(up, '\n')
-		if c2 < 0 && n < size {
-			continue
-		}
-		if _, ok := Parse(up[c2+1:]); ok {
-			return up[c2+1:], last, nil
-		}
-		return nil, last, nil
 	}
 }
 
-// Begin opens the log, starting a new one when there is none.
+// Begin opens the log, starting a new one when there is none, and compares its end with
+// where this machine left it.
 func (w *Writer) Begin() error {
 	f, err := os.OpenFile(w.Path, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0o600)
 	if err != nil {
@@ -73,57 +74,109 @@ func (w *Writer) Begin() error {
 		return err
 	}
 	w.torn = torn
-	if line != nil {
-		r, _ := Parse(line)
-		w.open = true
-		w.Last = Point{Seq: r.Seq, Hash: r.Hash}
-		if w.Head != nil {
-			w.Last.Log = w.Head.Log
-		}
-		switch {
-		case w.Head == nil:
-			return w.id()
-		case w.Head.Seq != r.Seq || w.Head.Hash != r.Hash:
-			if w.Last.Log = ""; w.id() != nil {
-				return nil
-			}
-			// One record ahead is a hook that died between its two writes, not tampering.
-			if r.Seq == w.Head.Seq+1 && r.Prev == w.Head.Hash && w.Last.Log == w.Head.Log {
-				return nil
-			}
-			why := "the last record is not the one it wrote"
-			if r.Seq < w.Head.Seq {
-				why = "records at the end were removed"
-			}
-			if w.Last.Log != w.Head.Log {
-				why = "a different log was put in this one's place"
-			}
-			return w.Append(&Record{Event: "log.break", Broke: &Break{Why: why, Log: w.Head.Log, Seq: w.Head.Seq, Hash: w.Head.Hash}})
-		}
-		return nil
+	if line == nil {
+		return w.start(nil)
 	}
+	r, _ := Parse(line)
+	w.Last = Point{Seq: r.Seq, Hash: r.Hash}
+	pub, err := w.id()
+	if err != nil {
+		return err
+	}
+	if w.Pub != "" && pub != w.Pub {
+		// Another machine's log, or this one's key is gone. Its records cannot be carried on
+		// in this key's name, so it is put aside whole and named in the new log.
+		old := w.Last
+		w.f.Close()
+		aside := filepath.Join(filepath.Dir(w.Path), "log-"+old.Log+".jsonl")
+		if _, err := os.Lstat(aside); err == nil || !Name(old.Log) {
+			aside = filepath.Join(filepath.Dir(w.Path), "log-"+sum([]byte(old.Hash))[:16]+".jsonl")
+		}
+		if err := os.Rename(w.Path, aside); err != nil {
+			return err
+		}
+		if w.f, err = os.OpenFile(w.Path, os.O_CREATE|os.O_EXCL|os.O_RDWR|os.O_APPEND, 0o600); err != nil {
+			return err
+		}
+		w.torn = nil
+		return w.start(map[string]any{"file": filepath.Base(aside), "log": old.Log, "seq": old.Seq, "hash": old.Hash})
+	}
+	h := w.Head
+	if h == nil && w.Find != nil {
+		// No note for this place. The log may have been moved or copied here.
+		var from string
+		if h, from = w.Find(w.Last.Log); h != nil {
+			if h.Seq == w.Last.Seq && h.Hash == w.Last.Hash {
+				return w.Append(&Record{Event: "log.moved"})
+			}
+			if holds(from, w.Last) { // the other one went on after this copy was made
+				return w.Append(&Record{Event: "log.copied"})
+			}
+		}
+	}
+	switch {
+	case !Half(w.torn):
+		return w.Append(&Record{Event: "log.break", Broke: &Break{Why: "it ended in a line that omnilog did not write", Log: w.Last.Log, Seq: w.Last.Seq}})
+	case h == nil:
+		return w.Append(&Record{Event: "log.break", Broke: &Break{Why: "this machine has no note of where it had left this log", Log: w.Last.Log, Seq: w.Last.Seq}})
+	case h.Log == w.Last.Log && h.Seq == r.Seq && h.Hash == r.Hash:
+		return nil
+	case h.Log == w.Last.Log && r.Seq == h.Seq+1 && r.Prev == h.Hash:
+		return nil // a hook that died between its two writes, not tampering
+	}
+	why := "the last record is not the one it wrote"
+	if h.Log != w.Last.Log {
+		why = "a different log was put in this one's place"
+	} else if r.Seq < h.Seq {
+		why = "records at the end were removed"
+	}
+	return w.Append(&Record{Event: "log.break", Broke: &Break{Why: why, Log: h.Log, Seq: h.Seq, Hash: h.Hash}})
+}
+
+// holds reports whether the log at path has exactly the record p.
+func holds(path string, p Point) bool {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	return bytes.Contains(b, []byte(hashKey+p.Hash+sigKey))
+}
+
+// Name reports whether s is a log's name.
+func Name(s string) bool {
+	if len(s) != 16 {
+		return false
+	}
+	_, err := hex.DecodeString(s)
+	return err == nil
+}
+
+func (w *Writer) start(after map[string]any) error {
 	b := make([]byte, 8)
 	rand.Read(b)
 	w.Last = Point{Log: hex.EncodeToString(b), Seq: -1, Hash: Zero}
 	r := &Record{Event: "log.open", Info: map[string]any{"log": w.Last.Log, "pub": w.Pub, "app": w.App}}
-	if w.Head != nil {
+	if after != nil {
+		r.Info["after"] = after
+	} else if w.Head != nil {
 		r.Broke = &Break{Why: "the log that stood here is gone", Log: w.Head.Log, Seq: w.Head.Seq, Hash: w.Head.Hash}
 	}
 	return w.Append(r)
 }
 
-// id reads the log's name from its first record.
-func (w *Writer) id() error {
+// id reads the log's name and key from its first record.
+func (w *Writer) id() (pub string, err error) {
 	b := make([]byte, 4096)
 	n, err := w.f.ReadAt(b, 0)
 	if n == 0 {
-		return err
+		return "", err
 	}
 	line, _, _ := bytes.Cut(b[:n], []byte("\n"))
 	if r, ok := Parse(line); ok {
 		w.Last.Log, _ = r.Info["log"].(string)
+		pub, _ = r.Info["pub"].(string)
 	}
-	return nil
+	return pub, nil
 }
 
 func (w *Writer) Append(r *Record) error {
@@ -151,6 +204,9 @@ func (w *Writer) Append(r *Record) error {
 	}
 	w.torn = nil
 	w.Last.Seq, w.Last.Hash, w.Last.TS, w.Last.Pub = r.Seq, r.Hash, r.TS, w.Pub
+	if w.Note != nil {
+		w.Note(w.Last) // after every record, so that a crash leaves at most one unnoted
+	}
 	return nil
 }
 

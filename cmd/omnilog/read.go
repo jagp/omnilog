@@ -14,6 +14,7 @@ import (
 	"github.com/jagp/omnilog/internal/scope"
 	"github.com/jagp/omnilog/internal/store"
 	"github.com/jagp/omnilog/internal/view"
+	"github.com/jagp/omnilog/internal/watch"
 )
 
 // logArg finds the log a command means: its argument (a file or a project folder), or the
@@ -83,7 +84,8 @@ func show(args []string) int {
 	return 0
 }
 
-// verify exits 0 when the log is intact, 1 when it was altered, 2 when it cannot be read.
+// verify exits 0 when the log is intact, 1 when it was altered, and 2 when that cannot be
+// told: the log cannot be read, or the outside fingerprint that is set up did not help.
 func verify(args []string) int {
 	fs := flag.NewFlagSet("verify", flag.ExitOnError)
 	anchors := fs.String("anchors", "", "a file of fingerprints kept outside the log (one JSON object per line)")
@@ -94,32 +96,100 @@ func verify(args []string) int {
 	if err != nil && t.Log == "" {
 		return fail(err)
 	}
-	data, rerr := os.ReadFile(t.Log)
+	// What the log is compared with is read first: hooks may be adding to it right now.
 	m := machine.Peek()
-	c := ledger.Checks{Pub: *pub, At: machine.Place(t.Log), Head: m.Head(t.Log), Object: store.Store{Dir: filepath.Join(t.Dir, "objects")}.Check}
-	if rerr != nil && c.Head == nil {
-		return fail(rerr)
-	}
-	mine := false
-	if c.Pub == "" && c.Head != nil {
-		c.Pub, mine = m.Pub(), true // this machine wrote it, so its key must have signed it
-	}
+	st := store.Store{Dir: filepath.Join(t.Dir, "objects")}
+	c := ledger.Checks{Pub: *pub, At: machine.Place(t.Log), Head: m.Head(t.Log), Object: st.Check, Aside: map[string]bool{},
+		Tree: func(h string) (names []string) {
+			if b, err := st.Get(h); err == nil {
+				for _, e := range watch.Decode(b) {
+					if !e.Big {
+						names = append(names, e.Hash)
+					}
+				}
+			}
+			return
+		}}
+	unread := ""
 	if *anchors != "" {
 		b, err := os.ReadFile(*anchors)
 		if err != nil {
 			return fail(err)
 		}
 		c.Points = anchor.Decode(b, "the fingerprint in "+*anchors)
-	}
-	rep := ledger.Verify(data, c)
-	if t.Anchor != "" && *anchors == "" && rep.Log != "" {
-		ps, err := anchor.Fetch(t.Project, t.Anchor)
-		if err != nil {
-			rep.Notes = append(rep.Notes, "the outside fingerprint could not be read: "+err.Error())
-		} else {
-			c.Points = ps
-			rep = ledger.Verify(data, c)
+	} else if t.Anchor != "" {
+		if c.Points, err = anchor.Fetch(t.Project, t.Anchor); err != nil {
+			unread = "it could not be read: " + err.Error()
 		}
+	}
+	data, rerr := os.ReadFile(t.Log)
+	if rerr != nil && c.Head == nil {
+		return fail(rerr)
+	}
+	first, _ := opening(data)
+	if c.Head == nil && first != nil { // a project that was moved since its last record
+		name, _ := first.Info["log"].(string)
+		c.Head, _ = m.Find(name)
+	}
+	mine := c.Head != nil || first != nil && first.Info["pub"] == m.Pub() && m.Pub() != ""
+	if c.Pub == "" && mine {
+		c.Pub = m.Pub() // this machine wrote it, so its key must have signed it
+	}
+
+	// An older log, written with another key, may stand beside this one.
+	var older []string
+	var olderReps []*ledger.Report
+	for r := first; r != nil; {
+		after, _ := r.Info["after"].(map[string]any)
+		r = nil
+		file, _ := after["file"].(string)
+		name, _ := after["log"].(string)
+		if file == "" || filepath.Base(file) != file || c.Aside[name] {
+			break
+		}
+		c.Aside[name] = true
+		b, _ := os.ReadFile(filepath.Join(filepath.Dir(t.Log), file))
+		o := c
+		o.Pub, o.At = "", "" // its own key; where it stood is this log's place now
+		o.Head = &ledger.Point{Log: name, Hash: str(after["hash"])}
+		fmt.Sscan(fmt.Sprint(after["seq"]), &o.Head.Seq)
+		older, olderReps = append(older, file), append(olderReps, ledger.Verify(b, o))
+		r, _ = opening(b)
+	}
+
+	rep := ledger.Verify(data, c)
+	if mine && c.Head == nil {
+		rep.Problems = append(rep.Problems, ledger.Problem{Kind: "note", Text: "this machine signed the log, but its own note of where the log ended is gone"})
+	}
+	for i, o := range olderReps {
+		rep.Notes = append(rep.Notes, fmt.Sprintf("it follows %s, an older log written with another key (%d records), checked too", older[i], o.Records))
+		for _, p := range o.Problems {
+			p.Line, p.Text = 0, older[i]+": "+p.Text
+			rep.Problems = append(rep.Problems, p)
+		}
+	}
+	if unread != "" {
+		rep.Unconfirmed = unread
+	}
+	if f := m.Late(t.Log); f != "" {
+		if st, err := os.Stat(f); err == nil && st.Size() > 0 {
+			rep.Notes = append(rep.Notes, "some events could not be written when they happened; they wait in "+f+" and go into the log with the next one")
+		}
+	}
+	lateN, missing := 0, 0
+	for _, r := range rep.Parsed {
+		if r.Event == "late" {
+			lateN++
+		}
+		if u, ok := r.Info["unrecorded"].([]any); ok {
+			missing += len(u)
+		}
+	}
+	if lateN > 0 {
+		rep.Notes = append(rep.Notes, fmt.Sprintf("%d event(s) were recorded late, after omnilog could not write", lateN))
+	}
+	if missing > 0 {
+		rep.Notes = append(rep.Notes, fmt.Sprintf("%d call(s) in Claude Code's own transcript never reached omnilog (calls that Claude Code itself refused count here too)", missing))
 	}
 	if *asJSON {
 		b, _ := json.MarshalIndent(rep, "", "  ")
@@ -127,10 +197,20 @@ func verify(args []string) int {
 	} else {
 		fmt.Print(view.Report(rep, mine))
 	}
-	if !rep.OK() {
+	switch {
+	case !rep.OK():
 		return 1
+	case rep.Unconfirmed != "":
+		return 2
 	}
 	return 0
+}
+
+func str(v any) string { s, _ := v.(string); return s }
+
+func opening(data []byte) (*ledger.Record, bool) {
+	line, _, _ := strings.Cut(string(data[:min(len(data), 1<<20)]), "\n")
+	return ledger.Parse([]byte(line))
 }
 
 func anchorCmd(args []string) int {

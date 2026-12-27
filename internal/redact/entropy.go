@@ -52,6 +52,10 @@ func buildTables() {
 			class[c], classOf[c] = cTok, 55
 		case b == '+':
 			class[c] = cTok
+		case b == '\\':
+			class[c] = cStop
+		case b == '"' || b == '\'':
+			class[c] = cBreak | cStop
 		case b <= ' ' || b == '"' || b == '\'' || b == '`' || b == 0x7f:
 			class[c] = cBreak
 		}
@@ -62,7 +66,7 @@ func buildTables() {
 	for _, c := range []byte("!@#$%^&*?") {
 		class[c] |= cSym
 	}
-	for _, c := range []byte("!@#$%^&*:[{\xe5\xe3\xd0") {
+	for _, c := range []byte("!@#$%^&*:[{\xe5\xe3\xd0\xc5") {
 		class[c] |= cStop
 	}
 	for i := 0; i < len(triggers); i += 4 {
@@ -256,6 +260,21 @@ func decodeHex(s string) []byte {
 // token examines the run s[i:j] of token characters for randomness.
 func (sc *scanner) token(i, j int) {
 	s := sc.s
+	for _, x := range sc.safe { // look at what is around the parts that are known
+		if x[1] > i && x[0] < j {
+			if x[0] > i {
+				sc.token(i, x[0])
+			}
+			p := x[1]
+			for p < j && s[p] == '/' {
+				p++
+			}
+			if p < j {
+				sc.token(p, j)
+			}
+			return
+		}
+	}
 	r := s[i:j]
 	if len(r) < 12 {
 		return
@@ -283,6 +302,7 @@ func (sc *scanner) token(i, j int) {
 	case len(r) >= 24:
 		limit = 15 * 6
 	case len(r) >= 16:
+		limit = 14 * 6
 	case !assigned || c&cDigit == 0:
 		return
 	default:
@@ -294,10 +314,16 @@ func (sc *scanner) token(i, j int) {
 			if strings.IndexByte(r[a:b], '/') >= 0 && strings.IndexByte(r[a:b], '+') < 0 && !randomPart(r[a:b]) {
 				return
 			}
-			a, b = widen(r, a, b)
+			a, b = widen(r, a, b, i > 0 && strings.IndexByte("./:~@\\", s[i-1]) >= 0)
 			if b-a >= 12 && !isUUID(r[a:b]) && !ordinal(r[a:b]) {
 				if b == len(r) {
 					b += end - j
+				}
+				if e := sc.tempPath(i+a, i+b); e > 0 {
+					if e < j {
+						sc.token(e, j)
+					}
+					return
 				}
 				if e := i + b; a == 0 && b >= 20 && sc.harmless(s[i:e]) {
 					return
@@ -360,6 +386,65 @@ func wordParts(p string) bool {
 	return n > 1
 }
 
+// tempPath recognises the random names systems give to temporary folders. When s[a:b]
+// starts in one, it returns where that name ends, else 0:
+//
+//	/var/folders/td/<random>/T/<name>, /tmp/<name>, /tmp/claude-501/<anything>, ...\Temp\<name>
+func (sc *scanner) tempPath(a, b int) int {
+	s := sc.s
+	p := a
+	for p > 0 && a-p < 300 && class[s[p-1]]&cBreak == 0 && strings.IndexByte("=,;()<>|", s[p-1]) < 0 {
+		p--
+	}
+	var buf [600]byte
+	if b-p > len(buf) {
+		b = p + len(buf)
+	}
+	l := string(lowerInto(buf[:0], s[p:b]))
+	if k := strings.Index(l, "://"); k >= 0 && !strings.HasSuffix(l[:k], "file") {
+		return 0
+	}
+	sep := func(c byte) bool { return c == '/' || c == '\\' }
+	// skip returns the end of the n-th part after k.
+	skip := func(k, n int) int {
+		for ; n > 0 && k < len(l); n-- {
+			for k < len(l) && sep(l[k]) {
+				k++
+			}
+			for k < len(l) && !sep(l[k]) {
+				k++
+			}
+		}
+		return k
+	}
+	end := 0
+	if k := strings.Index(l, "/var/folders/"); k >= 0 {
+		k = skip(k+13, 2)
+		if strings.HasPrefix(l[k:], "/t/") || strings.HasPrefix(l[k:], "/c/") || strings.HasPrefix(l[k:], "/x/") {
+			k = skip(k, 2)
+		}
+		end = k
+	}
+	for _, m := range [...]string{"/tmp/", "\\temp\\", "/temp/"} {
+		if k := strings.Index(l, m); k >= 0 {
+			k += len(m)
+			if q := skip(k, 1); q > end {
+				end = q
+			}
+			for k < len(l) && sep(l[k]) {
+				k++
+			}
+			if strings.HasPrefix(l[k:], "claude") {
+				end = len(l)
+			}
+		}
+	}
+	if p+end <= a {
+		return 0
+	}
+	return p + end
+}
+
 // allHexParts reports whether s is lower or upper case hex groups (a uuid, a name with a
 // commit id): those are judged part by part.
 func allHexParts(s string) bool {
@@ -374,14 +459,7 @@ func allHexParts(s string) bool {
 // ordinal reports whether s is a sequence like ABCDEFG or 0123456789abcdef.
 func ordinal(s string) bool {
 	step := 0
-	seen, distinct := uint64(0), 0
-	for i := 0; i < len(s); i++ {
-		if b := uint64(1) << (classOf[s[i]] & 63); seen&b == 0 {
-			seen |= b
-			distinct++
-		}
-	}
-	if distinct < 6 {
+	if distinct(s) < 7 {
 		return true
 	}
 	for i := 1; i < len(s); i++ {
@@ -390,6 +468,20 @@ func ordinal(s string) bool {
 		}
 	}
 	return step*2 > len(s)
+}
+
+// distinct counts the different characters in s.
+func distinct(s string) int {
+	var seen [2]uint64
+	n := 0
+	for i := 0; i < len(s); i++ {
+		c := s[i] & 127
+		if seen[c>>6]&(1<<(c&63)) == 0 {
+			seen[c>>6] |= 1 << (c & 63)
+			n++
+		}
+	}
+	return n
 }
 
 func (sc *scanner) part(run, a, b, runEnd int) {
@@ -415,7 +507,7 @@ func (sc *scanner) part(run, a, b, runEnd int) {
 			return
 		}
 		best, _, _ := randomness(p, cost16)
-		if best < len(p)*2 {
+		if best < len(p)*2 && (len(p) < 32 || distinct(p) < 9) {
 			return
 		}
 		if d := decodeHex(p); printable(d) {
@@ -429,9 +521,6 @@ func (sc *scanner) part(run, a, b, runEnd int) {
 		} else if sc.isDigest(a, b) {
 			return
 		} else if len(p) < 32 && !(run < a && s[a-1] == '_') {
-			return
-		}
-		if best < 40 {
 			return
 		}
 		sc.join(a, b, "hex-key")
@@ -448,6 +537,9 @@ func (sc *scanner) part(run, a, b, runEnd int) {
 	if best < limit || y-x < 12 {
 		return
 	}
+	if sc.tempPath(a, b) > 0 {
+		return
+	}
 	if b == runEnd || runEnd-b <= 2 {
 		b = runEnd
 	}
@@ -456,9 +548,9 @@ func (sc *scanner) part(run, a, b, runEnd int) {
 
 // widen grows the random stretch r[a:b] to whole parts, and to the whole run when that
 // looks like one base64 value rather than a path.
-func widen(r string, a, b int) (int, int) {
+func widen(r string, a, b int, path bool) (int, int) {
 	slash := strings.IndexByte(r, '/') >= 0
-	if slash && r[0] != '/' && len(r)%4 == 0 && len(r) >= 20 || strings.IndexByte(r, '+') >= 0 {
+	if !path && slash && r[0] != '/' && len(r)%4 == 0 && len(r) >= 20 || strings.IndexByte(r, '+') >= 0 {
 		return 0, len(r)
 	}
 	for a > 0 && r[a-1] != '/' {
@@ -656,6 +748,19 @@ func privateDER(d []byte) bool {
 	return p < 8 && d[p] == 2 && d[p+1] == 1 && d[p+2] <= 1 && (d[p+3] == 0x30 || d[p+3] == 2 || d[p+3] == 4)
 }
 
+// publicID recognises the ids this very tool chain prints everywhere.
+func publicID(r string) bool {
+	if len(r) < 20 || len(r) > 48 {
+		return false
+	}
+	for _, p := range [...]string{"toolu_01", "srvtoolu_01", "msg_01", "req_01", "session_01", "env_01", "trig_01", "cse_01", "toolu_bdrk_01", "msg_bdrk_01"} {
+		if strings.HasPrefix(r, p) && len(r) < len(p)+30 && strings.IndexByte(r[len(p):], '_') < 0 && strings.IndexByte(r[len(p):], '-') < 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // exempt reports whether the run is public by its form: an integrity digest, a public
 // key, embedded media.
 func (sc *scanner) exempt(i, j int) bool {
@@ -672,12 +777,8 @@ func (sc *scanner) exempt(i, j int) bool {
 			return true
 		}
 	}
-	if len(r) > 16 && r[len(r)-1] != '-' {
-		for _, p := range [...]string{"toolu_01", "srvtoolu_01", "msg_01", "req_01", "session_01", "env_01", "trig_01", "cse_01", "toolu_bdrk_01", "msg_bdrk_01"} {
-			if strings.HasPrefix(r, p) && len(r) < len(p)+30 {
-				return true
-			}
-		}
+	if publicID(r[strings.LastIndexByte(r, '/')+1:]) {
+		return true
 	}
 	if i < 3 {
 		return false
@@ -785,11 +886,14 @@ func digestWord(s string) bool {
 	var buf [48]byte
 	l := lowerInto(buf[:0], s)
 	t := string(l)
+	if strings.Contains(t, "cache") {
+		return true
+	}
 	if strings.Contains(t, "secret") || strings.Contains(t, "token") || strings.Contains(t, "pass") || strings.Contains(t, "key") || strings.Contains(t, "auth") {
 		return false
 	}
 	for _, w := range [...]string{"sha", "md5", "hash", "digest", "checksum", "integrity", "commit", "rev", "tree", "parent", "blob", "object",
-		"etag", "merge", "head", "fingerprint", "oid", "blake", "ripemd", "crc", "ref", "resolved", "#"} {
+		"etag", "merge", "head", "fingerprint", "oid", "blake", "ripemd", "crc", "ref", "resolved", "git ", "#"} {
 		if strings.Contains(t, w) {
 			return true
 		}
@@ -837,7 +941,7 @@ func Rules() []string {
 	add("high-entropy", "random-looking token without context")
 	add("hex-key", "random hex of key length that is not a digest or object id")
 	for _, p := range prefixes {
-		add(p.kind, "vendor format, as in "+p.s+"...")
+		add(p.kind, "vendor format, as in "+strings.TrimSpace(p.s)+"...")
 	}
 	return out
 }

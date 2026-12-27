@@ -32,6 +32,10 @@ type Checks struct {
 	At     string               // the place this log has; see Point.At
 	Head   *Point               // where this machine last left the log
 	Object func(h string) error // checks one stored file content; nil skips
+	// Tree lists the contents that a stored file list names.
+	Tree func(h string) []string
+	// Aside holds the names of older logs that stand beside this one, checked on their own.
+	Aside map[string]bool
 }
 
 type Report struct {
@@ -42,8 +46,10 @@ type Report struct {
 	Problems []Problem `json:"problems"`
 	Notes    []string  `json:"notes"`
 	// Anchored is the highest record an outside fingerprint confirms (-1: none).
-	Anchored int64     `json:"anchored"`
-	Parsed   []*Record `json:"-"`
+	Anchored int64 `json:"anchored"`
+	// Unconfirmed says why an outside fingerprint that should be there did not help.
+	Unconfirmed string    `json:"unconfirmed,omitempty"`
+	Parsed      []*Record `json:"-"`
 }
 
 func (r *Report) OK() bool { return len(r.Problems) == 0 }
@@ -70,8 +76,9 @@ func Verify(data []byte, c Checks) *Report {
 	prev, next := Zero, int64(0)
 	hashes := map[int64]string{}
 	objects := map[string]int{}
+	trees := map[string]bool{}
 	var pub ed25519.PublicKey
-	tornSum, tornLine := "", 0
+	var torn [][]byte // lines in a row that are not records
 	unsigned := 0
 	for i, line := range lines {
 		n := i + 1
@@ -81,19 +88,16 @@ func Verify(data []byte, c Checks) *Report {
 			r, ok = Parse(line)
 		}
 		if !ok {
-			if tornLine != 0 {
-				bad(tornLine, "unreadable", "this line is not a record")
-			}
-			tornSum, tornLine = sum(line), n
+			torn = append(torn, line)
 			continue
 		}
-		if tornLine != 0 {
-			if r.Torn == tornSum {
-				rep.Notes = append(rep.Notes, fmt.Sprintf("line %d is a write that was interrupted; the next record vouches for it", tornLine))
+		if len(torn) > 0 {
+			if all := bytes.Join(torn, []byte("\n")); r.Torn == sum(all) && Half(all) {
+				rep.Notes = append(rep.Notes, fmt.Sprintf("line %d is a write that was interrupted; the next record vouches for it", n-1))
 			} else {
-				bad(tornLine, "unreadable", "this line is not a record")
+				bad(n-len(torn), "unreadable", "%d line(s) here are not records", len(torn))
 			}
-			tornLine = 0
+			torn = nil
 		} else if r.Torn != "" {
 			bad(n, "deleted", "an interrupted write stood before this record and is gone")
 		}
@@ -146,14 +150,25 @@ func Verify(data []byte, c Checks) *Report {
 					objects[h] = n
 				}
 			}
+			if t, _ := r.Info["tree"].(map[string]any); t != nil && c.Tree != nil {
+				h, _ := t["$object"].(string)
+				if !trees[h] {
+					trees[h] = true
+					for _, h := range c.Tree(h) {
+						if _, seen := objects[h]; !seen && hexName(h) {
+							objects[h] = n
+						}
+					}
+				}
+			}
 		}
 		hashes[r.Seq] = hash
 		prev, next = hash, r.Seq+1
 		rep.Parsed = append(rep.Parsed, r)
 		rep.Last = Point{Log: rep.Log, Seq: r.Seq, Hash: hash, TS: r.TS, Pub: rep.Pub}
 	}
-	if tornLine != 0 {
-		bad(tornLine, "unreadable", "this line is not a record")
+	if len(torn) > 0 {
+		bad(len(lines)-len(torn)+1, "unreadable", "%d line(s) at the end are not records", len(torn))
 	}
 	rep.Records = len(rep.Parsed)
 	if rep.Records > 0 && rep.Parsed[0].Seq != 0 {
@@ -178,13 +193,22 @@ func Verify(data []byte, c Checks) *Report {
 		checkPoint(rep, bad, hashes, *c.Head, "this machine's own note of where the log ended")
 	}
 	gone := map[string]Point{}
+	copied := int64(-1)
+	for _, r := range rep.Parsed {
+		if r.Event == "log.copied" {
+			copied = r.Seq
+		}
+	}
 	for _, p := range c.Points {
 		if rep.Log != "" && p.Log != rep.Log {
 			// Somebody else's log, or one that this log has replaced.
-			if p.At != "" && p.At == c.At && p.Pub == c.Pub && p.Seq >= gone[p.Log].Seq {
+			if p.At != "" && p.At == c.At && !c.Aside[p.Log] && p.Seq >= gone[p.Log].Seq {
 				gone[p.Log] = p
 			}
 			continue
+		}
+		if copied >= 0 && p.Seq >= copied && p.At != c.At {
+			continue // the log this one was copied from went its own way
 		}
 		where := p.Where
 		if where == "" {
@@ -193,6 +217,9 @@ func Verify(data []byte, c Checks) *Report {
 		if checkPoint(rep, bad, hashes, p, where) && p.Seq > rep.Anchored {
 			rep.Anchored = p.Seq
 		}
+	}
+	if len(c.Points) > 0 && rep.Anchored < 0 && len(gone) == 0 && rep.Log != "" {
+		rep.Unconfirmed = "the outside place has no fingerprint of this log yet"
 	}
 	for _, p := range gone {
 		bad(0, "replaced", "an earlier log with at least %d records (%s, last seen %s) stood here; this one was put in its place", p.Seq+1, p.Log, p.TS)
@@ -218,11 +245,20 @@ func checkPoint(rep *Report, bad func(int, string, string, ...any), hashes map[i
 	return false
 }
 
+func hexName(h string) bool {
+	for _, c := range h {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return len(h) == 64
+}
+
 // Objects lists the stored contents a record points to.
 func Objects(r *Record) []string {
 	var out []string
 	add := func(h string) {
-		if len(h) == 64 {
+		if hexName(h) {
 			out = append(out, h)
 		}
 	}

@@ -38,10 +38,28 @@ func What(r *ledger.Record) string {
 	return ""
 }
 
+// Clean makes text safe to print: control characters could clear the screen or hide lines,
+// and direction marks could show a command in another order than it has.
+func Clean(s string) string {
+	return strings.Map(func(c rune) rune {
+		switch {
+		case c == '\n' || c == '\t':
+			return c
+		case c < 0x20, c >= 0x7f && c < 0xa0, c >= 0x200b && c <= 0x200f, c >= 0x2028 && c <= 0x202e, c >= 0x2060 && c <= 0x2069, c == 0xfeff:
+			return '\ufffd'
+		}
+		return c
+	}, s)
+}
+
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
-// Line is one record as text; "" for records that only close another.
-func Line(r *ledger.Record) string {
+// Line is one record as text.
+func Line(r *ledger.Record) string { return Clean(oneLineKeep(line(r))) }
+
+func oneLineKeep(s string) string { return strings.NewReplacer("\n", " ", "\t", " ").Replace(s) }
+
+func line(r *ledger.Record) string {
 	at := r.TS
 	if len(at) >= 19 {
 		at = at[:10] + " " + at[11:19]
@@ -89,6 +107,8 @@ func Line(r *ledger.Record) string {
 		return head + "   " + r.Tool + s + fmt.Sprintf(" (%d ms)", r.MS) + changed
 	case "change":
 		return head + " changed by " + str(r.Info["by"]) + changed
+	case "late":
+		return head + " " + r.Tool + "  " + oneLine(What(r)) + "  (" + str(r.Info["event"]) + ", recorded late: " + str(r.Info["why"]) + ")"
 	case "response":
 		s := fmt.Sprintf("%s response, %v call(s)", head, r.Info["calls"])
 		if c := r.Info["output_tokens"]; c != nil {
@@ -110,7 +130,9 @@ func Line(r *ledger.Record) string {
 }
 
 // Report says in words what verify found. own: the log was written on this machine.
-func Report(rep *ledger.Report, own bool) string {
+func Report(rep *ledger.Report, own bool) string { return Clean(report(rep, own)) }
+
+func report(rep *ledger.Report, own bool) string {
 	var b strings.Builder
 	if rep.OK() {
 		fmt.Fprintf(&b, "INTACT  %d records, last is %d, %s\n", rep.Records, rep.Last.Seq, rep.Last.Hash)
@@ -129,6 +151,8 @@ func Report(rep *ledger.Report, own bool) string {
 		}
 	}
 	switch {
+	case rep.Unconfirmed != "":
+		fmt.Fprintf(&b, "NOT CONFIRMED  An outside place is set, but %s.\n", rep.Unconfirmed)
 	case rep.Anchored >= 0:
 		fmt.Fprintf(&b, "Confirmed by an outside fingerprint up to record %d", rep.Anchored)
 		if d := rep.Last.Seq - rep.Anchored; d > 0 {

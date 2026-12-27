@@ -14,3 +14,8 @@ func kill(c *exec.Cmd) {
 		syscall.Kill(-c.Process.Pid, syscall.SIGKILL)
 	}
 }
+
+// alive says that a process of the command's group still exists.
+func alive(c *exec.Cmd) bool {
+	return c.Process != nil && syscall.Kill(-c.Process.Pid, 0) == nil
+}
