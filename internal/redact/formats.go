@@ -164,7 +164,7 @@ func (sc *scanner) keyBlock(i int) int {
 	}
 	title := s[h : h+he]
 	body := h + he
-	private := strings.Contains(title, "PRIVATE") || strings.Contains(title, "SECRET")
+	private := strings.Contains(title, "PRIVATE") || strings.Contains(title, "SECRET") || strings.Contains(title, "Static key")
 	end, after := 0, 0
 	if e := strings.Index(s[body:min(len(s), body+1<<17)], "-----END"); e >= 0 {
 		end = body + e

@@ -18,6 +18,7 @@ const (
 	cStop                     // non-token characters the main loop must look at
 	cBreak                    // white space, quotes, control characters
 	cSym                      // punctuation people put in passwords
+	cShell                    // ends a shell word, or starts a new command
 	cAlnum = cUpper | cLower | cDigit
 )
 
@@ -27,6 +28,7 @@ var (
 	classOf    [256]uint8  // model class; 56 for anything else
 	trigram    [512]uint64 // bit set of the three-letter beginnings of context words
 	prefixAt   [256][]int16
+	argNames   [128]uint64 // bit set of the hashes of the names in args
 )
 
 const classes = 57
@@ -66,12 +68,23 @@ func buildTables() {
 	for _, c := range []byte("!@#$%^&*?") {
 		class[c] |= cSym
 	}
-	for _, c := range []byte("!@#$%^&*:[{\xe5\xe3\xd0\xc5") {
+	for _, c := range []byte("!@#$%^&*:[({\xe5\xe3\xd0\xc5") {
 		class[c] |= cStop
 	}
 	for i := 0; i < len(triggers); i += 4 {
 		k := tri(triggers[i], triggers[i+1], triggers[i+2])
 		trigram[k>>6] |= 1 << (k & 63)
+	}
+	for _, c := range []byte(";|&()`{}<>\"'\\") {
+		class[c] |= cShell
+	}
+	for i := range args {
+		for l, a := args[i].names, 1; a < len(l); {
+			b := a + strings.IndexByte(l[a:], ' ')
+			h := nameHash(l[a:b])
+			argNames[h>>6] |= 1 << (h & 63)
+			a = b + 1
+		}
 	}
 	for i, p := range prefixes {
 		prefixAt[p.s[0]] = append(prefixAt[p.s[0]], int16(i))
@@ -276,11 +289,20 @@ func (sc *scanner) token(i, j int) {
 		}
 	}
 	r := s[i:j]
-	if len(r) < 12 {
+	if len(r) < 9 {
 		return
 	}
 	c := classesIn(r)
 	if c&(cUpper|cLower) == 0 {
+		if len(r) >= 14 && c&cDigit != 0 {
+			sc.card(i, j)
+		}
+		return
+	}
+	if (len(r) == 9 || strings.IndexByte(r[4:min(9, len(r))], '-') >= 0) && strings.IndexByte(r, '-') > 0 && len(r) < 80 && sc.grouped(i, j) {
+		return
+	}
+	if len(r) < 12 {
 		return
 	}
 	end := j
@@ -396,6 +418,11 @@ func (sc *scanner) tempPath(a, b int) int {
 	for p > 0 && a-p < 300 && class[s[p-1]]&cBreak == 0 && strings.IndexByte("=,;()<>|", s[p-1]) < 0 {
 		p--
 	}
+	for _, x := range sc.safe { // nothing in the project is a temporary name
+		if x[1] <= a && x[0] >= p {
+			return 0
+		}
+	}
 	var buf [600]byte
 	if b-p > len(buf) {
 		b = p + len(buf)
@@ -428,7 +455,7 @@ func (sc *scanner) tempPath(a, b int) int {
 	for _, m := range [...]string{"/tmp/", "\\temp\\", "/temp/"} {
 		if k := strings.Index(l, m); k >= 0 {
 			k += len(m)
-			if q := skip(k, 1); q > end {
+			if q := skip(k, 1); q > end && (longestPart(l[k:q]) <= 16 || strings.HasPrefix(strings.TrimLeft(l[k:q], "/\\"), "claude")) {
 				end = q
 			}
 			for k < len(l) && sep(l[k]) {
@@ -443,6 +470,19 @@ func (sc *scanner) tempPath(a, b int) int {
 		return 0
 	}
 	return p + end
+}
+
+// longestPart returns the length of the longest run of letters and digits in s.
+func longestPart(s string) (n int) {
+	for a := 0; a < len(s); a++ {
+		b := a
+		for b < len(s) && isAlnum(s[b]) {
+			b++
+		}
+		n = max(n, b-a)
+		a = b
+	}
+	return
 }
 
 // allHexParts reports whether s is lower or upper case hex groups (a uuid, a name with a
@@ -571,6 +611,9 @@ func widen(r string, a, b int, path bool) (int, int) {
 			}
 			b = q
 		}
+		for k := strings.IndexByte(r[a:b], '/'); k > 0 && b-a-k > 16 && letters(r[a:a+k]) && ordinary(r[a:a+k]); k = strings.IndexByte(r[a:b], '/') {
+			a += k + 1 // folders in front
+		}
 	}
 	return a, b
 }
@@ -595,7 +638,7 @@ func (sc *scanner) join(a, b int, kind string) {
 		for p > 0 && class[s[p-1]]&cDigit != 0 && a-p < 20 {
 			p--
 		}
-		if a-p >= 7 && (p == 0 || !isAlnum(s[p-1])) {
+		if a-p >= 7 && (p == 0 || !isAlnum(s[p-1]) || p >= 3 && s[p-3:p] == "bot") {
 			a = p
 		}
 	}
@@ -766,6 +809,10 @@ func publicID(r string) bool {
 func (sc *scanner) exempt(i, j int) bool {
 	s := sc.s
 	r := s[i:j]
+	if len(r) >= 36 && isUUID(r[len(r)-36:]) && sc.capability(i, j) {
+		sc.add(j-36, j, "url-credential", true)
+		return true
+	}
 	if isUUID(r) || publicDER(r) {
 		return true
 	}
@@ -791,6 +838,9 @@ func (sc *scanner) exempt(i, j int) bool {
 			q--
 		}
 		w := s[q:p]
+		if strings.Contains(lowerOf(s[max(0, q-32):q]), "signature") { // X-Hub-Signature-256: sha256=
+			return false
+		}
 		if w == "h1" || digestName(w) == len(w) && len(w) > 0 || strings.EqualFold(w, "md5") {
 			return true
 		}
@@ -804,6 +854,26 @@ func (sc *scanner) exempt(i, j int) bool {
 				sub.scan()
 				return len(sub.spans) == 0
 			}
+		}
+	}
+	return false
+}
+
+// capability reports whether the uuid that ends the run s[i:j] is in a URL that works for
+// whoever knows it: a webhook, a ping address, a reset or invitation link.
+func (sc *scanner) capability(i, j int) bool {
+	s := sc.s
+	a := i
+	for a > 0 && i-a < 200 && class[s[a-1]]&cBreak == 0 {
+		a--
+	}
+	u := lowerOf(s[a : j-36])
+	if !strings.Contains(u, "://") {
+		return false
+	}
+	for _, w := range [...]string{"hc-ping", "webhook", "/hook", "heartbeat", "invite", "invitation", "reset", "verify", "magic", "confirm", "unsubscribe", "activate", "secret", "token=", "token/", "onetime", "one-time", "/ping/", "share/"} {
+		if strings.Contains(u, w) {
+			return true
 		}
 	}
 	return false
@@ -839,16 +909,11 @@ func digestName(s string) int {
 func (sc *scanner) isDigest(a, b int) bool {
 	s := sc.s
 	n := b - a
-	if n == 40 || n == 64 {
-		if sc.git {
-			return true
-		}
+	if (sc.git && n == 40 || sc.digest) && sc.ownLine(a, b) {
+		return true
 	}
 	switch n {
 	case 32, 40, 56, 64, 96, 128:
-		if sc.digest {
-			return true
-		}
 	case 38, 62: // .git/objects/ab/<rest>
 	default:
 		if n > 32 {
@@ -862,7 +927,7 @@ func (sc *scanner) isDigest(a, b int) bool {
 			p--
 		}
 		if !strings.Contains(s[p:a], "://") && !strings.Contains(s[p:a], "www.") {
-			return true
+			return !hot(s[max(p, a-60):a]) && !after(s, b, ".key") && !after(s, b, ".pem") && !after(s, b, ".secret") && !after(s, b, ".token")
 		}
 		return strings.Contains(s[p:a], "/commit") || strings.Contains(s[p:a], "/blob/") || strings.Contains(s[p:a], "/tree/") ||
 			strings.Contains(s[p:a], "github") && strings.Contains(s[p:a], "/raw") || strings.Contains(s[p:a], "codeload.")
@@ -878,7 +943,33 @@ func (sc *scanner) isDigest(a, b int) bool {
 	for p > 0 && a-p < 40 && s[p-1] != '\n' {
 		p--
 	}
+	if k := strings.LastIndexAny(s[p:a], ";|&"); k >= 0 { // of another command
+		p += k + 1
+	}
 	return digestWord(s[p:a]) || n == 40 && b < len(s) && (strings.HasPrefix(s[b:], " refs/") || strings.HasPrefix(s[b:], "\trefs/") || strings.HasPrefix(s[b:], "\tHEAD"))
+}
+
+// ownLine reports whether s[a:b] stands where git and checksum tools print an id: at the
+// start of a line, after "= " or right behind a git command.
+func (sc *scanner) ownLine(a, b int) bool {
+	s := sc.s
+	if b < len(s) && strings.IndexByte(" \t\r\n:)-", s[b]) < 0 {
+		return false
+	}
+	p := a
+	for p > 0 && strings.IndexByte(" ^*+|/\\-<>'\"", s[p-1]) >= 0 && a-p < 8 {
+		p--
+	}
+	if p == 0 || s[p-1] == '\n' || s[p-1] == '=' && s[a-1] == ' ' && sc.digest {
+		return true
+	}
+	if sc.git {
+		for p = a; p > 0 && a-p < 400 && strings.IndexByte("\n;|&", s[p-1]) < 0; {
+			p--
+		}
+		return strings.HasPrefix(strings.TrimLeft(s[p:a], " ("), "git ")
+	}
+	return false
 }
 
 // digestWord looks for a word that announces a public hash.
@@ -889,7 +980,7 @@ func digestWord(s string) bool {
 	if strings.Contains(t, "cache") {
 		return true
 	}
-	if strings.Contains(t, "secret") || strings.Contains(t, "token") || strings.Contains(t, "pass") || strings.Contains(t, "key") || strings.Contains(t, "auth") {
+	if strings.Contains(t, "secret") || strings.Contains(t, "signature") || strings.Contains(t, "token") || strings.Contains(t, "pass") || strings.Contains(t, "key") || strings.Contains(t, "auth") {
 		return false
 	}
 	for _, w := range [...]string{"sha", "md5", "hash", "digest", "checksum", "integrity", "commit", "rev", "tree", "parent", "blob", "object",
@@ -936,6 +1027,8 @@ func Rules() []string {
 	add("password-hash", "crypt, bcrypt, argon2, LDAP password hashes")
 	add("k8s-secret", "every value in a Kubernetes Secret")
 	add("seed-phrase", "twelve or more BIP39 words in a row")
+	add("card-number", "payment card number with a valid check digit, and the code behind it")
+	add("license-key", "license keys, product keys and recovery codes: groups of letters and digits")
 	add("known", "value of a secret environment variable or .env entry")
 	add("encoded", "base64 or hex that decodes to text holding a secret")
 	add("high-entropy", "random-looking token without context")

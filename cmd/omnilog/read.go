@@ -42,7 +42,7 @@ func logArg(fs *flag.FlagSet) (scope.Target, error) {
 }
 
 func fail(err error) int {
-	fmt.Fprintln(os.Stderr, "omnilog:", err)
+	fmt.Fprintln(os.Stderr, "omnilog:", clean(err))
 	return 2
 }
 
@@ -120,7 +120,7 @@ func verify(args []string) int {
 		c.Points = anchor.Decode(b, "the fingerprint in "+*anchors)
 	} else if t.Anchor != "" {
 		if c.Points, err = anchor.Fetch(t.Project, t.Anchor); err != nil {
-			unread = "it could not be read: " + err.Error()
+			unread = "it could not be read: " + clean(err)
 		}
 	}
 	data, rerr := os.ReadFile(t.Log)

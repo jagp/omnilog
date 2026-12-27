@@ -389,7 +389,7 @@ func (r *run) loadIndex() {
 		return
 	}
 	r.place = machine.Place(r.t.Project)
-	r.idx, r.had = watch.Open(r.indexFile())
+	r.idx, r.had = watch.Open(r.indexFile(), r.m.Mask...)
 	was, known := r.note.Lists[r.place]
 	if d := r.idx.Digest(); r.had && known && (d == was[0] || d == was[1]) {
 		return
@@ -399,7 +399,7 @@ func (r *run) loadIndex() {
 	if r.had {
 		os.Remove(r.indexFile())
 	}
-	r.had, r.alien, r.idx = false, known, watch.Load(nil)
+	r.had, r.alien, r.idx = false, known, watch.New(r.m.Mask)
 }
 
 // look compares the tree with the index and returns what changed.
@@ -666,6 +666,7 @@ func (r *run) pre() error {
 			} else {
 				f.Unread = e.Unread
 			}
+			f.Path = "" // the true name may hold a secret; the call's end has it again
 			call.Outside = f
 		}
 		call.Reflog = size(reflog(r.t.Project))
@@ -779,6 +780,8 @@ func (r *run) post() error {
 		}
 		if call != nil && call.Outside != nil {
 			f := *call.Outside
+			p, _ := r.named()
+			f.Path = filepath.ToSlash(p)
 			if e, there := watch.One(filepath.FromSlash(f.Path), f.Path, r.keep); there {
 				f.After, f.Mode, f.Bytes, f.Unstored = e.Hash, e.Mode, e.Size, f.Unstored || e.Big
 				f.Unread = false

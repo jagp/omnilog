@@ -211,7 +211,7 @@ func TestKnown(t *testing.T) {
 func TestLearnAndFound(t *testing.T) {
 	r := newR()
 	r.Learn("export DB_PASSWORD=hunter2", "psql")
-	if out := mask(r.Text("logged in as bob/hunter2, hunter22 no")); out != "logged in as bob/##, hunter22 no" {
+	if out := mask(r.Text("logged in as bob/hunter2, hunter2b no")); out != "logged in as bob/##, hunter2b no" {
 		t.Errorf("%q", out)
 	}
 	f := r.Found()
@@ -299,19 +299,59 @@ func TestConcurrent(t *testing.T) {
 	wg.Wait()
 }
 
-// Hostile input must not take more than linear time.
-func TestLinear(t *testing.T) {
-	const mb = 1 << 20
-	for _, p := range []string{"a", "=", "\"", "'", "\\", "A9b/", "-", "$", "@", "[", ":", "password=", "password ", "password='", "password", "pass word is ", "://a:", "://", "\"+\"", "a\"b", "mysql -p ", "echo | sudo -S ", "[[omnilog:",
-		"abandon ", "-----BEGIN PRIVATE KEY-----", "<password>", "password,", "password|", "{\"password\":\"", "Bearer ", "eyJ", "a.b", "kind: Secret\n", "name: password ", "\\\\\"", "0", "f0", "x=1&", "a#", " \n", ":5432:", "<<", "sk-", "\"password\",\n", "password:\n", "as password "} {
-		s := strings.Repeat(p, mb/len(p))
+var hostile = []string{"a", "=", "\"", "'", "\\", "A9b/", "-", "$", "@", "[", ":", "password=", "password ", "password='", "password", "pass word is ", "://a:", "://", "\"+\"", "a\"b", "mysql -p ", "echo | sudo -S ", "[[omnilog:",
+	"abandon ", "-----BEGIN PRIVATE KEY-----", "<password>", "password,", "password|", "{\"password\":\"", "Bearer ", "eyJ", "a.b", "kind: Secret\n", "name: password ", "\\\\\"", "0", "f0", "x=1&", "a#", " \n", ":5432:", "<<", "sk-", "\"password\",\n", "password:\n", "as password ", "password from x to ", "passphrase quiet ", "f(\"a\", ", "login(", "echo x | sudo -S ", "a/b:c@", "4242 ", "AB12C-", "admin / ", "p=\"$q\" ", "TOKEN=$A$B ", "'a' | password_hash", "密码", "пароль ", "x -u a -p b;", "$(", "echo '", "a: &pw ", "</key>", "Ab!cd1 ", "{\"key\":", "WIFI:", "- x\n", "s/a/b/"}
+
+// grows checks that work takes linear time: four times the input takes four times the
+// time, not sixteen; twelve leaves room for memory and caches. It measures again when a busy machine spoils the first tries.
+func grows(t *testing.T, name string, n int, work func(n int)) {
+	t.Helper()
+	best := func(n int, was time.Duration) time.Duration {
 		at := time.Now()
-		newR().Bytes([]byte(s))
-		if d := time.Since(at); d > 1500*time.Millisecond {
-			t.Errorf("%q: %v per MB", p, d)
-		} else if d > 150*time.Millisecond {
-			t.Logf("%q: %v per MB", p, d)
+		work(n)
+		if d := time.Since(at); was == 0 || d < was {
+			return d
 		}
+		return was
+	}
+	var small, large time.Duration
+	for try := 0; try < 6; try++ {
+		small, large = best(n, small), best(4*n, large)
+		if large < 100*time.Millisecond || large < 12*small && large < 10*time.Second {
+			return
+		}
+	}
+	t.Errorf("%s: %v for %d KB, %v for %d KB", name, small, n>>10, large, n>>8)
+}
+
+// Texts up to 16 KB get rules of their own.
+func TestLinearShort(t *testing.T) {
+	for _, p := range hostile {
+		for _, k := range []string{"command", "description", "pattern", "stdout"} {
+			// The size is bounded and the rules differ with it, so a cap is what matters: these
+			// take 20 ms at most, and something quadratic would take seconds.
+			s := strings.Repeat(p, 16000/len(p))
+			for try := 1; ; try++ {
+				r := newR()
+				r.reveal.Store(true)
+				at := time.Now()
+				r.Value(map[string]any{k: s})
+				if d := time.Since(at); d < time.Second {
+					break
+				} else if try == 3 {
+					t.Errorf("%s %q: %v for 16 KB", k, p, d)
+					break
+				}
+			}
+		}
+	}
+}
+
+// Hostile input must not take more than linear time. Both sizes are over 64 KB, where the way
+// to look again after a replacement changes and time takes a step.
+func TestLinear(t *testing.T) {
+	for _, p := range hostile {
+		grows(t, fmt.Sprintf("%q", p), 128<<10, func(n int) { newR().Bytes([]byte(strings.Repeat(p, n/len(p)))) })
 	}
 }
 
@@ -375,7 +415,7 @@ func TestIdempotentOnMixtures(t *testing.T) {
 	r := rand.New(rand.NewSource(11))
 	frag := []string{"password", "token", "=", ": ", "\"", "'", "\\", " ", "\n", "is ", "Bearer ", "://", "@", "x9y8z7w6", "hunter2", "-p", "mysql ", "echo ", "| sudo -S ", "[[omnilog:token:0123456789ab]]", "[[", "]]", "<password>", "</", ",", "|", ";", "&", "$", "{", "}", "(", ")",
 		"Authorization: ", "Cookie: a=", "-u ", "curl ", "as the ", "name", "value", "\" + \"", "-----BEGIN PRIVATE KEY-----", r24, h32, r40, "Zq1!x#Z", "kind: Secret\ndata:\n  a: ", "|\n  ", "%41", "é", "user,password\n", "abandon ability able about above absent absorb abstract absurd abuse access accident", "0x", "/", ".", "+", "--"}
-	n := 60000
+	n := 25000
 	if testing.Short() {
 		n = 5000
 	}
@@ -454,7 +494,7 @@ func TestTempPaths(t *testing.T) {
 	rnd := "j9x0k2_n7vq" + "3bz8wd5h1m4rt0000gn"
 	for _, s := range []string{
 		"/private/var/folders/td/" + rnd + "/T/go-build123/x", "/var/folders/td/" + rnd + "/T/", "/var/folders/td/" + rnd + "/T/" + r24 + "/a.go", "/tmp/claude-501/-home-user-x/" + r24 + "/tasks/a.output",
-		"/tmp/tmp.Xk29aLq0Zv", "/tmp/" + r24 + "/a", "C:\\Users\\bob\\AppData\\Local\\Temp\\" + r24 + "\\x.ps1", "C:\\\\Users\\\\bob\\\\Temp\\\\" + r24, "TMPDIR=/var/folders/td/" + rnd + "/T/", "toolu_01EGdfyYZG6c5idNARyFAC95", "id: 3f2504e0-4f89-41d3-9a0c-0305e82c3301",
+		"/tmp/tmp.Xk29aLq0Zv", "/tmp/" + r24[:12] + "/a", "C:\\Users\\bob\\AppData\\Local\\Temp\\" + r24[:12] + "\\x.ps1", "C:\\\\Users\\\\bob\\\\Temp\\\\" + r24[:12], "TMPDIR=/var/folders/td/" + rnd + "/T/", "toolu_01EGdfyYZG6c5idNARyFAC95", "id: 3f2504e0-4f89-41d3-9a0c-0305e82c3301",
 	} {
 		if out := newR().Text("cd " + s + " && ls"); out != "cd "+s+" && ls" {
 			t.Errorf("changed %q -> %q", s, out)

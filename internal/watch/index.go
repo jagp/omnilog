@@ -2,6 +2,9 @@ package watch
 
 import (
 	"bytes"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -29,6 +32,8 @@ type Index struct {
 
 	dirs  map[string]*block
 	dirty map[string]bool
+	key   []byte // the file is encrypted with it, if any
+	nonce [16]byte
 	file  string // where Open found it
 	size  int64  // bytes in that file
 	end   int64  // bytes of it that are whole blocks
@@ -85,15 +90,56 @@ func (x *Index) Digest() string {
 
 // Open reads the index at file. ok is false when there is none that can be used, which
 // makes every file of the project count as new.
-func Open(file string) (x *Index, ok bool) {
+//
+// With a key, the file is encrypted. The list has the project's true file names, and a name
+// can hold a secret that must not lie beside the log.
+func Open(file string, key ...byte) (x *Index, ok bool) {
 	b, err := readIndex(file)
+	var nonce [16]byte
+	if err == nil && len(key) > 0 && len(b) > 0 {
+		b = b[copy(nonce[:], b):]
+		crypt(key, nonce, 0, b)
+	}
 	if err == nil && len(b) == 0 || err != nil && !gone(err) {
 		x = &Index{Lost: true, dirs: map[string]*block{}, dirty: map[string]bool{}}
 	} else {
 		x = Load(b)
 	}
-	x.file = file
+	x.file, x.key, x.nonce = file, key, nonce
 	return x, err == nil && !x.Lost
+}
+
+// New is an empty index for a file that Open could not use.
+func New(key []byte) *Index {
+	x := Load(nil)
+	x.key = key
+	return x
+}
+
+// crypt encrypts or decrypts b, which stands at this place of the file's text.
+func crypt(key []byte, nonce [16]byte, at int64, b []byte) {
+	c, err := aes.NewCipher(key)
+	if err != nil {
+		panic(err)
+	}
+	iv := nonce
+	for i, n := 15, uint64(at/16); n > 0 && i >= 0; i-- {
+		n += uint64(iv[i])
+		iv[i] = byte(n)
+		n >>= 8
+	}
+	s := cipher.NewCTR(c, iv[:])
+	var skip [16]byte
+	s.XORKeyStream(skip[:at%16], skip[:at%16])
+	s.XORKeyStream(b, b)
+}
+
+// front is how much stands in the file before the text.
+func (x *Index) front() int64 {
+	if len(x.key) > 0 {
+		return 16
+	}
+	return 0
 }
 
 func readIndex(file string) ([]byte, error) {
@@ -254,10 +300,16 @@ func (x *Index) Save(file string, note func(old, now string)) error {
 	}
 	b, chain := x.bytes()
 	note(was, hex.EncodeToString(chain[:]))
+	n := int64(len(b))
+	if len(x.key) > 0 {
+		rand.Read(x.nonce[:])
+		crypt(x.key, x.nonce, 0, b)
+		b = append(x.nonce[:len(x.nonce):len(x.nonce)], b...)
+	}
 	if err := safe.Write(file, b); err != nil {
 		return err
 	}
-	x.file, x.size, x.end, x.chain, x.Lost = file, int64(len(b)), int64(len(b)), chain, false
+	x.file, x.size, x.end, x.chain, x.Lost = file, n, n, chain, false
 	clear(x.dirty)
 	return nil
 }
@@ -268,14 +320,18 @@ func (x *Index) extend(add []byte) error {
 		return err
 	}
 	st, err := f.Stat()
-	if err == nil && (st.Size() != x.size || !st.Mode().IsRegular()) {
+	if len(x.key) > 0 {
+		add = append([]byte(nil), add...)
+		crypt(x.key, x.nonce, x.end, add)
+	}
+	if err == nil && (st.Size() != x.size+x.front() || !st.Mode().IsRegular()) {
 		err = os.ErrInvalid // not the file that was read
 	}
 	if err == nil && x.size != x.end {
-		err = f.Truncate(x.end)
+		err = f.Truncate(x.end + x.front())
 	}
 	if err == nil {
-		_, err = f.WriteAt(add, x.end)
+		_, err = f.WriteAt(add, x.end+x.front())
 	}
 	if e := f.Close(); err == nil {
 		err = e

@@ -41,6 +41,12 @@ type scanner struct {
 	seedDone    int      // words before this were looked at for seed phrases
 	passLines   bool     // may hold host:port:db:user:password lines
 	kube        bool     // may hold a Kubernetes Secret
+	field       int8     // what the text is, see fieldOf
+	grams       *grams   // of a short text
+	low         string   // a short text in lower case
+	isHot       int8     // whether it speaks of secrets: 0 not yet known
+	bin         bool     // the strings of a binary file: only what context marks
+	refs        []string // expressions that stand where a secret should
 }
 
 func (sc *scanner) add(s, e int, kind string, global bool) {
@@ -51,7 +57,7 @@ func (sc *scanner) add(s, e int, kind string, global bool) {
 
 // triggers are three letters from every word that can announce a secret or name a tool
 // that takes one, chosen to be rare in other words. '-' and 'm' count as the same letter, '`' and space too.
-const triggers = "pas pwd psw psk sec key tok aut cre coo ses sig pin otp cvv cvc jwt mfa bea asi mne cov " +
+const triggers = "pas pwd psw psk sec key tok aut cre coo ses sig pin otp pep cvv cvc jwt mfa bea asi mne cov " +
 	"sen nnw ras two aro lav otd mdp mmu tif lic " + // senha kennwort contrasena wachtwoord parola clave motdepasse, community, identified, licence
 	"cur gin rgo ctl sql iad smc ssh cke odm lda nss zip ngo smb tpa sud chp vau rad rmo abb wpa bcp ipm elm `az twi cra sko gct snm xh` ttp osq inf rar `7z "
 
@@ -60,6 +66,9 @@ func (sc *scanner) scan() {
 	initTables()
 	s := sc.s
 	n := len(s)
+	if !sc.lite && !sc.bin && sc.depth == 0 && n <= 1<<14 {
+		sc.grams = gramsOf(s)
+	}
 	var roll uint32
 	words, wordEnd := 0, 0 // short lower-case words in a row, and where the last one ends
 	for i := 0; i < n; {
@@ -95,7 +104,7 @@ func (sc *scanner) scan() {
 				}
 				j++
 			}
-			if j < n && (s[j] == '=' || s[j] == ':' || s[j] == ' ' || s[j] == '"' || s[j] == '\'') && j-i >= 2 && (s[j-1]|0x20 == 'w' && s[j-2]|0x20 == 'p' || s[j-1] == 'T' && s[j-2] == 'A' && j-i >= 3 && s[j-3] == 'P') {
+			if j < n && (s[j] == '=' || s[j] == ':' || s[j] == '[' || s[j] == ' ' || s[j] == '"' || s[j] == '\'') && j-i >= 2 && (s[j-1]|0x20 == 'w' && s[j-2]|0x20 == 'p' || s[j-1] == 'T' && s[j-2] == 'A' && j-i >= 3 && s[j-3] == 'P') {
 				sc.word(j - 2)
 			}
 			if all&(cUpper|cDigit) == 0 && j-i >= 3 && j-i <= 8 && cl&cLower != 0 {
@@ -110,6 +119,9 @@ func (sc *scanner) scan() {
 				words = 0
 			}
 		}
+		if j-i == 4 && !sc.lite && j+1 < n && s[j] == ' ' && class[s[i]]&class[s[i+3]]&class[s[j+1]]&cDigit != 0 {
+			sc.card(i, j)
+		}
 		if j-i >= 10 {
 			if e := sc.run(i, j); e > j {
 				j = e
@@ -120,8 +132,11 @@ func (sc *scanner) scan() {
 	}
 	if !sc.lite && sc.depth < 3 {
 		sc.joined()
-		if len(s) <= 1<<14 && sc.depth == 0 {
+		if len(s) <= 1<<14 && sc.depth == 0 && !sc.bin {
 			sc.short()
+		}
+		if len(sc.refs) > 0 && len(s) <= 1<<16 {
+			sc.trace()
 		}
 		if sc.passLines {
 			sc.pgpass()
@@ -180,7 +195,7 @@ func (sc *scanner) run(i, j int) int {
 			p++
 		}
 	}
-	if !sc.lite {
+	if !sc.lite && !sc.bin {
 		sc.token(i, j)
 	}
 	return j
@@ -192,6 +207,16 @@ func (sc *scanner) stop(i int) int {
 	switch c := s[i]; c {
 	case '[':
 		return placeholderEnd(s, i)
+	case '(':
+		if !sc.lite && i > 1 && i+1 < len(s) {
+			if class[s[i-1]]&cIdent != 0 {
+				sc.call(i)
+			}
+			if k := i - 1; s[k] == 'p' || s[k] == 'x' || s[k] == '@' {
+				sc.dsn(i)
+			}
+		}
+		return 0
 	case '"', '\'', '\\':
 		if !sc.lite && i > 0 && (class[s[i-1]]&cTok != 0 || s[i-1] == '=' || s[i-1] == '.') {
 			if k := len(sc.joins); k > 0 && sc.joins[k-1][1] > i {
@@ -256,7 +281,7 @@ func (sc *scanner) stop(i int) int {
 		}
 		return 0
 	}
-	if !sc.lite && i >= sc.symDone && (i > 0 && isAlnum(s[i-1]) || i+1 < len(s) && isAlnum(s[i+1])) {
+	if !sc.lite && !sc.bin && i >= sc.symDone && (i > 0 && isAlnum(s[i-1]) || i+1 < len(s) && isAlnum(s[i+1])) {
 		sc.symbols(i)
 	}
 	return 0
@@ -290,6 +315,21 @@ func (sc *scanner) url(i int) {
 		}
 	}
 	sc.urlDone = e
+	if h := s[a:min(len(s), a+60)]; !sc.lite && (strings.HasPrefix(h, "hooks.") || strings.Contains(h[:max(0, strings.IndexByte(h, '/'))], "webhook")) { // whoever has the address may post
+		for p := a + max(0, strings.IndexByte(h, '/')); p < len(s) && p-a < 400; {
+			q := p + 1
+			for q < len(s) && (class[s[q]]&cIdent != 0) {
+				q++
+			}
+			if w := s[min(p+1, len(s)):min(q, len(s))]; len(w) >= 5 && classesIn(w)&cDigit != 0 {
+				sc.add(p+1, q, "url-credential", len(w) >= 12)
+			}
+			if q >= len(s) || s[q] != '/' {
+				break
+			}
+			p = q
+		}
+	}
 	if at < 0 {
 		return
 	}
@@ -372,9 +412,29 @@ func (sc *scanner) symbols(i int) {
 	}
 	left := a == 0 || class[s[a-1]]&cBreak != 0 || strings.IndexByte("=:,(>", s[a-1]) >= 0
 	right := b == len(s) || class[s[b]]&cBreak != 0 || strings.IndexByte(",;)<.\\", s[b]) >= 0
-	if left && right && s[a] != '-' && strongPassword(s[a:b]) && (!sc.isCode() || inString(s, a)) {
+	if left && right && s[a] != '-' && (strongPassword(s[a:b]) || len(s) <= 1<<14 && noDigits(s[a:b])) && (!sc.isCode() || inString(s, a)) {
 		sc.add(a, b, "password", true)
 	}
+}
+
+// noDigits recognises generated passwords that happen to have no digit: tTGa*EvVoiL%xL.
+func noDigits(v string) bool {
+	if len(v) < 12 || strings.Count(v, "%") > 2 || classesIn(v)&(cUpper|cLower|cDigit) != cUpper|cLower {
+		return false
+	}
+	syms := 0
+	var b [72]byte
+	k := b[:0]
+	for i := 0; i < len(v) && len(k) < len(b); i++ {
+		if isAlnum(v[i]) {
+			k = append(k, v[i])
+		} else if class[v[i]]&cSym != 0 {
+			syms++
+		} else if v[i] == '.' || v[i] == '=' {
+			return false
+		}
+	}
+	return syms > 0 && score(string(k)) > 80
 }
 
 func classAt(s string, i int) byte { return s[i] }
@@ -672,12 +732,22 @@ func lineBreak(s string, p int) int {
 	return len(s)
 }
 
+// lineNear is lineBreak for one look among many: it goes no further than 1 KB.
+func lineNear(s string, p int) int {
+	p = min(p, len(s))
+	return lineBreak(s[:min(len(s), p+1024)], p)
+}
+
 // pgpass handles host:port:database:user:password lines.
 func (sc *scanner) pgpass() {
 	s := sc.s
 	for p := 0; p < len(s); {
 		q := lineBreak(s, p)
 		l := s[p:q]
+		if strings.Count(l[:min(len(l), 200)], ":") < 4 {
+			p = q + 1
+			continue
+		}
 		if len(l) > 1024 {
 			l = l[:1024]
 		}
@@ -705,6 +775,9 @@ func (sc *scanner) pgpass() {
 		l = strings.TrimRight(l[:b], "\r")
 		f := strings.SplitN(l, ":", 5)
 		if len(f) != 5 || f[4] == "" || f[1] == "" || f[0] == "" || f[2] == "" || f[3] == "" || isRef(f[4], 0) || strings.Contains(f[4], phOpen) {
+			continue
+		}
+		if classesIn(f[3])&(cUpper|cLower) == 0 && strings.IndexByte(f[4], '/') >= 0 { // /etc/passwd
 			continue
 		}
 		if f[1] != "*" && (classesIn(f[1])&(cUpper|cLower) != 0 || len(f[1]) > 5) {

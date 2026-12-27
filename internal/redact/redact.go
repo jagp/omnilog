@@ -15,7 +15,10 @@
 // How it works: scan (scan.go) walks the text once and yields spans, from known token
 // formats (formats.go), from context such as `password=` or `mysql -p` (context.go,
 // shell.go), and from randomness measured against a small model of ordinary text
-// (entropy.go). Values that are distinctive enough are then looked for everywhere, also
+// (entropy.go). Texts of up to 16 KB, which commands, descriptions and small files are, get
+// more: the words of each command (command.go), sentences (prose.go), arguments of
+// functions (calls.go), the output of commands that print secrets (reveal.go), and a
+// vocabulary (words.go) that tells ordinary words from made-up ones. Values that are distinctive enough are then looked for everywhere, also
 // in encoded forms (match.go).
 package redact
 
@@ -79,6 +82,7 @@ type Redactor struct {
 	mac    sync.Pool
 	git    atomic.Bool // bare object ids are expected
 	digest atomic.Bool // bare digests are expected
+	reveal atomic.Bool // the last command prints a secret
 	safe   []safeText
 }
 
@@ -206,20 +210,53 @@ func (r *Redactor) noteCommands(s string) {
 	if len(s) > 1<<14 {
 		return
 	}
-	if strings.Contains(s, "git ") {
+	if printsIDs(s) {
 		r.git.Store(true)
 	}
-	if strings.Contains(s, "sum ") || strings.Contains(s, "dgst") || strings.Contains(s, "Get-FileHash") {
-		r.digest.Store(true)
+	for _, w := range [...]string{"5sum", "1sum", "4sum", "6sum", "2sum", "2sums", "shasum", "b3sum", "cksum", "dgst", "Get-FileHash", "certutil -hashfile", "openssl sha", "openssl md5"} {
+		if strings.Contains(s, w) {
+			r.digest.Store(true)
+		}
 	}
 }
 
-func (r *Redactor) learnSpans(s string, sp []span) {
+// printsIDs reports whether a command runs git in a way that prints whole object ids.
+func printsIDs(s string) bool {
+	for at := 0; ; {
+		k := strings.Index(s[at:], "git ")
+		if k < 0 {
+			return false
+		}
+		at += k + 4
+		p := at
+		for n := 0; n < 8 && p < len(s); n++ {
+			q := p
+			for q < len(s) && s[q] > ' ' {
+				q++
+			}
+			w := s[p:q]
+			if w == "" {
+				break
+			}
+			if inList(" log rev-parse rev-list show ls-remote ls-tree ls-files blame hash-object write-tree commit-tree merge-base for-each-ref show-ref cat-file fsck cherry diff-tree submodule worktree bisect name-rev bundle stash reflog verify-pack update-ref mktree ", w) {
+				return true
+			}
+			if w[0] != '-' && (n == 0 || !(s[p-2] == 'C' || s[p-2] == 'c')) {
+				break
+			}
+			p = q + 1
+		}
+	}
+}
+
+// learnSpans returns where what was already known stands in s, and how many patterns that was.
+func (r *Redactor) learnSpans(s string, sp []span) (known []span, n int) {
 	r.mu.RLock()
-	if len(sp) > 0 && len(r.m.pats) > 0 {
+	if n = len(r.m.pats); len(sp) > 0 && n > 0 {
 		// Something already known, perhaps encoded, is not a new secret.
 		k := 0
-		for _, x := range r.m.find(s, nil) {
+		known = r.m.find(s, nil)
+		for _, x := range known {
 			for k < len(sp) && sp[k].e <= x.s {
 				k++
 			}
@@ -239,10 +276,11 @@ func (r *Redactor) learnSpans(s string, sp []span) {
 			r.learn(v, x.kind)
 		}
 	}
+	return
 }
 
 // Text returns s with every secret replaced.
-func (r *Redactor) Text(s string) string { return r.text(s, false) }
+func (r *Redactor) Text(s string) string { return r.text(s, false, fieldAny) }
 
 // failClosed turns a panic, which would be a bug here, into the loss of one text rather
 // than of the session or a secret. Tests switch it off.
@@ -250,7 +288,7 @@ var failClosed = true
 
 const failed = "[[omnilog: text dropped, redaction failed]]"
 
-func (r *Redactor) text(s string, lite bool) (out string) {
+func (r *Redactor) text(s string, lite bool, field int8) (out string) {
 	if failClosed {
 		defer func() {
 			if recover() != nil {
@@ -258,13 +296,13 @@ func (r *Redactor) text(s string, lite bool) (out string) {
 			}
 		}()
 	}
-	sp := r.spans(s, lite)
-	return r.settle(s, sp, lite)
+	sp := r.spansIn(s, lite, 0, field)
+	return r.settle(s, sp, lite, field)
 }
 
 // settle replaces sp in s, then looks again at what the replacing may have uncovered:
 // that is also what makes redaction idempotent.
-func (r *Redactor) settle(s string, sp []span, lite bool) string {
+func (r *Redactor) settle(s string, sp []span, lite bool, field int8) string {
 	for i := 0; i < 6 && len(sp) > 0; i++ {
 		var near [][2]int // around each replacement, in the new text
 		if len(s) > 64<<10 && len(sp) < len(s)>>13 {
@@ -277,7 +315,7 @@ func (r *Redactor) settle(s string, sp []span, lite bool) string {
 		}
 		s = r.build(s, sp)
 		if near == nil {
-			sp = r.spans(s, lite)
+			sp = r.spansIn(s, lite, 0, field)
 			continue
 		}
 		sp = nil
@@ -288,7 +326,7 @@ func (r *Redactor) settle(s string, sp []span, lite bool) string {
 			for k++; k < len(near) && near[k][0] <= b; k++ {
 				b = lineEnd(s, near[k][1])
 			}
-			for _, x := range r.spansIn(s[a:b], lite, code.code) {
+			for _, x := range r.spansIn(s[a:b], lite, code.code, field) {
 				if x.val == "" && x.id == "" {
 					x.val = s[a+x.s : a+x.e]
 				}
@@ -321,17 +359,24 @@ func lineEnd(s string, i int) int {
 }
 
 // spans returns the non-overlapping, sorted parts of s to replace, with val and id set.
-func (r *Redactor) spans(s string, lite bool) []span { return r.spansIn(s, lite, 0) }
+func (r *Redactor) spans(s string, lite bool) []span { return r.spansIn(s, lite, 0, fieldAny) }
 
-func (r *Redactor) spansIn(s string, lite bool, code int8) []span {
+func (r *Redactor) spansIn(s string, lite bool, code, field int8) []span {
 	if len(s) < 4 {
 		return nil
 	}
-	sc := scanner{s: s, lite: lite, code: code, git: r.git.Load(), digest: r.digest.Load(), safe: r.safeIn(s)}
+	sc := scanner{s: s, lite: lite, code: code, field: field, git: r.git.Load(), digest: r.digest.Load(), safe: r.safeIn(s)}
 	sc.scan()
+	if lite {
+		bin := scanner{s: printables(unsafe.Slice(unsafe.StringData(s), len(s))), bin: true, code: -1}
+		bin.scan()
+		sc.spans = append(sc.spans, bin.spans...)
+	}
 	sp := guard(s, sc.spans, sc.safe)
+	var known []span
+	was := 0
 	if len(sp) > 0 {
-		r.learnSpans(s, sp)
+		known, was = r.learnSpans(s, sp)
 	}
 	if r.hashes != nil {
 		r.hashSpans(s, func(a, b int, kind string) {
@@ -339,8 +384,12 @@ func (r *Redactor) spansIn(s string, lite bool, code int8) []span {
 		})
 	}
 	r.mu.RLock()
-	if len(r.m.pats) > 0 {
-		sp = r.m.find(s, sp)
+	if n := len(r.m.pats); n > 0 {
+		if n == was {
+			sp = append(sp, known...) // nothing new since
+		} else {
+			sp = r.m.find(s, sp)
+		}
 	}
 	r.mu.RUnlock()
 	if len(sp) == 0 {
@@ -519,7 +568,7 @@ func (r *Redactor) Bytes(b []byte) (res []byte) {
 	if len(sp) == 0 {
 		return b
 	}
-	return []byte(r.settle(s, sp, lite))
+	return []byte(r.settle(s, sp, lite, fieldAny))
 }
 
 // utf16 handles the files Windows PowerShell writes: secrets there have a zero byte
@@ -531,7 +580,26 @@ func (r *Redactor) utf16(b []byte) ([]byte, bool) {
 		hi = 1
 	case b[0] == 0xfe && b[1] == 0xff:
 	default:
-		return nil, false
+		if len(b) < 24 {
+			return nil, false
+		}
+		odd, even := 0, 0
+		n := min(len(b), 256) &^ 1
+		for i := 0; i < n; i += 2 {
+			if b[i] == 0 {
+				even++
+			}
+			if b[i+1] == 0 {
+				odd++
+			}
+		}
+		switch {
+		case odd*20 >= n*9 && even == 0:
+			hi = 1
+		case even*20 >= n*9 && odd == 0:
+		default:
+			return nil, false
+		}
 	}
 	for pass := 0; pass < 6; pass++ {
 		n := len(b) / 2
@@ -595,16 +663,26 @@ func (r *Redactor) learnValue(v any, key string, depth int) {
 	}
 	switch x := v.(type) {
 	case string:
+		if fieldOf(key, false) == fieldCommand {
+			r.reveal.Store(reveals(x))
+		}
 		r.Learn(x)
 		if k, ok := r.keyed(key, x); ok {
 			r.learn(x, k)
 		}
 	case map[string]any:
+		held := holdsSecrets(x)
 		for k, e := range x {
+			if t, ok := e.(string); ok && held && (k == "content" || k == "new_string") {
+				r.text(t, false, fieldSecrets) // learns what it finds
+			}
 			r.Learn(k)
 			r.learnValue(e, childKey(x, k, key), depth+1)
 		}
 	case []any:
+		if s, ok := loginPart(x, key); ok {
+			r.learn(s, "password")
+		}
 		for i, e := range x {
 			r.learnValue(e, elemKey(x, i, key), depth+1)
 		}
@@ -626,7 +704,7 @@ func (r *Redactor) value(v any, key string, depth int) any {
 		if p, ok := whole(x); ok {
 			return p
 		}
-		return r.Text(x)
+		return r.text(x, false, fieldOf(key, r.reveal.Load()))
 	case json.Number:
 		if p, ok := whole(x.String()); ok {
 			return p
@@ -641,13 +719,24 @@ func (r *Redactor) value(v any, key string, depth int) any {
 		}
 	case map[string]any:
 		m := make(map[string]any, len(x))
+		held := holdsSecrets(x)
 		for k, e := range x {
+			if t, ok := e.(string); ok && held && (k == "content" || k == "new_string" || k == "old_string") {
+				m[k] = r.text(t, false, fieldSecrets)
+				continue
+			}
 			m[r.Text(k)] = r.value(e, childKey(x, k, key), depth+1)
 		}
 		return m
 	case []any:
 		a := make([]any, len(x))
+		_, login := loginPart(x, key)
 		for i, e := range x {
+			if login && i == 1 {
+				s := e.(string)
+				a[i] = r.placeholder(s, span{s: 0, e: len(s), kind: "password"})
+				continue
+			}
 			a[i] = r.value(e, elemKey(x, i, key), depth+1)
 		}
 		return a
@@ -665,18 +754,77 @@ func jsonFloat(f float64) string {
 func childKey(m map[string]any, k, parent string) string {
 	switch k {
 	case "value", "Value", "default", "data", "content", "val", "stringValue", "text":
-		for _, n := range [...]string{"name", "key", "Name", "Key", "id", "field", "variable"} {
-			if s, ok := m[n].(string); ok && len(s) <= 100 && classify(s) >= 2 {
-				return s
+		for _, n := range [...]string{"name", "key", "Name", "Key", "id", "field", "variable", "element", "label", "selector", "placeholder", "locator", "type", "target", "fieldName", "title"} {
+			if s, ok := m[n].(string); ok && len(s) <= 100 {
+				if classify(s) >= 2 {
+					return s
+				}
+				if n != "name" && n != "id" && spokenField(s) {
+					return "password"
+				}
 			}
 		}
+		if k == "text" || k == "value" {
+			for o, x := range m { // {"text": V, "into": "password field"}
+				if s, ok := x.(string); ok && o != k && len(s) < 60 && spokenField(s) {
+					return "password"
+				}
+			}
+		}
+		if parent == "" && (k == "text" || k == "content") {
+			return k
+		}
 		return parent
+	case "key", "Key", "KEY", "keys", "Secret", "Pass":
+		if j := parent + "_" + k; parent != "" && classify(j) > classify(k) { // {"jwt":{"key":V}}
+			return j
+		}
 	}
 	return k
 }
 
+// loginPart returns the second of {"basic": ["bob", "x"]}.
+func loginPart(a []any, key string) (string, bool) {
+	if len(a) != 2 {
+		return "", false
+	}
+	switch lowerOf(key) {
+	case "basic", "auth", "basicauth", "basic_auth", "credentials", "login", "creds", "userpass", "http_auth", "httpauth":
+	default:
+		return "", false
+	}
+	s, ok := a[1].(string)
+	return s, ok && acceptLiteral(s, false)
+}
+
+// holdsSecrets reports whether m is about a file whose name says that it holds passwords.
+func holdsSecrets(m map[string]any) bool {
+	for _, k := range [...]string{"file_path", "filePath", "path", "filename"} {
+		if s, ok := m[k].(string); ok && len(s) < 1024 && secretsFile(s) {
+			return true
+		}
+	}
+	return false
+}
+
+// spokenField reports whether a description of a form field, "Password textbox", names a secret.
+func spokenField(s string) bool {
+	l := lowerOf(s)
+	for _, w := range [...]string{"password", "passphrase", "passcode", "passwort", "one-time code", "verification code", "security code", "api key", "secret key", "pin code", "access token", "cvc", "cvv"} {
+		if strings.Contains(l, w) {
+			return true
+		}
+	}
+	return false
+}
+
 // elemKey gives an element of an argument list the meaning of the flag before it.
 func elemKey(a []any, i int, parent string) string {
+	if i == 1 && len(a) == 2 {
+		if n, ok := a[0].(string); ok && len(n) < 60 && strings.IndexByte(n, ' ') < 0 && classify(n) >= clsToken { // ["DB_PASSWORD", V]
+			return n
+		}
+	}
 	if i > 0 {
 		if f, ok := a[i-1].(string); ok && len(f) > 2 && len(f) < 100 && f[0] == '-' && !strings.ContainsAny(f, "= ") {
 			return strings.TrimLeft(f, "-")

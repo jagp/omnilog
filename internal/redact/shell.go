@@ -14,13 +14,13 @@ type tool struct {
 var tools = [...]tool{
 	{names: " mysql mysqldump mysqladmin mysqlimport mysqlsh mysqlcheck mysqlpump mysqlslap mysqlshow mariadb mariadb-dump mariadb-admin mycli ", attached: " -p "},
 	{names: " sshpass ", attached: " -p ", flags: " -p "},
-	{names: " docker podman helm az oc nerdctl buildah skopeo crane oras regctl ", flags: " -p ", needs: "login"},
+	{names: " docker podman helm az oc nerdctl buildah skopeo crane oras regctl ", flags: " -p ", attached: " -p ", needs: "login"},
 	{names: " twine cf mongo mongosh mongodump mongorestore mongoexport mongoimport influx ", flags: " -p "},
 	{names: " redis-cli valkey-cli redis-benchmark ", flags: " -a "},
 	{names: " curl ", flags: " -u -U --user --proxy-user ", attached: " -u -U ", pair: true},
 	{names: " http https xh ", flags: " -a --auth ", pair: true},
 	{names: " smbclient rpcclient smbmap net ", flags: " -U ", pair: true},
-	{names: " ldapsearch ldapadd ldapmodify ldapdelete ldapwhoami ldappasswd ldapcompare ", flags: " -w -s "},
+	{names: " ldapsearch ldapadd ldapmodify ldapdelete ldapwhoami ldappasswd ldapcompare ", flags: " -w -s ", attached: " -w "},
 	{names: " openssl ", flags: " -k -K "},
 	{names: " zip unzip ", flags: " -P ", attached: " -P "},
 	{names: " 7z 7za 7zz rar unrar ", attached: " -p -hp "},
@@ -81,7 +81,7 @@ func shellWords(s string, p int, out []shellWord) ([]shellWord, int) {
 			p += 2
 			continue
 		}
-		if strings.IndexByte("\n;|&)`", c) >= 0 {
+		if c == '\n' || class[c]&cShell != 0 && strings.IndexByte(";|&)`", c) >= 0 {
 			break
 		}
 		if c == '\\' && p+1 < lim && isQuote(s[p+1]) && len(out) == 0 {
@@ -93,7 +93,14 @@ func shellWords(s string, p int, out []shellWord) ([]shellWord, int) {
 	word:
 		for p < lim {
 			switch c := s[p]; {
-			case c <= ' ' || strings.IndexByte(";|&)`", c) >= 0:
+			case c <= ' ':
+				break word
+			case class[c]&cShell == 0:
+				if !plain {
+					b.WriteByte(c)
+				}
+				p++
+			case strings.IndexByte(";|&)`", c) >= 0:
 				break word
 			case c == '\'' || c == '"':
 				q := closeQuote(s, p+1, c, 0)
@@ -148,6 +155,9 @@ func (sc *scanner) addArg(w shellWord, from int, cls int, kind string) {
 	if raw != w.val {
 		q = '\''
 	}
+	if len(v) < 40 && strings.IndexByte(v, '$') >= 0 {
+		sc.refer(v)
+	}
 	if len(v) < 2 || strings.HasPrefix(v, "$") && isRef(v, q) || isRef(v, q) && strings.IndexByte(raw, '"') < 0 && q == 0 || isRef(v, '\'') || strings.Contains(v, phOpen) {
 		return
 	}
@@ -168,7 +178,7 @@ func (sc *scanner) addArg(w shellWord, from int, cls int, kind string) {
 	sc.spans = append(sc.spans, sp)
 }
 
-func after(s string, a int, w string) bool { return strings.HasPrefix(s[a:], w) }
+func after(s string, a int, w string) bool { return a <= len(s) && strings.HasPrefix(s[a:], w) }
 
 // command handles tools that take secrets in their own way. s[a:b] is a lower-case word
 // followed by a space.
@@ -296,7 +306,7 @@ func (sc *scanner) toolArgs(name string, words []shellWord) {
 		}
 		return
 	case "htpasswd":
-		if p := plain(); len(p) >= 2 && len(words) > 0 && strings.HasPrefix(words[0].val, "-") && strings.Contains(words[0].val, "b") {
+		if p := plain(); len(p) >= 2 && shortFlag(words, 'b') {
 			sc.addArg(p[len(p)-1], 0, clsPassword, "password")
 		}
 		return
@@ -304,6 +314,8 @@ func (sc *scanner) toolArgs(name string, words []shellWord) {
 		for _, w := range words {
 			if strings.HasPrefix(w.val, "pass:") {
 				sc.addArg(w, 5, clsPassword, "password")
+			} else if strings.HasPrefix(w.val, "env:") {
+				sc.refer("$" + w.val[4:])
 			}
 		}
 		if len(words) >= 2 && words[0].val == "passwd" {
@@ -316,7 +328,7 @@ func (sc *scanner) toolArgs(name string, words []shellWord) {
 			sc.addArg(p[2], 0, clsPassword, "password")
 		} else if len(p) >= 3 && p[0].val == "use" {
 			for i, w := range p[2:] { // net use Z: \\host\share [password] [/user:name]
-				if strings.HasPrefix(p[i+1].val, "\\") && w.val[0] != '/' && w.val[0] != '*' {
+				if (strings.HasPrefix(p[i+1].val, "\\") || strings.HasPrefix(p[i+1].val, "/user:")) && w.val[0] != '/' && w.val[0] != '*' {
 					sc.addArg(w, 0, clsPassword, "password")
 				}
 			}
@@ -475,6 +487,16 @@ func argSecret(a []any, i int) bool {
 	w := words[len(words)-1]
 	for _, x := range sc.spans {
 		if x.s <= w.s+3 && x.s >= w.s && x.e == w.e { // the flag of -pSECRET goes too
+			return true
+		}
+	}
+	return false
+}
+
+// shortFlag reports whether one of the words is a flag such as -nbB that holds c.
+func shortFlag(w []shellWord, c byte) bool {
+	for _, x := range w {
+		if len(x.val) >= 2 && len(x.val) < 6 && x.val[0] == '-' && x.val[1] != '-' && strings.IndexByte(x.val, c) > 0 {
 			return true
 		}
 	}

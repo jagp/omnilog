@@ -15,6 +15,7 @@ import (
 	"github.com/jagp/omnilog/internal/hook"
 	"github.com/jagp/omnilog/internal/ledger"
 	"github.com/jagp/omnilog/internal/machine"
+	"github.com/jagp/omnilog/internal/redact"
 )
 
 const version = "2.0.0"
@@ -45,7 +46,7 @@ func main() {
 			if json.Unmarshal([]byte(args[1]), &p) == nil {
 				wd, _ := os.Getwd()
 				if err := anchor.Now(wd, args[0], p); err != nil {
-					fmt.Fprintln(os.Stderr, time.Now().UTC().Format(time.RFC3339), err)
+					fmt.Fprintln(os.Stderr, time.Now().UTC().Format(time.RFC3339), clean(err))
 				}
 			}
 		}
@@ -92,13 +93,20 @@ func runHook() {
 	}
 }
 
+// clean takes secrets out of an error text: git's, for one, can name a remote's password.
+func clean(err error) string {
+	r := redact.New(redact.Options{Key: machine.Peek().Mask})
+	r.Learn(err.Error())
+	return r.Text(err.Error())
+}
+
 func note(err error) {
 	d := machine.ConfigDir()
 	if d == "" {
 		return
 	}
 	if f, e := os.OpenFile(filepath.Join(d, "omnilog", "errors.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); e == nil {
-		fmt.Fprintf(f, "%s %v\n", time.Now().UTC().Format(time.RFC3339), err)
+		fmt.Fprintf(f, "%s %v\n", time.Now().UTC().Format(time.RFC3339), clean(err))
 		f.Close()
 	}
 }

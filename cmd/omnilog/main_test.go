@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jagp/omnilog/internal/ledger"
 	"github.com/jagp/omnilog/internal/redact"
@@ -334,6 +335,52 @@ func TestReplayWithoutTheSecret(t *testing.T) {
 	})
 	if r, out := p.replay(filepath.Join(filepath.Dir(p.dir), "again")); !r.Match {
 		t.Fatalf("%s", out)
+	}
+}
+
+// Not only the log: nothing omnilog keeps, here or in the user's folder, may hold a secret.
+func TestNoSecretInAnyWorkingFile(t *testing.T) {
+	p := newProject(t)
+	secret := "ghp_" + "Zk3Vt8Qw1Lm6Xc9B" + "nR4sJ7hG2fD5yT0aPe"
+	p.write("backup-"+secret+".txt", "x")
+	p.hook("SessionStart", map[string]any{"source": "startup"})
+	out := filepath.Join(filepath.Dir(p.dir), "outside-"+secret)
+	call := map[string]any{"tool_name": "Write", "tool_use_id": "w1", "tool_input": map[string]any{"file_path": out, "content": "key " + secret}}
+	p.hook("PreToolUse", call)
+	look := func() {
+		t.Helper()
+		for _, root := range []string{filepath.Dir(p.logFile()), filepath.Join(filepath.Dir(p.dir), "config")} {
+			filepath.WalkDir(root, func(f string, d os.DirEntry, _ error) error {
+				if b, _ := os.ReadFile(f); bytes.Contains(b, []byte(secret)) || strings.Contains(f, secret) {
+					t.Errorf("the secret is in %s", f)
+				}
+				return nil
+			})
+		}
+	}
+	look() // while the call is open
+	os.WriteFile(out, []byte("key "+secret), 0o644)
+	call["tool_response"] = map[string]any{"type": "create"}
+	p.hook("PostToolUse", call)
+	p.env = append(p.env, "OMNILOG_ANCHOR=git:https://me:"+secret+"@example.invalid/x")
+	p.hook("Stop", nil)
+	p.hook("PreToolUse", map[string]any{"tool_name": "Bash", "tool_use_id": "b", "tool_input": map[string]any{"command": "git push https://me:" + secret + "@h/x"}})
+	time.Sleep(300 * time.Millisecond)
+	look()
+	if out, _ := p.cmd(nil, "verify"); strings.Contains(out, secret) {
+		t.Errorf("verify printed the secret: %s", out)
+	}
+	rs := p.records()
+	n := 0
+	for _, r := range rs {
+		for _, f := range r.Files {
+			if strings.Contains(f.Path, "outside-") && f.After != "" {
+				n++
+			}
+		}
+	}
+	if n != 1 {
+		t.Errorf("the outside file was recorded %d times", n)
 	}
 }
 

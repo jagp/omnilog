@@ -77,4 +77,17 @@ func TestCorpus(t *testing.T) {
 	}
 }
 
+// TestWhy prints what the rules find in one file, REDACT_FILE, before anything is replaced.
+func TestWhy(t *testing.T) {
+	b, err := os.ReadFile(os.Getenv("REDACT_FILE"))
+	if err != nil {
+		t.Skip("REDACT_FILE not set")
+	}
+	sc := scanner{s: string(b)}
+	sc.scan()
+	for _, x := range sc.spans {
+		t.Logf("%d %s global=%v %q in %q", x.s, x.kind, x.global, x.value(sc.s), sc.s[max0(x.s-60):min(len(b), x.e+20)])
+	}
+}
+
 func max0(i int) int { return max(i, 0) }

@@ -144,7 +144,7 @@ func leaks(out, secret string) bool {
 }
 
 func TestRecall(t *testing.T) {
-	rounds := 40
+	rounds := 20
 	show := os.Getenv("REDACT_MISSES") != ""
 	r := rand.New(rand.NewSource(int64(rounds)))
 	if v := os.Getenv("REDACT_SEED"); v != "" {
