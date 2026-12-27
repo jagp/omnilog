@@ -137,6 +137,36 @@ func Walk(root string, skip string) Tree {
 	return out
 }
 
+// EmptyDirs lists the watched folders that hold nothing, not even an unwatched folder's
+// name. No other record would show that they exist.
+func EmptyDirs(root string) []any {
+	var mu sync.Mutex
+	var dirs []string
+	full := map[string]bool{"": true}
+	walk(root, "", func(rel string, s *scan) {
+		mu.Lock()
+		defer mu.Unlock()
+		dirs = append(dirs, rel)
+		up := rel
+		if s != nil && len(s.items) == 0 {
+			up = parent(up)
+		}
+		for ; !full[up]; up = parent(up) {
+			full[up] = true
+		}
+	})
+	sort.Strings(dirs)
+	var out []any
+	for _, d := range dirs {
+		if !full[d] {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+func parent(rel string) string { return rel[:max(0, strings.LastIndexByte(rel, '/'))] }
+
 func entry(p string, fi os.FileInfo) (Entry, bool) {
 	f, ok := factsOf(fi)
 	return f.entry(p), ok

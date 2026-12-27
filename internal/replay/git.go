@@ -4,11 +4,11 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
+	"github.com/jagp/omnilog/internal/lazy"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -95,14 +95,14 @@ func (p *player) pair(end *ledger.Record, since int64) {
 	}
 }
 
-var hexName = regexp.MustCompile(`\b[0-9a-f]{7,40}\b`)
+var hexName = lazy.Re(`\b[0-9a-f]{7,40}\b`)
 
 // renamed puts this replay's commit names into a command that uses the recorded ones.
 func (p *player) renamed(cmd string) string {
 	if len(p.commit) == 0 {
 		return cmd
 	}
-	return hexName.ReplaceAllStringFunc(cmd, func(h string) string {
+	return hexName().ReplaceAllStringFunc(cmd, func(h string) string {
 		for then, now := range p.commit {
 			if strings.HasPrefix(then, h) {
 				return now[:len(h)]
@@ -113,8 +113,9 @@ func (p *player) renamed(cmd string) string {
 }
 
 // fromHistory finds the values that the log removed from the starting files in the
-// repository's own history, which holds the same files whole. Each value must have the
-// recorded fingerprint. Without this, a word in a program that only looked like a secret
+// repository's own history, which holds the same files whole. A value without the recorded
+// fingerprint is used too, when all the rest of its file is equal, but what holds it is
+// then listed as not checked. Without this, a word in a program that only looked like a secret
 // would leave the program changed.
 func (p *player) fromHistory(recs map[string][]byte) {
 	if len(recs) == 0 || p.Mask == nil {
@@ -131,6 +132,8 @@ func (p *player) fromHistory(recs map[string][]byte) {
 			fmt.Fprintf(&in, "HEAD:%s\n", path)
 		}
 	}
+	p.sec.trust = true
+	defer func() { p.sec.trust = false }()
 	c := exec.Command("git", "cat-file", "--batch")
 	c.Dir, c.Stdin = p.Into, &in
 	out, err := c.StdoutPipe()

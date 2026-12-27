@@ -14,6 +14,7 @@ import (
 	"github.com/jagp/omnilog/internal/hook"
 	"github.com/jagp/omnilog/internal/ledger"
 	"github.com/jagp/omnilog/internal/machine"
+	"github.com/jagp/omnilog/internal/redact"
 	"github.com/jagp/omnilog/internal/store"
 )
 
@@ -445,8 +446,96 @@ func TestEditInCRLF(t *testing.T) {
 func TestAmpersand(t *testing.T) {
 	for c, want := range map[string]bool{"server &": true, "a & b": true, "(a; b) >/dev/null 2>&1 &": true, "a && b": false,
 		"a >&2": false, "a &> f": false, "a 2>&1 | b": false, "nohup x &\necho": true} {
-		if ampersand.MatchString(c) != want {
+		if ampersand().MatchString(c) != want {
 			t.Errorf("%q: %v", c, !want)
+		}
+	}
+}
+
+func TestFormed(t *testing.T) {
+	id := "0a1b2c3d4e5f"
+	for form, want := range map[string]string{"|hex|32": "0a1b2c3d4e5f0a1b2c3d4e5f0a1b2c3d", "sk-ant-|alnum|30": "sk-ant-0a1b2c3d4e5fStandIn0a1b",
+		"|digit|20": "01122334455601122334", "|hex|5": "", "junk": "", "": ""} {
+		if got := formed(form, id); got != want {
+			t.Errorf("%q: %q", form, got)
+		}
+	}
+}
+
+// Commands that list everything list the log's folder as it was at that moment.
+func TestListsTheLogFolder(t *testing.T) {
+	s := record(t)
+	s.put("a", "1\n")
+	s.start()
+	s.bash("find . -type f | sort > ../list; mv ../list files; wc -l < .claude/.omnilog/log.jsonl > n")
+	s.bash("echo more > b; find . -type f | grep -v lock | sort > ../list; mv ../list files2")
+	s.hook("SessionEnd", nil)
+	r, into := s.again(func(o *Options) { o.Log = filepath.Join(s.dir, ".claude", ".omnilog", "log.jsonl") })
+	if !r.Match {
+		b, _ := os.ReadFile(filepath.Join(into, "files2"))
+		t.Errorf("listed then:\n%s\nnow:\n%s", s.get("files2"), b)
+	}
+}
+
+// What a command in the background wrote is never replaced by what the record has.
+func TestBackgroundDifferenceIsNotHidden(t *testing.T) {
+	s := record(t)
+	s.start()
+	cmd := "date +%s%N > stamp"
+	c := s.call("Bash", map[string]any{"command": cmd, "run_in_background": true})
+	s.end(c, map[string]any{"backgroundTaskId": "b1"})
+	s.shell(cmd)
+	s.bash("true")
+	time.Sleep(50 * time.Millisecond)
+	if r, _ := s.again(); r.Match || r.Applied != 0 {
+		t.Errorf("%+v", r)
+	}
+}
+
+// A session reads a process number or a temporary folder's name and types it again later.
+func TestNamesGivenByChance(t *testing.T) {
+	s := record(t)
+	s.start()
+	s.bash("d=$(mktemp -d); echo \"made $d\"; (while :; do echo tick; sleep 0.1; done) > ticks 2>/dev/null & echo pid $!")
+	var made, pid string
+	for _, r := range s.records() {
+		if m, _ := r.Result.(map[string]any); m != nil {
+			w := strings.Fields(m["stdout"].(string))
+			made, pid = w[1], w[3]
+		}
+	}
+	defer os.RemoveAll(made)
+	s.bash("echo x > " + made + "/f && cp " + made + "/f f; echo " + pid + " > number")
+	s.bash("kill " + pid + "; sleep 0.2; echo end > ticks")
+	time.Sleep(300 * time.Millisecond)
+	s.bash("true")
+	s.same()
+}
+
+func TestAlias(t *testing.T) {
+	a := &alias{}
+	a.learn("pid 25212 port 8080\nin /tmp/tmp.AAA", "pid 47 port 8080\nin /tmp/tmp.BBB")
+	a.learn("1 0 systemd\n25300 1 node server.js\n9 9 x", "61 1 node server.js")
+	for in, want := range map[string]string{
+		"kill 25300":                       "kill 61",
+		"kill -9 25212; echo 25212":        "kill -9 47; echo 25212",
+		"cat /proc/25212/status":           "cat /proc/47/status",
+		"tail --pid=25212 -f x":            "tail --pid=47 -f x",
+		"ls /tmp/tmp.AAA/x && seq 25212":   "ls /tmp/tmp.BBB/x && seq 25212",
+		"curl localhost:8080 && kill 8080": "curl localhost:8080 && kill 8080",
+	} {
+		if got := a.put(in); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+}
+
+func TestLearnFromText(t *testing.T) {
+	s := &secrets{mask: []byte("k"), value: map[string]string{}}
+	s.learn([]byte("A='one two'\nexport B=three3\nDB_URL=postgres://me:pass-9@host/db\nkey: v4luev4lue\n"))
+	for _, v := range []string{"one two", "three3", "pass-9", "v4luev4lue"} {
+		if s.value[redact.ID(s.mask, v)] != v {
+			t.Errorf("%q was not learned", v)
 		}
 	}
 }

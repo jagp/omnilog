@@ -6,16 +6,21 @@
 A session that does not match is never excused because of what differs from the record. It
 is excused only by evidence that would be there without the record:
 
-  clock/random  two replays, the second under a date more than a year ahead, do not agree
-                with each other on EVERY file that differs from the record
+  clock/random  replays do not agree with each other on EVERY file that differs from the
+                record. The second runs under a date more than a year ahead. If something is
+                left to explain, a third and a fourth run on one processor and on two: a tool
+                that prints in the order in which its threads end is random too
   network       a command of the replay tried to reach another machine (seen by strace)
                 AND went another way than recorded; the files that differ are those of that
                 command and of the steps after it. A connection that changed nothing (a tool
                 looking for its own updates) excuses nothing.
 
 Both replays agree, no connection was tried, and still a file is not as recorded: FAILED.
+One such case is named apart, and counts neither as identical nor as excluded: "secret" is
+a session that ends identical only when the values the log removed are handed back, from
+the .env files that the work folder still has (each checked against its fingerprint).
 """
-import concurrent.futures, json, os, re, subprocess, sys
+import concurrent.futures, json, os, re, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 YEAR = 400 * 86400 + 5 * 3600 + 1234
@@ -92,8 +97,8 @@ def judge(work, plugin, outdir):
     left = differ - vary - by_net
     if left:
         # Chance can agree with itself once. More replays, still without the record.
-        for n in (3, 4):
-            c = replay(work, plugin, f"{base}.{n}.json", SHIFT=str(YEAR * n))
+        for n, cpus in ((3, "0"), (4, "1,2")):
+            c = replay(work, plugin, f"{base}.{n}.json", SHIFT=str(YEAR * n), CPUS=cpus)
             v["runs"] = n
             if "error" not in c:
                 c = files(c)
@@ -104,8 +109,17 @@ def judge(work, plugin, outdir):
     if not left and differ & by_net - vary:
         return dict(v, verdict="excluded", reason="network", evidence=f"a command tried to reach {', '.join(sorted(places)[:4])} and failed; it or later steps make: " + ", ".join(sorted(differ & by_net)[:5]))
     if not left:
-        return dict(v, verdict="excluded", reason="clock or randomness",
+        return dict(v, verdict="excluded", reason="clock or randomness" + (" (order of parallel work)" if v["runs"] > 2 else ""),
                     evidence=f"{v['runs']} replays disagree with each other on every one of the {len(differ) or len(unsure & vary)} files: " + ", ".join(sorted(differ or unsure & vary)[:5]))
+    envs = [os.path.join(work, f) for f in os.listdir(work) if f.startswith(".env") and os.path.isfile(os.path.join(work, f))]
+    if envs:
+        with tempfile.NamedTemporaryFile("wb", suffix=".env") as t:
+            for f in envs:
+                t.write(open(f, "rb").read() + b"\n")
+            t.flush()
+            c = replay(work, plugin, base + ".secret.json", SECRETS=t.name)
+        if "error" not in c and not {d["path"] for d in c["differ"]} - vary - by_net:
+            return dict(v, verdict="secret", reason="depends on the value of a removed secret; identical when that is handed back", evidence=", ".join(left[:8]))
     why = {d["path"]: d["why"] for d in one["differ"]}
     return dict(v, verdict="FAILED", reason="the replays agree with each other and not with the record", evidence="; ".join(f"{p}: {why[p]}" for p in left[:8]))
 
@@ -118,9 +132,9 @@ def main():
     json.dump(rows, open(os.path.join(outdir, "verdicts.json"), "w"), indent=1, ensure_ascii=False)
     for r in rows:
         print(f"{r['session']:<20} {r['verdict']:<10} {r.get('changed', '-'):>4} changed  {r.get('ran', '-'):>3} ran  {r.get('reason', '')}  {r.get('evidence', '')}"[:400])
-    n = {k: sum(r["verdict"] == k for r in rows) for k in ("identical", "excluded", "FAILED")}
+    n = {k: sum(r["verdict"] == k for r in rows) for k in ("identical", "excluded", "secret", "FAILED")}
     print("  ".join(f"{k}: {c}" for k, c in n.items()))
-    sys.exit(1 if n["FAILED"] else 0)
+    sys.exit(1 if n["FAILED"] or n["secret"] else 0)
 
 
 main()

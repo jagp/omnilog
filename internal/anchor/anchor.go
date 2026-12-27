@@ -13,10 +13,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/jagp/omnilog/internal/lazy"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 
@@ -52,7 +52,7 @@ func Now(project, where string, p ledger.Point) error {
 	if err != nil {
 		return err
 	}
-	if !logName.MatchString(p.Log) {
+	if !logName().MatchString(p.Log) {
 		return fmt.Errorf("%q is not a log's name", p.Log)
 	}
 	b = append(b, '\n')
@@ -91,9 +91,9 @@ func Now(project, where string, p ledger.Point) error {
 	return fmt.Errorf("unknown anchor %q", where)
 }
 
-var logName = regexp.MustCompile(`^[0-9a-f]{16}$`)
+var logName = lazy.Re(`^[0-9a-f]{16}$`)
 
-var remoteName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
+var remoteName = lazy.Re(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
 
 // remote names a remote that is set up in the project. It never passes on an address or an
 // option: git would run a command found in either.
@@ -102,7 +102,7 @@ func remote(where string) (string, error) {
 	if r == "" {
 		r = "origin"
 	}
-	if !remoteName.MatchString(r) {
+	if !remoteName().MatchString(r) {
 		return "", fmt.Errorf("%q is not the name of a git remote", r)
 	}
 	return r, nil

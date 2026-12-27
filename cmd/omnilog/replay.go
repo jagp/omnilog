@@ -73,7 +73,7 @@ func replayCmd(args []string) int {
 	}
 	o := replay.Options{Records: rep.Parsed, Store: store.Store{Dir: filepath.Join(t.Dir, "objects")},
 		Session: *session, Into: *into, Over: *over, Timeout: *limit, Mask: machine.Peek().Mask,
-		Hidden: filepath.Base(t.Dir) == ".omnilog"}
+		Hidden: filepath.Base(t.Dir) == ".omnilog", Log: t.Log}
 	if *secrets != "" {
 		if o.Known, err = os.ReadFile(*secrets); err != nil {
 			return fail(err)

@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/jagp/omnilog/internal/lazy"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -19,6 +19,7 @@ import (
 // job is one command of the session, running again.
 type job struct {
 	cmd    *exec.Cmd
+	call   string
 	task   string // Claude Code's name for a command in the background
 	behind bool   // the session went on without waiting for it
 	leaves bool   // it may leave a process behind, as `server &` does
@@ -72,16 +73,16 @@ func (p *player) stopAll() {
 }
 
 // Places that Claude Code makes for a session before any command uses them.
-var ownDirs = regexp.MustCompile(`(/private)?/tmp/claude-[0-9]+/[^\s'"$;|&<>()]*?/(scratchpad|tasks)\b`)
+var ownDirs = lazy.Re(`(/private)?/tmp/claude-[0-9]+/[^\s'"$;|&<>()]*?/(scratchpad|tasks)\b`)
 
 // A single & that is not part of && or a redirection.
-var ampersand = regexp.MustCompile(`(^|[^&>|<\\])&($|[^&>0-9])`)
+var ampersand = lazy.Re(`(^|[^&>|<\\])&($|[^&>0-9])`)
 
 func (p *player) run(start, end *ledger.Record, command string, s Step) *job {
-	for _, d := range ownDirs.FindAllString(command, -1) {
+	for _, d := range ownDirs().FindAllString(command, -1) {
 		os.MkdirAll(d, 0o700)
 	}
-	c := p.shell(start.Tool, p.renamed(command))
+	c := p.shell(start.Tool, p.alias.put(p.renamed(command)))
 	c.Dir = filepath.FromSlash(p.move(p.sec.text(start.Cwd)))
 	if _, err := os.Stat(c.Dir); err != nil {
 		os.MkdirAll(c.Dir, 0o755)
@@ -90,16 +91,17 @@ func (p *player) run(start, end *ledger.Record, command string, s Step) *job {
 	group(c)
 	in, _ := start.Input.(map[string]any)
 	res, _ := end.Result.(map[string]any)
-	j := &job{cmd: c, end: end, step: s, began: time.Now(), rec: when(start), done: make(chan struct{}), reflog: p.reflogSize()}
+	p.own.show(start)
+	j := &job{cmd: c, call: start.Call, end: end, step: s, began: time.Now(), rec: when(start), done: make(chan struct{}), reflog: p.reflogSize()}
 	j.task, j.behind = res["backgroundTaskId"].(string)
 	j.behind = j.behind || in["run_in_background"] == true && end.OK != nil && *end.OK
-	j.leaves = ampersand.MatchString(command)
+	j.leaves = ampersand().MatchString(command)
 	limit := p.Timeout
+	var task *os.File
 	if j.behind {
 		limit = 24 * time.Hour
-		if f := p.taskFile(end); f != nil {
-			c.Stdout, c.Stderr = f, f
-			defer f.Close()
+		if task = p.taskFile(end); task != nil {
+			c.Stdout, c.Stderr = task, task
 		}
 	} else {
 		c.Stdout, c.Stderr = &j.out, &j.out
@@ -118,6 +120,12 @@ func (p *player) run(start, end *ledger.Record, command string, s Step) *job {
 		t := time.AfterFunc(limit, func() { kill(c) })
 		j.err = c.Wait()
 		t.Stop()
+		if task != nil {
+			if c.ProcessState != nil && c.ProcessState.Exited() { // as Claude Code notes it there
+				fmt.Fprintf(task, "\n[exited with code %d]\n", c.ProcessState.ExitCode())
+			}
+			task.Close()
+		}
 		close(j.done)
 	}()
 	return j
@@ -142,7 +150,9 @@ func (p *player) join(j *job) {
 	res, _ := j.end.Result.(map[string]any)
 	// The recorded output may name values that the log hid and later commands use.
 	if so, e := p.long(res["stdout"]); e == nil {
-		p.sec.same([]byte(so), p.back(bytes.TrimRight(j.out.Bytes(), "\n")))
+		now := p.back(bytes.TrimRight(j.out.Bytes(), "\n"))
+		p.sec.same([]byte(so), now)
+		p.alias.learn(strings.TrimRight(so, "\n"), string(now))
 	}
 	// Claude Code keeps a long output in a file, and later commands may read it there.
 	if f, _ := res["persistedOutputPath"].(string); filepath.IsAbs(f) {
@@ -179,7 +189,7 @@ func (p *player) shell(tool, command string) *exec.Cmd {
 	return shell(tool, "source "+q(filepath.ToSlash(p.setup))+" 2>/dev/null || true && { shopt -u extglob failglob 2>/dev/null || true; } && eval "+q(command))
 }
 
-var ownTool = regexp.MustCompile(`-x (/\S+/claude(?:\.exe)?) `)
+var ownTool = lazy.Re(`-x (/\S+/claude(?:\.exe)?) `)
 
 // setShell puts the recorded set-up of the shell in a file.
 func (p *player) setShell(recs []*ledger.Record, session string) {
@@ -198,7 +208,7 @@ func (p *player) setShell(recs []*ledger.Record, session string) {
 		f.WriteString(p.move(p.sec.text(t)))
 		f.Close()
 		p.setup = f.Name()
-		if m := ownTool.FindAllStringSubmatch(t, -1); m != nil {
+		if m := ownTool().FindAllStringSubmatch(t, -1); m != nil {
 			for _, x := range m {
 				if _, err := os.Stat(x[1]); err == nil {
 					return
@@ -210,7 +220,7 @@ func (p *player) setShell(recs []*ledger.Record, session string) {
 	}
 }
 
-var limitText = regexp.MustCompile(`(?i)timed out after ([0-9.]+) ?(ms|s|m)`)
+var limitText = lazy.Re(`(?i)timed out after ([0-9.]+) ?(ms|s|m)`)
 
 // timedOut is the limit that ended a command in the record, if one did.
 func timedOut(end *ledger.Record) time.Duration {
@@ -219,7 +229,7 @@ func timedOut(end *ledger.Record) time.Duration {
 	if end.OK == nil || *end.OK || t == "" {
 		return 0
 	}
-	if m := limitText.FindStringSubmatch(t); m != nil {
+	if m := limitText().FindStringSubmatch(t); m != nil {
 		if d, err := time.ParseDuration(m[1] + m[2]); err == nil {
 			return d
 		}
@@ -273,8 +283,22 @@ func (p *player) settle(fs []ledger.File, r *ledger.Record) bool {
 			}
 		}
 	}
+	// Give up earlier when the files that differ have not moved for a while, though the
+	// time at which they were complete in the record has passed.
+	due, calm, was := limit.Add(-30*time.Second), time.Now(), ""
 	for {
-		last := !p.anyBehind() || time.Now().After(limit)
+		now := ""
+		for _, f := range fs {
+			if st, err := os.Lstat(p.at(f.Path)); err == nil {
+				now += fmt.Sprint(st.Size(), st.ModTime().UnixNano(), ";")
+			} else {
+				now += "-;"
+			}
+		}
+		if now != was || time.Now().Before(due) {
+			was, calm = now, time.Now()
+		}
+		last := !p.anyBehind() || time.Now().After(limit) || time.Since(calm) > 5*time.Second
 		ok := true
 		for _, f := range fs {
 			if p.broken[f.Path] {
@@ -315,7 +339,7 @@ func (p *player) waitFor(r *ledger.Record) {
 
 // Names that change what common commands do. Where the record has none, neither has the
 // replay.
-var steering = regexp.MustCompile(`^(LANG|LANGUAGE|LC_.*|TZ|CI|NODE_ENV|NODE_PATH|NODE_OPTIONS|PYTHON.*|GOFLAGS|RUSTFLAGS|MAKEFLAGS|CFLAGS|CXXFLAGS|LDFLAGS|SOURCE_DATE_EPOCH|NO_COLOR|FORCE_COLOR)$`)
+var steering = lazy.Re(`^(LANG|LANGUAGE|LC_.*|TZ|CI|NODE_ENV|NODE_PATH|NODE_OPTIONS|PYTHON.*|GOFLAGS|RUSTFLAGS|MAKEFLAGS|CFLAGS|CXXFLAGS|LDFLAGS|SOURCE_DATE_EPOCH|NO_COLOR|FORCE_COLOR)$`)
 
 // setEnv makes the environment for the commands: this machine's, with what the record
 // knows of the session's put over it.
@@ -329,7 +353,7 @@ func (p *player) setEnv(first *ledger.Record) {
 	then, known := first.Info["env"].(map[string]any)
 	if known && first.Info["os"] == runtime.GOOS {
 		for k := range env {
-			if steering.MatchString(k) {
+			if steering().MatchString(k) {
 				delete(env, k)
 			}
 		}

@@ -2,13 +2,14 @@ package replay
 
 import (
 	"bytes"
-	"regexp"
+	"github.com/jagp/omnilog/internal/lazy"
+	"strconv"
 	"strings"
 
 	"github.com/jagp/omnilog/internal/redact"
 )
 
-var placeholder = regexp.MustCompile(`\[\[omnilog:([a-z0-9_-]+):([0-9a-f]{12})\]\]`)
+var placeholder = lazy.Re(`\[\[omnilog:([a-z0-9_-]+):([0-9a-f]{12})\]\]`)
 
 // secrets holds what stands in for each removed secret while a session runs again.
 //
@@ -19,7 +20,43 @@ var placeholder = regexp.MustCompile(`\[\[omnilog:([a-z0-9_-]+):([0-9a-f]{12})\]
 type secrets struct {
 	mask  []byte
 	value map[string]string // id -> the value in this replay
+	form  map[string]string // id -> what the value looks like, "prefix|class|length"
 	loose int               // placeholders matched by position only
+	guess map[string]bool   // ids whose value was taken by position, not by fingerprint
+	trust bool              // take values by position too
+}
+
+// formed makes a stand-in with the recorded form.
+func formed(form, id string) string {
+	f := strings.Split(form, "|")
+	if len(f) != 3 {
+		return ""
+	}
+	n, _ := strconv.Atoi(f[2])
+	n -= len(f[0])
+	if n < len(id) || n > 4096 {
+		return ""
+	}
+	fill := id
+	switch f[1] {
+	case "hex":
+	case "HEX":
+		fill = strings.ToUpper(id)
+	case "digit":
+		fill = strings.Map(func(c rune) rune {
+			if c >= 'a' {
+				return c - 'a' + '1'
+			}
+			return c
+		}, id)
+	case "lower":
+		fill += "standin"
+	case "upper":
+		fill = strings.ToUpper(id + "standin")
+	default:
+		fill += "StandIn"
+	}
+	return f[0] + strings.Repeat(fill, n/len(fill)+1)[:n]
 }
 
 // looks are the forms that scripts test for: a command that masks or checks tokens must
@@ -48,10 +85,15 @@ func (s *secrets) of(kind, id string) string {
 	if v, ok := s.value[id]; ok {
 		return v
 	}
+	if v := formed(s.form[id], id); v != "" {
+		return v
+	}
 	return standIn(kind, id)
 }
 
-var word = regexp.MustCompile(`[^\s"'` + "`" + `,;]{6,}`)
+var word = lazy.Re(`[^\s"'` + "`" + `,;]{6,}`)
+
+var inURL = lazy.Re(`://[^:/\s]*:([^@\s]+)@`)
 
 // learn takes the real values from a text that somebody has at hand, such as a .env file.
 // Only a value whose fingerprint is in the record is ever used.
@@ -70,8 +112,11 @@ func (s *secrets) learn(text []byte) {
 				add(strings.Trim(v, `"'`))
 			}
 		}
-		for _, w := range word.FindAllString(l, 100) {
+		for _, w := range word().FindAllString(l, 100) {
 			add(w)
+		}
+		for _, m := range inURL().FindAllStringSubmatch(l, 10) {
+			add(m[1])
 		}
 	}
 }
@@ -81,8 +126,8 @@ func (s *secrets) fill(b []byte) []byte {
 	if !bytes.Contains(b, []byte("[[omnilog:")) {
 		return b
 	}
-	return placeholder.ReplaceAllFunc(b, func(m []byte) []byte {
-		x := placeholder.FindSubmatch(m)
+	return placeholder().ReplaceAllFunc(b, func(m []byte) []byte {
+		x := placeholder().FindSubmatch(m)
 		return []byte(s.of(string(x[1]), string(x[2])))
 	})
 }
@@ -93,10 +138,11 @@ func (s *secrets) text(t string) string { return string(s.fill([]byte(t))) }
 // Everything outside a placeholder must be equal byte for byte. At a placeholder, got must
 // hold this replay's stand-in or a value with the recorded fingerprint.
 func (s *secrets) same(want, got []byte) bool {
-	ms := placeholder.FindAllSubmatchIndex(want, -1)
+	ms := placeholder().FindAllSubmatchIndex(want, -1)
 	if len(ms) == 0 {
 		return bytes.Equal(want, got)
 	}
+	guess := map[string]bool{}
 	found := map[string]string{}
 	loose, at, pos := 0, 0, 0
 	for i, m := range ms {
@@ -118,6 +164,9 @@ func (s *secrets) same(want, got []byte) bool {
 		}
 		if bytes.HasPrefix(got[pos:], []byte(v)) && follows(got[pos+len(v):], next, i+1 == len(ms)) {
 			pos += len(v)
+			if s.guess[id] {
+				loose++
+			}
 			continue
 		}
 		// Try each place where the text after the placeholder could begin.
@@ -143,6 +192,9 @@ func (s *secrets) same(want, got []byte) bool {
 			}
 			hit = first
 			loose++
+			if s.trust {
+				found[id], guess[id] = string(got[pos:pos+hit]), true
+			}
 		} else {
 			found[id] = string(got[pos : pos+hit])
 		}
@@ -153,6 +205,12 @@ func (s *secrets) same(want, got []byte) bool {
 	}
 	for id, v := range found {
 		s.value[id] = v
+		if delete(s.guess, id); guess[id] {
+			if s.guess == nil {
+				s.guess = map[string]bool{}
+			}
+			s.guess[id] = true
+		}
 	}
 	s.loose += loose
 	return true

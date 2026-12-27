@@ -71,6 +71,7 @@ type openCall struct {
 	Behind  bool         `json:"behind,omitempty"` // returned, but still running in the background
 	At      int64        `json:"at"`
 	Outside *ledger.File `json:"outside,omitempty"` // a named file that is not watched
+	Reflog  int64        `json:"reflog,omitempty"`  // size of git's own history before the call
 }
 
 type run struct {
@@ -467,6 +468,10 @@ func (r *run) sessionStart(late map[string]any) error {
 	if r.e.Source != "" {
 		rec.Info["source"] = r.e.Source
 	}
+	rec.Info["env"] = r.red.Value(setting())
+	if d := watch.EmptyDirs(r.t.Project); len(d) > 0 {
+		rec.Info["empty"] = r.red.Value(d)
+	}
 	if g := gitHead(r.t.Project); g != nil {
 		rec.Info["git"] = r.red.Value(g)
 	}
@@ -510,7 +515,12 @@ func (r *run) begun() error {
 
 func (r *run) saveCalls() {
 	b, _ := json.Marshal(r.calls)
-	safe.Write(filepath.Join(r.t.Dir, "open.json"), b)
+	f := filepath.Join(r.t.Dir, "open.json")
+	if safe.Own(f, false) != nil {
+		safe.Write(f, b) // replaces a link that somebody put there
+		return
+	}
+	safe.Over(f, b)
 }
 
 // others lists calls, besides this one, that may be changing files right now.
@@ -665,6 +675,7 @@ func (r *run) pre() error {
 			}
 			call.Outside = f
 		}
+		call.Reflog = size(reflog(r.t.Project))
 	}
 	rec := r.record("call.start")
 	rec.Call, rec.Tool = r.e.Call, r.e.Tool
@@ -784,6 +795,26 @@ func (r *run) post() error {
 			if f.Before != f.After || f.Unread {
 				rec.Files = append(rec.Files, f)
 			}
+		}
+	}
+	if call != nil && call.Writes {
+		if c := commits(r.t.Project, call.Reflog); len(c) > 0 {
+			rec.Info = map[string]any{"commits": c}
+		}
+	}
+	// After the session's first command, because Claude Code writes its set-up of the shell
+	// just before that one runs.
+	if mark := filepath.Join(r.t.Dir, "shell-"+plain(r.e.Session)); r.e.Tool == "Bash" {
+		if _, err := os.Stat(mark); err != nil {
+			if b := snapshot(); len(b) > 0 {
+				if h, err := r.st.Put(r.red.Bytes(b)); err == nil {
+					if rec.Info == nil {
+						rec.Info = map[string]any{}
+					}
+					rec.Info["shell"] = map[string]any{"$object": h, "bytes": len(b)}
+				}
+			}
+			safe.Write(mark, nil)
 		}
 	}
 	rec.Result = r.clean(result)

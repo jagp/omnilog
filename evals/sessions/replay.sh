@@ -4,6 +4,8 @@
 # leaves out on purpose: the repository's .git and installed packages from the start.
 #   replay.sh <work folder> <plugin root> <result.json> [extra replay options]
 # SHIFT=<seconds>  the commands see a clock that is this far ahead
+# CPUS=<list>      the processors to use, such as 0
+# SECRETS=<file>   text that holds real values of removed secrets
 # KEEP=<folder>    copy the replayed project there
 # TRACE=<file>     write each attempt to open a connection there
 set -eu
@@ -14,11 +16,15 @@ machine=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/omnilog
 docker image inspect omnilog-empty >/dev/null 2>&1 || tar c --files-from /dev/null | docker import - omnilog-empty >/dev/null
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/omnilog-replay-XXXXXX")
 tag=$(basename "$tmp")
-trap 'docker rm -f "$tag" >/dev/null 2>&1; docker volume ls -q --filter name="$tag" | xargs -r docker volume rm >/dev/null 2>&1; rm -rf "$tmp"' EXIT
+# The project lies on the file system where it was recorded: ext4 lists a folder's files in
+# an order that differs from one file system to the next, and find and grep print that order.
+project=$(mktemp -d "$(dirname "$work")/.omnilog-replay-XXXXXX")
+trap 'docker rm -f "$tag" >/dev/null 2>&1; docker volume ls -q --filter name="$tag" | xargs -r docker volume rm >/dev/null 2>&1; rm -rf "$tmp" "$project"' EXIT
 trap 'exit 130' INT TERM
 
 set -- "$work" "$@"
-mounts=
+mkdir "$tmp/tmp"
+mounts="-v $project:$work -v $tmp/tmp:/tmp"
 n=0
 for d in /usr /bin /sbin /lib /lib64 /etc /opt "$HOME/.cargo" "$HOME/.rustup" "$HOME/go" "$HOME/.local" "$HOME/.bun" "$HOME/.npm" "$HOME/.config/pip"; do
   [ -d "$d" ] || continue
@@ -27,21 +33,32 @@ for d in /usr /bin /sbin /lib /lib64 /etc /opt "$HOME/.cargo" "$HOME/.rustup" "$
   docker volume create --driver local --opt type=overlay --opt device=overlay \
     --opt "o=lowerdir=$(readlink -f "$d"),upperdir=$tmp/up$n,workdir=$tmp/work$n" "$tag-$n" >/dev/null
   mounts="$mounts -v $tag-$n:$d"
+  # An overlay does not show what is mounted inside the folder.
+  for m in $(cut -d' ' -f2 /proc/mounts | grep "^$d/" | grep -v '\\' | sort -u); do
+    mounts="$mounts -v $m:$m:ro"
+  done
 done
 for f in "$HOME/.gitconfig" "$HOME/.npmrc"; do
   [ -f "$f" ] && mounts="$mounts -v $f:$f:ro"
 done
 [ -d "$work.unwatched-at-start" ] && mounts="$mounts -v $work.unwatched-at-start:/unwatched-at-start:ro"
+[ -n "${CPUS:-}" ] && mounts="$mounts --cpuset-cpus $CPUS"
 [ -n "${KEEP:-}" ] && mkdir -p "$KEEP" && mounts="$mounts -v $(cd "$KEEP" && pwd):/keep"
+if [ -n "${SECRETS:-}" ]; then
+  mounts="$mounts -v $SECRETS:/secrets:ro"
+  set -- "$@" --secrets /secrets
+fi
 wrap=
 if [ -n "${SHIFT:-}" ]; then
   gcc -shared -fPIC -O1 -o "$tmp/shift.so" "$here/shift.c" -ldl
-  mounts="$mounts -v $tmp/shift.so:/shift.so:ro -e LD_PRELOAD=/shift.so -e CLOCK_SHIFT=$SHIFT"
+  mounts="$mounts -v $tmp/shift.so:/shift.so:ro"
+  wrap="env LD_PRELOAD=/shift.so CLOCK_SHIFT=$SHIFT"
 fi
 if [ -n "${TRACE:-}" ]; then
   mkdir "$tmp/trace"
   mounts="$mounts -v $tmp/trace:/trace"
-  wrap="strace -f -qq -ttt --seccomp-bpf -e trace=connect,sendto,sendmsg,sendmmsg -e signal=none -o /trace/net"
+  # strace itself, and with it the times it notes, stays on the real clock.
+  wrap="strace -f -qq -ttt --seccomp-bpf -e trace=connect,sendto,sendmsg,sendmmsg -e signal=none -o /trace/net $wrap"
 fi
 OMNILOG_REPLAY_MASK=$(python3 -c 'import hashlib,sys;print(hashlib.sha256(b"omnilog mask "+bytes.fromhex(open(sys.argv[1]).read().strip())).hexdigest())' "$machine/key")
 export OMNILOG_REPLAY_MASK

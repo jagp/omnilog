@@ -6,6 +6,7 @@ package replay
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -32,6 +33,7 @@ type Options struct {
 	Timeout time.Duration
 	Known   []byte // text that may hold the values of removed secrets, if somebody has it
 	Hidden  bool   // the log was kept in the project, in .claude/.omnilog
+	Log     string // the log's file, when it is at hand
 	Trace   func(format string, a ...any)
 }
 
@@ -92,7 +94,9 @@ type player struct {
 	commit  map[string]string                 // recorded commit -> this replay's
 	touched map[string]map[string]ledger.File // call -> files that changed between its two records
 	setup   string                            // file with the shell's set-up
-	pySec   int64                             // the latest second in which a Python source changed
+	own     *ownFolder
+	alias   alias
+	pySec   int64 // the latest second in which a Python source changed
 }
 
 func Run(o Options) (*Result, error) {
@@ -119,7 +123,7 @@ func Run(o Options) (*Result, error) {
 		return nil, errors.New("the log has no session start to replay from")
 	}
 	first := o.Records[start]
-	p := &player{Options: o, sec: secrets{mask: o.Mask, value: map[string]string{}}, expect: map[string]want{}, began: map[string]want{},
+	p := &player{Options: o, sec: secrets{mask: o.Mask, value: map[string]string{}, form: forms(o.Records)}, expect: map[string]want{}, began: map[string]want{},
 		broken: map[string]bool{}, cache: watch.Tree{}}
 	p.sec.learn(o.Known)
 	p.project, _ = first.Info["project"].(string)
@@ -140,6 +144,25 @@ func Run(o Options) (*Result, error) {
 	}
 	p.finish()
 	return p.res, nil
+}
+
+// forms collects what the record says of how the removed secrets looked.
+func forms(recs []*ledger.Record) map[string]string {
+	out := map[string]string{}
+	for _, r := range recs {
+		if len(r.Secrets) == 0 {
+			continue
+		}
+		b, _ := json.Marshal(r.Secrets)
+		var hs []struct{ ID, Form string }
+		json.Unmarshal(b, &hs)
+		for _, h := range hs {
+			if h.Form != "" {
+				out[h.ID] = h.Form
+			}
+		}
+	}
+	return out
 }
 
 // lay puts the starting files in place.
@@ -210,6 +233,7 @@ func (p *player) lay(first *ledger.Record) error {
 		// Commands that list the project saw the log's folder.
 		if _, err := os.Stat(d); err != nil && os.MkdirAll(d, 0o700) == nil {
 			os.WriteFile(filepath.Join(d, ".gitignore"), []byte("*\n"), 0o600)
+			p.own = openOwn(p.Log, d)
 		}
 	}
 	p.setEnv(first)
@@ -541,12 +565,25 @@ func (p *player) take(r *ledger.Record, why string) {
 }
 
 func (p *player) change(r *ledger.Record) {
-	if p.anyBehind() {
-		// A command left running made this change once; give it time to make it again.
+	// A command that ran in the background made this change, or may have. The replay runs it
+	// too, so its result has to stand: putting the recorded one over it would hide a
+	// difference.
+	ours := false
+	for _, j := range p.jobs {
+		ours = ours || has(r.Overlap, j.call)
+	}
+	if ours || p.anyBehind() {
 		p.note(r.Files)
-		if p.settle(r.Files, r) || len(r.Overlap) > 0 {
+		if p.settle(r.Files, r) || ours {
 			p.compare(r)
 			return
+		}
+		// A process that was left running may not be the one: then the files are as before.
+		for _, f := range r.Files {
+			if ok, _ := p.matches(f.Path, want{hash: f.Before}); !ok {
+				p.compare(r)
+				return
+			}
 		}
 	}
 	p.take(r, "changed by something outside the session")
@@ -834,6 +871,9 @@ func (p *player) finish() {
 	p.sec.loose = 0
 	all := map[string]bool{}
 	for path := range p.expect {
+		if strings.HasPrefix(path, "/") || filepath.IsAbs(filepath.FromSlash(path)) {
+			continue // outside the project only file tools are seen: a later command may have changed it
+		}
 		if strings.Contains(path, "[[omnilog:") {
 			p.at(path) // learns the name's value
 		}
