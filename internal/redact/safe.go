@@ -96,6 +96,9 @@ func (r *Redactor) safeIn(s string) [][2]int {
 			}
 		}
 	}
+	if len(r.commit) > 0 {
+		out = r.commitsIn(s, out)
+	}
 	if len(out) < 2 {
 		return out
 	}
@@ -110,6 +113,32 @@ func (r *Redactor) safeIn(s string) [][2]int {
 		}
 	}
 	return out[:k+1]
+}
+
+// commitsIn adds the places of known commit names, whole or shortened as git does.
+func (r *Redactor) commitsIn(s string, out [][2]int) [][2]int {
+	for i := 0; i < len(s); {
+		if class[s[i]]&(cUpper|cLower|cDigit) == 0 && s[i] != '_' {
+			i++
+			continue
+		}
+		a, hex := i, true
+		for i < len(s) && (class[s[i]]&(cUpper|cLower|cDigit) != 0 || s[i] == '_') {
+			c := s[i]
+			hex = hex && (c >= '0' && c <= '9' || c >= 'a' && c <= 'f')
+			i++
+		}
+		if !hex || i-a < 7 || i-a > 64 {
+			continue
+		}
+		for _, c := range r.commit[s[a:a+7]] {
+			if strings.HasPrefix(c, s[a:i]) {
+				out = append(out, [2]int{a, i})
+				break
+			}
+		}
+	}
+	return out
 }
 
 func (r *Redactor) isSafe(v string) bool {

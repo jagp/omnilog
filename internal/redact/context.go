@@ -396,6 +396,9 @@ func acceptValue(cls int, v string, q byte, ctx context) (global, ok bool) {
 	if n < 4 && !(n == 3 && cls == clsPin && classesIn(v)&^(cDigit|cHex|cTok|cIdent) == 0) || n > 8192 || isRef(v, q) || publicID(v) || strings.Contains(v, phOpen) || strings.HasPrefix(v, "id=") {
 		return false, false
 	}
+	if q == 0 && opensCall(v) {
+		return false, false // key = _with_prefix(key, ...
+	}
 	c := classesIn(v)
 	digits := c&(cUpper|cLower) == 0 && c&cDigit != 0
 	for i := 0; digits && i < n; i++ {
@@ -566,6 +569,25 @@ func marked(v string) bool {
 		sym = sym || class[v[i]]&cSym != 0
 	}
 	return score(v) > 60 || c&cDigit != 0 && (sym || c&(cUpper|cLower) == cUpper|cLower || len(v) >= 7 && !strings.HasSuffix(v, "32") && !strings.HasSuffix(v, "64")) || sym && len(v) >= 8 && strings.IndexAny(v, "()=<>&%$") < 0
+}
+
+// opensCall reports whether an unquoted value is the beginning of a function call.
+func opensCall(v string) bool {
+	k := strings.IndexByte(v, '(')
+	if k < 3 || class[v[0]]&(cUpper|cLower) == 0 && v[0] != '_' {
+		return false
+	}
+	for i := 0; i < k; i++ {
+		if class[v[i]]&(cUpper|cLower) == 0 && v[i] != '_' && v[i] != '.' {
+			return false
+		}
+	}
+	for i := k + 1; i < len(v); i++ { // what a call is given, not the rest of a password
+		if class[v[i]]&(cUpper|cLower) == 0 && strings.IndexByte("_.,()[]'\"*", v[i]) < 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // codeish reports whether an unquoted value is an expression: a call, a member, an index.

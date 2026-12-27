@@ -58,6 +58,29 @@ func snapshot() []byte {
 
 func reflog(project string) string { return filepath.Join(project, ".git", "logs", "HEAD") }
 
+// knownCommits lists the commits in the last part of git's own history of HEAD.
+func knownCommits(project string) (out []string) {
+	f := reflog(project)
+	n := size(f)
+	if n == 0 {
+		return nil
+	}
+	h, err := os.Open(f)
+	if err != nil {
+		return nil
+	}
+	defer h.Close()
+	const most = 64 << 10
+	h.Seek(max(0, n-most), io.SeekStart)
+	b, _ := io.ReadAll(io.LimitReader(h, most))
+	for _, l := range strings.Split(string(b), "\n") {
+		if w := strings.SplitN(l, " ", 3); len(w) == 3 {
+			out = append(out, w[0], w[1])
+		}
+	}
+	return out
+}
+
 func size(f string) int64 {
 	if st, err := os.Stat(f); err == nil && st.Mode().IsRegular() {
 		return st.Size()

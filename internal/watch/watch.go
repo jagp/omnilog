@@ -55,7 +55,9 @@ type Tree map[string]Entry
 // Unwatched directories are caches and installed packages: large, rebuilt by tools, and
 // not what anybody means by "the files the agent changed". A directory that carries the
 // standard CACHEDIR.TAG file is a cache too.
-var skipNames = map[string]bool{".git": true, "node_modules": true, "__pycache__": true, ".omnilog": true, ".tox": true, ".nox": true, ".hg": true, ".svn": true}
+var skipNames = map[string]bool{".git": true, "node_modules": true, "__pycache__": true, ".omnilog": true, ".tox": true, ".nox": true, ".hg": true, ".svn": true,
+	// These mark themselves as caches only after they have begun to write.
+	".mypy_cache": true, ".pytest_cache": true, ".ruff_cache": true}
 
 // Rel is the path, as the walk of root names it, of the file at full; ok is false when the
 // walk would not see it.

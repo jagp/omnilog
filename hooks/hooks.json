@@ -1,5 +1,5 @@
 {
-  "description": "omnilog: one signed record per action, before and after it runs. Where it is written is set in .claude/omnilog.local.md.",
+  "description": "omnilog: one signed record per action, before and after it runs. After a tool that only reads, nobody waits for the second one. Where it is written is set in .claude/omnilog.local.md.",
   "hooks": {
     "SessionStart": [
       {
@@ -33,7 +33,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "*",
+        "matcher": "^(?!(Read|Grep|Glob|LS|NotebookRead|WebFetch|WebSearch|ToolSearch|TodoWrite|TodoRead|Skill|TaskCreate|TaskUpdate|TaskList|TaskGet)$).*",
         "hooks": [
           {
             "type": "command",
@@ -44,11 +44,25 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "^(Read|Grep|Glob|LS|NotebookRead|WebFetch|WebSearch|ToolSearch|TodoWrite|TodoRead|Skill|TaskCreate|TaskUpdate|TaskList|TaskGet)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/omnilog",
+            "args": [
+              "hook"
+            ],
+            "timeout": 30,
+            "async": true
+          }
+        ]
       }
     ],
     "PostToolUseFailure": [
       {
-        "matcher": "*",
+        "matcher": "^(?!(Read|Grep|Glob|LS|NotebookRead|WebFetch|WebSearch|ToolSearch|TodoWrite|TodoRead|Skill|TaskCreate|TaskUpdate|TaskList|TaskGet)$).*",
         "hooks": [
           {
             "type": "command",
@@ -57,6 +71,20 @@
               "hook"
             ],
             "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "^(Read|Grep|Glob|LS|NotebookRead|WebFetch|WebSearch|ToolSearch|TodoWrite|TodoRead|Skill|TaskCreate|TaskUpdate|TaskList|TaskGet)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/omnilog",
+            "args": [
+              "hook"
+            ],
+            "timeout": 30,
+            "async": true
           }
         ]
       }

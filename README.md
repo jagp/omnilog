@@ -131,7 +131,7 @@ its own. `path:`, for the global log's place, works only there.
 ## Limits
 
 - Not recorded or compared: `.git`, `node_modules`, `__pycache__`, virtual environments,
-  and any folder marked as a cache with `CACHEDIR.TAG`.
+  the caches of pytest, mypy and ruff, and any folder marked as a cache with `CACHEDIR.TAG`.
 - A command's changes outside the project folder are not seen, unless a file tool named
   the file.
 - The contents of files over 16 MB are fingerprinted, not kept.

@@ -200,7 +200,7 @@ func (r *run) redactor(seen map[string]string) *redact.Redactor {
 	if real, err := filepath.EvalSymlinks(r.t.Project); err == nil {
 		ok = append(ok, real)
 	}
-	return redact.New(redact.Options{Key: r.m.Mask, Known: known(r.t.Project), Hashes: seen, Safe: ok})
+	return redact.New(redact.Options{Key: r.m.Mask, Known: known(r.t.Project), Hashes: seen, Safe: ok, Commits: knownCommits(r.t.Project)})
 }
 
 // moved marks the end of the old log when a project's record starts to go somewhere else.

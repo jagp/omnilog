@@ -49,6 +49,9 @@ type Options struct {
 	// JSON-escaped backslashes or another case of the drive letter. What is around them
 	// is still examined. Texts of fewer than four characters are ignored.
 	Safe []string
+	// Commits are full object names that git itself knows. Neither they nor a beginning of
+	// one, seven digits or more, are secrets.
+	Commits []string
 }
 
 type Hit struct {
@@ -85,6 +88,7 @@ type Redactor struct {
 	digest atomic.Bool // bare digests are expected
 	reveal atomic.Bool // the last command prints a secret
 	safe   []safeText
+	commit map[string][]string // first 7 digits -> full names
 }
 
 // New returns a Redactor. It is cheap: no pattern is compiled here.
@@ -108,6 +112,14 @@ func New(o Options) *Redactor {
 	}
 	for _, s := range o.Safe {
 		r.safe = addSafe(r.safe, s)
+	}
+	if len(o.Commits) > 0 {
+		r.commit = make(map[string][]string, len(o.Commits))
+		for _, c := range o.Commits {
+			if len(c) >= 40 {
+				r.commit[c[:7]] = append(r.commit[c[:7]], c)
+			}
+		}
 	}
 	for _, k := range o.Known {
 		r.learnKnown(k)

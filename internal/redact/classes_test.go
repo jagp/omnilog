@@ -131,3 +131,30 @@ func TestVocabulary(t *testing.T) {
 		}
 	}
 }
+
+// Found by the sealed check: these broke a replay.
+func TestCodeAndCommitsStay(t *testing.T) {
+	id := "5376bbc" + "0f1e2d3c4b5a69788796a5b4c3d2e1f0a"
+	for _, s := range []string{
+		"key = _process_namespace(key, namespaces, separator)",
+		"    password = read_password(prompt)",
+		"token = auth.sign(claims)",
+		"s = s.replace(anchor, para+anchor)",
+		"secret start commit: " + id[:7],
+		"8e8b55b Add sort_keys option to unparse\n" + id[:7] + " start",
+		"git reset -q --hard " + id[:9],
+		"password: " + id,
+	} {
+		r := New(Options{Key: []byte("k"), Commits: []string{id}})
+		r.Learn(s)
+		if got := r.Text(s); got != s {
+			t.Errorf("%q became %q", s, got)
+		}
+	}
+	r := New(Options{Key: []byte("k"), Commits: []string{id}})
+	for _, s := range []string{"password=x9(kQ!v2", "api_key = " + "5376bbd" + "0f1e2d3c4b5a69788796a5b4c3d2e1f0a"} {
+		if got := r.Text(s); got == s {
+			t.Errorf("%q was left", s)
+		}
+	}
+}
