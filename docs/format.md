@@ -10,8 +10,9 @@
 - `hash` is the sha256 of every byte of the line before `,"hash":`.
 - `sig` is an Ed25519 signature of the text `omnilog2:` followed by the hash. The public key
   is in the first record.
-- The first record's `prev` is 64 zeros. If an older log with another key stood there, it is
-  kept beside the new one, and `info.after` names it and its end.
+- The first record's `prev` is 64 zeros. If an older log with another key stood there, or a
+  copy of a log that goes on elsewhere, it is kept beside the new one, and `info.after` names
+  it and its end. `info.gone` names a log that stood there and is not there any more.
 
 You can check a line with nothing but sha256: there is no canonical form to rebuild.
 
@@ -37,7 +38,7 @@ A text over 4 KB is stored beside the log and replaced by `{"$object":"<sha256>"
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `log.open`                                  | the log is made; `info` has its name and public key                                                                                            |
 | `log.break`                                 | the log's end was not where this machine left it                                                                                               |
-| `log.moved`, `log.copied`                   | the log goes on at another place, or as a copy of one that is still there                                                                      |
+| `log.moved`                                 | the log goes on at another place; `info.gone` names the log that stood there                                                                     |
 | `log.files`                                 | `info.tree` lists the files of a project that omnilog has no list of yet                                                                       |
 | `late`                                      | an event that could not be written when it happened, with the reason                                                                           |
 | `log.off`, `log.on`                         | logging was switched off, or on again                                                                                                          |

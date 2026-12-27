@@ -419,6 +419,16 @@ func TestAnchors(t *testing.T) {
 	if git(p.dir, "status", "--porcelain") != "?? .claude/\n?? f" {
 		t.Errorf("anchoring touched the project: %q", git(p.dir, "status", "--porcelain"))
 	}
+	f, _ := os.ReadFile(p.logFile()) // a write that was cut off, seen before the next hook
+	next := len(p.records())
+	appendTo(p.logFile(), fmt.Sprintf(`{"v":2,"seq":%d,"ts":"2026-01-01T00:0`, next))
+	p.intact()
+	os.WriteFile(p.logFile(), f, 0o600)
+	appendTo(p.logFile(), fmt.Sprintf(`{"v":2,"seq":%d,"ts":"2026-01-01T00:0`, next+1))
+	if _, code := p.cmd(nil, "verify"); code != 1 {
+		t.Error("a fragment with a wrong number passed")
+	}
+	os.WriteFile(p.logFile(), f, 0o600)
 	// Everything local is wiped and written anew with the same key: only the remote knows.
 	os.RemoveAll(filepath.Dir(p.logFile()))
 	os.RemoveAll(filepath.Join(base, "config", "omnilog", "heads"))
@@ -568,6 +578,49 @@ func TestMovedCopiedAndOtherKeys(t *testing.T) {
 	os.WriteFile(old[0], b[:bytes.LastIndexByte(b[:len(b)-1], '\n')+1], 0o600)
 	if out, code := p.cmd(nil, "verify"); code != 1 {
 		t.Errorf("the older log was cut unseen: %s", out)
+	}
+}
+
+// Moving folders about is not tampering, whatever ends up where.
+func TestSwappedAndReusedFolders(t *testing.T) {
+	for _, anchored := range []bool{false, true} {
+		p := newProject(t)
+		base := filepath.Dir(p.dir)
+		if anchored {
+			p.env = append(p.env, "OMNILOG_ANCHOR=dir:"+filepath.Join(base, "outside"))
+		}
+		at := func(dir string) *project {
+			q := *p
+			q.dir, q.env = dir, append(append([]string{}, p.env...), "CLAUDE_PROJECT_DIR="+dir)
+			return &q
+		}
+		a, b := p.dir, p.dir+" b"
+		mv := func(from, to string) {
+			if err := os.Rename(from, to); err != nil {
+				t.Fatal(err)
+			}
+		}
+		use := func(dir string) {
+			q := at(dir)
+			q.bash("echo "+q.id()+" > f", nil)
+			if anchored {
+				q.cmd(nil, "anchor")
+			}
+		}
+		use(a)
+		mv(a, b)
+		use(b)
+		os.Mkdir(a, 0o755) // a new project where the old one was
+		use(a)
+		at(a).intact()
+		at(b).intact()
+		mv(a, a+"x")
+		mv(b, a)
+		mv(a+"x", b)
+		use(a)
+		use(b)
+		at(a).intact()
+		at(b).intact()
 	}
 }
 

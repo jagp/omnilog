@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
-	"github.com/jagp/omnilog/internal/lazy"
 	"io"
 	"os"
 	"os/exec"
@@ -13,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jagp/omnilog/internal/lazy"
 	"github.com/jagp/omnilog/internal/ledger"
 )
 
@@ -51,6 +51,35 @@ func gitDates(start, end *ledger.Record) []string {
 	}
 	d := fmt.Sprintf("%d %s", at, time.Unix(at, 0).Format("-0700"))
 	return []string{"GIT_AUTHOR_DATE=" + d, "GIT_COMMITTER_DATE=" + d}
+}
+
+// gitClock is shell text that gives each commit of one command its own recorded time. The
+// environment can hold only one, and a command that commits twice may have crossed a second.
+// It is empty when one time is enough.
+func (p *player) gitClock(end *ledger.Record) string {
+	l := recordedCommits(end)
+	many := false
+	for _, c := range l {
+		many = many || c.at != l[0].at
+	}
+	if !many {
+		return ""
+	}
+	f, err := os.CreateTemp("", "omnilog-dates-")
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	for _, c := range l {
+		fmt.Fprintf(f, "%d %s\n", c.at, time.Unix(c.at, 0).Format("-0700"))
+	}
+	q := "'" + strings.ReplaceAll(filepath.ToSlash(f.Name()), "'", `'\''`) + "'"
+	// After each git command that moved HEAD to a new commit, the next time comes up.
+	return `git() { local d a b r; read -r d <` + q + `; a=$(command git rev-parse -q --verify HEAD 2>/dev/null); ` +
+		`GIT_AUTHOR_DATE="$d" GIT_COMMITTER_DATE="$d" command git "$@"; r=$?; ` +
+		`b=$(command git log -1 --format=%ct 2>/dev/null); ` +
+		`if [ "$a" != "$(command git rev-parse -q --verify HEAD 2>/dev/null)" ] && [ "$b" = "${d%% *}" ] && [ "$(wc -l <` + q + `)" -gt 1 ]; then ` +
+		`d=$(tail -n +2 ` + q + `); printf '%s\n' "$d" >` + q + `; fi; return $r; }; export -f git; `
 }
 
 func (p *player) reflog() string { return filepath.Join(p.Into, ".git", "logs", "HEAD") }

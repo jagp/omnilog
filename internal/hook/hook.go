@@ -138,15 +138,12 @@ func Handle(raw []byte, app string) (err error) {
 
 	r.m = machine.Open()
 	r.moved(app)
-	if n := r.m.Note(r.t.Log); n != nil {
-		r.note = *n
-	}
 	r.w = writer(r.m, r.t.Log, app)
 	if err := r.w.Begin(); err != nil {
 		return err
 	}
-	if r.w.Last.Log != r.note.Log {
-		r.note = machine.Note{} // a new log: what is known of the old one ends here
+	if n := r.m.Note(r.w.Last.Log); n != nil {
+		r.note = *n
 	}
 	defer r.leave()
 	if err := r.lateNow(); err != nil {
@@ -168,11 +165,7 @@ func Handle(raw []byte, app string) (err error) {
 func writer(m *machine.Machine, log, app string) *ledger.Writer {
 	w := &ledger.Writer{Path: log, Key: m.Sign, Pub: m.Pub(), App: app, Head: m.Head(log)}
 	w.Name = func(name string) { m.Name(name, log) }
-	w.Find = func(name string) (*ledger.Point, string) {
-		p, from := m.Find(name)
-		m.Forget(from)
-		return p, from
-	}
+	w.Find = func(name string) (*ledger.Point, string) { return m.Find(name, log) }
 	return w
 }
 
@@ -195,7 +188,7 @@ func (r *run) leave() {
 	if r.stale {
 		r.idx.Save(r.indexFile(), func(old, now string) { keep(old, now) })
 	}
-	if !saved && r.note.Point != r.w.Last {
+	if !saved && (r.note.Seq != r.w.Last.Seq || r.note.Hash != r.w.Last.Hash) {
 		keep()
 	}
 	r.w.Close()
@@ -231,7 +224,7 @@ func (r *run) moved(app string) {
 	defer w.Close()
 	w.Append(&ledger.Record{Event: "log.off", Session: r.e.Session, Info: map[string]any{"why": "this project's record now goes to another log"}})
 	n := machine.Note{}
-	if was := r.m.Note(old); was != nil {
+	if was := r.m.Note(w.Last.Log); was != nil {
 		n = *was
 	}
 	n.Point = w.Last

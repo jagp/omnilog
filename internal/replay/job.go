@@ -82,7 +82,11 @@ func (p *player) run(start, end *ledger.Record, command string, s Step) *job {
 	for _, d := range ownDirs().FindAllString(command, -1) {
 		os.MkdirAll(d, 0o700)
 	}
-	c := p.shell(start.Tool, p.alias.put(p.renamed(command)))
+	text := p.alias.put(p.renamed(command))
+	if start.Tool == "Bash" {
+		text = p.gitClock(end) + text
+	}
+	c := p.shell(start.Tool, text)
 	c.Dir = filepath.FromSlash(p.move(p.sec.text(start.Cwd)))
 	if _, err := os.Stat(c.Dir); err != nil {
 		os.MkdirAll(c.Dir, 0o755)

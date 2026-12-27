@@ -100,6 +100,7 @@ func verify(args []string) int {
 	m := machine.Peek()
 	st := store.Store{Dir: filepath.Join(t.Dir, "objects")}
 	c := ledger.Checks{Pub: *pub, At: machine.Place(t.Log), Head: m.Head(t.Log), Object: st.Check, Aside: map[string]bool{},
+		Elsewhere: func(name string) bool { return m.Elsewhere(name, t.Log) },
 		Tree: func(h string) (names []string) {
 			if b, err := st.Get(h); err == nil {
 				for _, e := range watch.Decode(b) {
@@ -127,9 +128,16 @@ func verify(args []string) int {
 		return fail(rerr)
 	}
 	first, _ := opening(data)
-	if c.Head == nil && first != nil { // a project that was moved since its last record
+	isCopy := false
+	if first != nil {
 		name, _ := first.Info["log"].(string)
-		c.Head, _ = m.Find(name)
+		own, from := m.Find(name, t.Log)
+		if own != nil && (c.Head == nil || c.Head.Log != name && m.Elsewhere(c.Head.Log, t.Log)) {
+			c.Head = own // the project was moved here since its last record
+			if from != "" && ledger.FirstName(from) == name {
+				c.Head, isCopy = nil, true // no: it was copied, and the note is the other one's
+			}
+		}
 	}
 	mine := c.Head != nil || first != nil && first.Info["pub"] == m.Pub() && m.Pub() != ""
 	if c.Pub == "" && mine {
@@ -150,19 +158,31 @@ func verify(args []string) int {
 		c.Aside[name] = true
 		b, _ := os.ReadFile(filepath.Join(filepath.Dir(t.Log), file))
 		o := c
-		o.Pub, o.At = "", "" // its own key; where it stood is this log's place now
+		o.Pub, o.At, o.Points = "", "", nil // its own key; where it stood is this log's place now
 		o.Head = &ledger.Point{Log: name, Hash: str(after["hash"])}
 		fmt.Sscan(fmt.Sprint(after["seq"]), &o.Head.Seq)
+		for _, p := range c.Points {
+			// A copy ends where it was made; the log it was copied from went on.
+			if p.Log == name && (after["copied"] != true || p.Seq <= o.Head.Seq) {
+				o.Points = append(o.Points, p)
+			}
+		}
 		older, olderReps = append(older, file), append(olderReps, ledger.Verify(b, o))
 		r, _ = opening(b)
 	}
 
 	rep := ledger.Verify(data, c)
-	if mine && c.Head == nil {
+	if isCopy {
+		if _, from := m.Find(rep.Log, t.Log); ledger.Holds(from, rep.Last.Hash) {
+			rep.Notes = append(rep.Notes, "it is a copy of the log at "+from)
+		} else {
+			rep.Problems = append(rep.Problems, ledger.Problem{Kind: "note", Text: "it looks like a copy of the log at " + from + ", but its last record is not in that one"})
+		}
+	} else if mine && c.Head == nil {
 		rep.Problems = append(rep.Problems, ledger.Problem{Kind: "note", Text: "this machine signed the log, but its own note of where the log ended is gone"})
 	}
 	for i, o := range olderReps {
-		rep.Notes = append(rep.Notes, fmt.Sprintf("it follows %s, an older log written with another key (%d records), checked too", older[i], o.Records))
+		rep.Notes = append(rep.Notes, fmt.Sprintf("it follows %s, an older log that was put aside (%d records), checked too", older[i], o.Records))
 		for _, p := range o.Problems {
 			p.Line, p.Text = 0, older[i]+": "+p.Text
 			rep.Problems = append(rep.Problems, p)

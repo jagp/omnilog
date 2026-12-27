@@ -142,70 +142,75 @@ func (m *Machine) file(kind, name string) string {
 	return filepath.Join(m.Dir, "heads", kind+name)
 }
 
-// Note reads the note for the log at that path, or nil.
-func (m *Machine) Note(log string) *Note {
-	if m.Dir == "" {
+// Note reads the note for the log with this name, or nil. Notes go by a log's name, not by
+// its place, so that folders can be moved and swapped.
+func (m *Machine) Note(name string) *Note {
+	if m.Dir == "" || !ledger.Name(name) {
 		return nil
 	}
-	b, err := safe.Read(m.file("", Place(log)), 8<<20)
+	b, err := safe.Read(m.file("log-", name), 8<<20)
 	if err != nil {
 		return nil
 	}
 	n := &Note{}
-	if json.Unmarshal(b, n) != nil || n.Hash == "" {
+	if json.Unmarshal(b, n) != nil || n.Hash == "" || n.Log != name {
 		return nil
 	}
 	return n
 }
 
-// Head is where this machine last left the log at that path, or nil.
-func (m *Machine) Head(log string) *ledger.Point {
-	if n := m.Note(log); n != nil {
-		return &n.Point
-	}
-	return nil
-}
-
 func (m *Machine) SetNote(log string, n Note) {
-	if m.Dir == "" {
+	if m.Dir == "" || !ledger.Name(n.Log) {
 		return
 	}
 	n.Path = log
 	b, _ := json.Marshal(n)
-	f := m.file("", Place(log))
+	f := m.file("log-", n.Log)
 	if safe.Over(f, b) != nil {
 		os.MkdirAll(filepath.Dir(f), 0o700)
 		safe.Write(f, b)
 	}
 }
 
-// Name remembers where the log with this name stands; Find is Head for a log known by name.
+// Name notes which log stands at a place.
 func (m *Machine) Name(name, log string) {
-	if m.Dir != "" && ledger.Name(name) {
+	if m.Dir != "" {
 		os.MkdirAll(filepath.Join(m.Dir, "heads"), 0o700)
-		safe.Write(m.file("log-", name), []byte(log))
+		safe.Write(m.file("", Place(log)), []byte(name))
 	}
 }
 
-func (m *Machine) Find(name string) (*ledger.Point, string) {
-	if m.Dir == "" || !ledger.Name(name) {
-		return nil, ""
+// Head is the log that this machine left at that place, and where it ended, or nil.
+func (m *Machine) Head(log string) *ledger.Point {
+	if m.Dir == "" {
+		return nil
 	}
-	b, err := safe.Read(m.file("log-", name), 1<<16)
+	b, err := safe.Read(m.file("", Place(log)), 1<<10)
 	if err != nil {
-		return nil, ""
+		return nil
 	}
-	if h := m.Head(string(b)); h != nil && h.Log == name {
-		return h, string(b)
+	if n := m.Note(strings.TrimSpace(string(b))); n != nil {
+		return &n.Point
 	}
-	return nil, ""
+	return nil
 }
 
-// Forget drops the note for a place whose log has moved elsewhere.
-func (m *Machine) Forget(log string) {
-	if _, err := os.Lstat(log); err != nil && m.Dir != "" {
-		os.Remove(m.file("", Place(log)))
+// Find is where this machine left the log with this name. path is "" when that was at log.
+func (m *Machine) Find(name, log string) (p *ledger.Point, path string) {
+	n := m.Note(name)
+	if n == nil {
+		return nil, ""
 	}
+	if Place(n.Path) == Place(log) {
+		return &n.Point, ""
+	}
+	return &n.Point, n.Path
+}
+
+// Elsewhere reports whether a log goes on at another place than log.
+func (m *Machine) Elsewhere(name, log string) bool {
+	p, path := m.Find(name, log)
+	return p != nil && path != "" && ledger.FirstName(path) == name
 }
 
 // Swap remembers which log a project writes to and returns the one before it, if another.

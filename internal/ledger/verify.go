@@ -34,6 +34,8 @@ type Checks struct {
 	Object func(h string) error // checks one stored file content; nil skips
 	// Tree lists the contents that a stored file list names.
 	Tree func(h string) []string
+	// Elsewhere reports whether a log that stood here goes on at another place of this machine.
+	Elsewhere func(log string) bool
 	// Aside holds the names of older logs that stand beside this one, checked on their own.
 	Aside map[string]bool
 }
@@ -64,12 +66,13 @@ func Verify(data []byte, c Checks) *Report {
 		bad(0, "missing", "the log is empty or missing")
 	}
 	var lines [][]byte
+	cut := false // the last line has no end
 	if len(data) > 0 {
 		lines = bytes.Split(data, []byte("\n"))
 		if len(lines[len(lines)-1]) == 0 {
 			lines = lines[:len(lines)-1]
 		} else {
-			bad(len(lines), "cut", "the last line was cut short: it has no line end")
+			cut = true
 		}
 	}
 
@@ -92,7 +95,7 @@ func Verify(data []byte, c Checks) *Report {
 			continue
 		}
 		if len(torn) > 0 {
-			if all := bytes.Join(torn, []byte("\n")); r.Torn == sum(all) && Half(all) {
+			if all := bytes.Join(torn, []byte("\n")); r.Torn == sum(all) && Half(all, next) {
 				rep.Notes = append(rep.Notes, fmt.Sprintf("line %d is a write that was interrupted; the next record vouches for it", n-1))
 			} else {
 				bad(n-len(torn), "unreadable", "%d line(s) here are not records", len(torn))
@@ -125,6 +128,12 @@ func Verify(data []byte, c Checks) *Report {
 			}
 			if c.Pub != "" && c.Pub != rep.Pub {
 				bad(n, "signer", "the log was opened with a signing key that is not the trusted one")
+			}
+		}
+		if g, _ := r.Info["gone"].(map[string]any); g != nil {
+			name, _ := g["log"].(string)
+			if c.Elsewhere == nil || !c.Elsewhere(name) {
+				bad(n, "break", "omnilog noticed at record %d: the log that stood here is gone (%s, which had reached record %v). If its folder was moved, this clears once omnilog has run there", r.Seq, name, g["seq"])
 			}
 		}
 		if r.Broke != nil {
@@ -167,8 +176,15 @@ func Verify(data []byte, c Checks) *Report {
 		rep.Parsed = append(rep.Parsed, r)
 		rep.Last = Point{Log: rep.Log, Seq: r.Seq, Hash: hash, TS: r.TS, Pub: rep.Pub}
 	}
-	if len(torn) > 0 {
+	if len(torn) > 0 && c.Head != nil && prev == c.Head.Hash && Half(bytes.Join(torn, []byte("\n")), next) {
+		// Every record that this machine knows of is there: a write was interrupted after them.
+		rep.Notes = append(rep.Notes, fmt.Sprintf("line %d is a write that was interrupted; nothing before it is missing", len(lines)))
+		cut = false
+	} else if len(torn) > 0 {
 		bad(len(lines)-len(torn)+1, "unreadable", "%d line(s) at the end are not records", len(torn))
+	}
+	if cut {
+		bad(len(lines), "cut", "the last line was cut short: it has no line end")
 	}
 	rep.Records = len(rep.Parsed)
 	if rep.Records > 0 && rep.Parsed[0].Seq != 0 {
@@ -193,22 +209,13 @@ func Verify(data []byte, c Checks) *Report {
 		checkPoint(rep, bad, hashes, *c.Head, "this machine's own note of where the log ended")
 	}
 	gone := map[string]Point{}
-	copied := int64(-1)
-	for _, r := range rep.Parsed {
-		if r.Event == "log.copied" {
-			copied = r.Seq
-		}
-	}
 	for _, p := range c.Points {
 		if rep.Log != "" && p.Log != rep.Log {
 			// Somebody else's log, or one that this log has replaced.
-			if p.At != "" && p.At == c.At && !c.Aside[p.Log] && p.Seq >= gone[p.Log].Seq {
+			if p.At != "" && p.At == c.At && !c.Aside[p.Log] && (c.Elsewhere == nil || !c.Elsewhere(p.Log)) && p.Seq >= gone[p.Log].Seq {
 				gone[p.Log] = p
 			}
 			continue
-		}
-		if copied >= 0 && p.Seq >= copied && p.At != c.At {
-			continue // the log this one was copied from went its own way
 		}
 		where := p.Where
 		if where == "" {

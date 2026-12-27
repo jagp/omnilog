@@ -117,13 +117,11 @@ func sum(b []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
-// halfRecord is how every record that was cut off while being written begins.
-var halfRecord = []byte(`{"v":2,"seq":`)
-
-// Half reports whether bytes that are not records can be what crashes left behind.
-func Half(b []byte) bool {
+// Half reports whether bytes that are not records can be what a crash left of record seq.
+func Half(b []byte, seq int64) bool {
+	begin := []byte(fmt.Sprintf(`{"v":%d,"seq":%d,"ts":"2`, Version, seq))
 	for _, l := range bytes.Split(b, []byte("\n")) {
-		if !bytes.HasPrefix(l, halfRecord) && !bytes.HasPrefix(halfRecord, l) {
+		if !bytes.HasPrefix(l, begin) && !bytes.HasPrefix(begin, l) {
 			return false
 		}
 	}

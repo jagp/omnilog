@@ -293,16 +293,17 @@ func TestCommits(t *testing.T) {
 		t.Fatal(string(out))
 	}
 	s.start()
-	s.bash("echo 2 > a; git commit -qam two; echo 3 > a; git commit -qam three; git rev-parse HEAD > head")
+	s.bash("echo 2 > a; git commit -qam two; sleep 1.1; echo 3 > a; git commit -qam three; git rev-parse HEAD > head")
 	head, _ := s.shell("git rev-parse HEAD")
 	prev, _ := s.shell("git rev-parse HEAD~1")
-	at, _ := s.shell("git log -1 --format=%ct")
+	at3, _ := s.shell("git log -1 --format=%ct")
+	at2, _ := s.shell("git log -1 --format=%ct HEAD~1")
 	s.bash("git reset -q --hard " + prev[:9])
 	give := func(id2, id3 string) opt {
 		return func(o *Options) {
 			for _, r := range o.Records {
 				if r.Event == "call.end" && r.Call == "toolu_1" {
-					r.Info = map[string]any{"commits": []any{map[string]any{"commit": id2, "at": json.Number(at)}, map[string]any{"commit": id3, "at": json.Number(at)}}}
+					r.Info = map[string]any{"commits": []any{map[string]any{"commit": id2, "at": json.Number(at2)}, map[string]any{"commit": id3, "at": json.Number(at3)}}}
 				}
 			}
 		}

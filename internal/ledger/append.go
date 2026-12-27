@@ -18,9 +18,10 @@ type Writer struct {
 	Key  ed25519.PrivateKey
 	Pub  string
 	App  string
-	Head *Point // where this machine last left the log
+	Head *Point // the log this machine left at this place, and where it ended
 	Last Point  // where it is now
-	// Find looks up this machine's note of a log by its name, for one that has moved.
+	// Find looks up this machine's note of a log by the log's name. path is where the log
+	// stood then, or "" for this very place.
 	Find func(log string) (p *Point, path string)
 	// Name remembers where this log stands, when it is made or found somewhere else.
 	Name func(log string)
@@ -86,53 +87,77 @@ func (w *Writer) Begin() error {
 	}
 	if w.Pub != "" && pub != w.Pub {
 		// Another machine's log, or this one's key is gone. Its records cannot be carried on
-		// in this key's name, so it is put aside whole and named in the new log.
-		old := w.Last
-		w.f.Close()
-		aside := filepath.Join(filepath.Dir(w.Path), "log-"+old.Log+".jsonl")
-		if _, err := os.Lstat(aside); err == nil || !Name(old.Log) {
-			aside = filepath.Join(filepath.Dir(w.Path), "log-"+sum([]byte(old.Hash))[:16]+".jsonl")
-		}
-		if err := os.Rename(w.Path, aside); err != nil {
-			return err
-		}
-		if w.f, err = os.OpenFile(w.Path, os.O_CREATE|os.O_EXCL|os.O_RDWR|os.O_APPEND, 0o600); err != nil {
-			return err
-		}
-		w.torn = nil
-		return w.start(map[string]any{"file": filepath.Base(aside), "log": old.Log, "seq": old.Seq, "hash": old.Hash})
+		// in this key's name.
+		return w.renew(false)
 	}
-	h := w.Head
-	if h == nil && w.Find != nil {
-		// No note for this place. The log may have been moved or copied here.
-		var from string
-		if h, from = w.Find(w.Last.Log); h != nil {
-			if h.Seq == w.Last.Seq && h.Hash == w.Last.Hash {
-				w.name()
-				return w.Append(&Record{Event: "log.moved"})
-			}
-			if holds(from, w.Last) { // the other one went on after this copy was made
-				return w.Append(&Record{Event: "log.copied"})
-			}
-		}
+	own, from := w.Head, ""
+	if own != nil && own.Log != w.Last.Log {
+		own = nil
 	}
+	if w.Find != nil {
+		own, from = w.Find(w.Last.Log)
+	}
+	if from != "" && FirstName(from) == w.Last.Log && Holds(from, w.Last.Hash) {
+		return w.renew(true) // a copy: the other one is still there and goes its own way
+	}
+	why := ""
 	switch {
-	case !Half(w.torn):
-		return w.Append(&Record{Event: "log.break", Broke: &Break{Why: "it ended in a line that omnilog did not write", Log: w.Last.Log, Seq: w.Last.Seq}})
-	case h == nil:
-		return w.Append(&Record{Event: "log.break", Broke: &Break{Why: "this machine has no note of where it had left this log", Log: w.Last.Log, Seq: w.Last.Seq}})
-	case h.Log == w.Last.Log && h.Seq == r.Seq && h.Hash == r.Hash:
-		return nil
-	case h.Log == w.Last.Log && r.Seq > h.Seq && w.follows(*h):
-		return nil // a hook that died after writing records and before its note, not tampering
-	}
-	why := "the last record is not the one it wrote"
-	if h.Log != w.Last.Log {
-		why = "a different log was put in this one's place"
-	} else if r.Seq < h.Seq {
+	case !Half(w.torn, w.Last.Seq+1) && w.torn != nil:
+		why = "it ended in a line that omnilog did not write"
+	case own == nil:
+		why = "this machine has no note of where it had left this log"
+	case own.Seq == w.Last.Seq && own.Hash == w.Last.Hash:
+	case w.Last.Seq > own.Seq && w.follows(*own):
+		// a hook that died after writing records and before its note, not tampering
+	case w.Last.Seq < own.Seq:
 		why = "records at the end were removed"
+	default:
+		why = "the last record is not the one it wrote"
 	}
-	return w.Append(&Record{Event: "log.break", Broke: &Break{Why: why, Log: h.Log, Seq: h.Seq, Hash: h.Hash}})
+	if why != "" {
+		br := &Break{Why: why, Log: w.Last.Log, Seq: w.Last.Seq}
+		if own != nil {
+			br.Seq, br.Hash = own.Seq, own.Hash
+		}
+		w.name()
+		return w.Append(&Record{Event: "log.break", Broke: br, Info: w.gone()})
+	}
+	if from != "" || w.Head != nil && w.Head.Log != w.Last.Log {
+		w.name()
+		return w.Append(&Record{Event: "log.moved", Info: w.gone()})
+	}
+	return nil
+}
+
+// gone names the log that this machine had left at this place, when it is not this one.
+// Whether that one was moved or removed shows only later: verify looks for it.
+func (w *Writer) gone() map[string]any {
+	if w.Head == nil || w.Head.Log == w.Last.Log {
+		return nil
+	}
+	return map[string]any{"gone": map[string]any{"log": w.Head.Log, "seq": w.Head.Seq, "hash": w.Head.Hash}}
+}
+
+// renew puts the log aside whole and starts another that names it.
+func (w *Writer) renew(copied bool) (err error) {
+	old := w.Last
+	w.f.Close()
+	aside := filepath.Join(filepath.Dir(w.Path), "log-"+old.Log+".jsonl")
+	if _, err := os.Lstat(aside); err == nil || !Name(old.Log) {
+		aside = filepath.Join(filepath.Dir(w.Path), "log-"+sum([]byte(old.Hash))[:16]+".jsonl")
+	}
+	if err := os.Rename(w.Path, aside); err != nil {
+		return err
+	}
+	if w.f, err = os.OpenFile(w.Path, os.O_CREATE|os.O_EXCL|os.O_RDWR|os.O_APPEND, 0o600); err != nil {
+		return err
+	}
+	w.torn = nil
+	after := map[string]any{"file": filepath.Base(aside), "log": old.Log, "seq": old.Seq, "hash": old.Hash}
+	if copied {
+		after["copied"] = true
+	}
+	return w.start(after)
 }
 
 // follows reports whether everything after the record h is this machine's own work.
@@ -162,13 +187,25 @@ func (w *Writer) follows(h Point) bool {
 	return h.Hash == w.Last.Hash
 }
 
-// holds reports whether the log at path has exactly the record p.
-func holds(path string, p Point) bool {
+// Holds reports whether the log at path has the record with this hash.
+func Holds(path, hash string) bool {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return false
 	}
-	return bytes.Contains(b, []byte(hashKey+p.Hash+sigKey))
+	return bytes.Contains(b, []byte(hashKey+hash+sigKey))
+}
+
+// FirstName is the name of the log at path, or "".
+func FirstName(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	w := Writer{f: f}
+	w.id()
+	return w.Last.Log
 }
 
 // Name reports whether s is a log's name.
@@ -187,8 +224,9 @@ func (w *Writer) start(after map[string]any) error {
 	r := &Record{Event: "log.open", Info: map[string]any{"log": w.Last.Log, "pub": w.Pub, "app": w.App}}
 	if after != nil {
 		r.Info["after"] = after
-	} else if w.Head != nil {
-		r.Broke = &Break{Why: "the log that stood here is gone", Log: w.Head.Log, Seq: w.Head.Seq, Hash: w.Head.Hash}
+	}
+	if w.Head != nil && (after == nil || after["log"] != w.Head.Log) {
+		r.Info["gone"] = w.gone()["gone"]
 	}
 	w.name()
 	return w.Append(r)
