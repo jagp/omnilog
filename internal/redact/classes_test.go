@@ -144,6 +144,10 @@ func TestCodeAndCommitsStay(t *testing.T) {
 		"8e8b55b Add sort_keys option to unparse\n" + id[:7] + " start",
 		"git reset -q --hard " + id[:9],
 		"password: " + id,
+		"    word = \"Healed\"\n    assert_in_delta 0.8, similarity(word, \"Sealed\")",
+		"words = ['apple', 'pear']; word = letter * 3",
+		"phrase = 'hello there world'",
+		"first_word = 'Alpha'",
 	} {
 		r := New(Options{Key: []byte("k"), Commits: []string{id}})
 		r.Learn(s)

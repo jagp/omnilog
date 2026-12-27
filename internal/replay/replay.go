@@ -668,7 +668,7 @@ func shell(tool, command string) *exec.Cmd {
 	if runtime.GOOS == "windows" { // not System32\bash.exe, which is WSL
 		for _, p := range []string{os.Getenv("CLAUDE_CODE_GIT_BASH_PATH"), `C:\Program Files\Git\bin\bash.exe`} {
 			if _, err := os.Stat(p); p != "" && err == nil {
-				return exec.Command(p, "-c", command)
+				return fromFile(p, command)
 			}
 		}
 	}
@@ -676,6 +676,19 @@ func shell(tool, command string) *exec.Cmd {
 		return exec.Command(p, "-c", command)
 	}
 	return exec.Command("sh", "-c", command)
+}
+
+// fromFile gives bash a command by way of a file. On Windows a program gets its arguments
+// as one line of text, at most 32 KB, and Git's bash takes it apart by rules of its own: it
+// would change quotes, backslashes and stars in a long script.
+func fromFile(bash, command string) *exec.Cmd {
+	f, err := os.CreateTemp("", "omnilog-command-*.sh")
+	if err != nil {
+		return exec.Command(bash, "-c", command)
+	}
+	f.WriteString(command)
+	f.Close()
+	return exec.Command(bash, "-c", `c=$(cat "$1"; echo x); rm -f "$1"; shift; eval "${c%x}"`, "bash", filepath.ToSlash(f.Name()))
 }
 
 // write does a file tool's work again.

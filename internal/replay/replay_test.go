@@ -540,3 +540,17 @@ func TestLearnFromText(t *testing.T) {
 		}
 	}
 }
+
+// Windows gets its commands this way; the way itself can be tested anywhere.
+func TestCommandFromFile(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("no bash")
+	}
+	want := "a\\b \"c\" 'd' * $HOME ? \\\"e\n\n" + strings.Repeat("long ", 20000)
+	c := fromFile(bash, "cat <<'EOF'\n"+want+"\nEOF\nexit 3")
+	out, _ := c.Output()
+	if string(out) != want+"\n" || c.ProcessState.ExitCode() != 3 {
+		t.Errorf("exit %d, %d bytes: %.80q", c.ProcessState.ExitCode(), len(out), out)
+	}
+}

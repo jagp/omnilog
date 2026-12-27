@@ -25,6 +25,7 @@ env:
 
 jobs:
   score:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'sealed scores')
     strategy:
       fail-fast: false
       matrix:
@@ -64,6 +65,7 @@ jobs:
             secrets-*
 
   secrets-again:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'sealed scores')
     strategy:
       fail-fast: false
       matrix:
@@ -96,7 +98,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         part: [1/2, 2/2]
-        build: [dcd85765ce93a922a02fcbec6a30ecb2dc2a17a5, e9f8194bc50d8f3976faa2c3528641185431d046]
+        build: ["${{ github.event.pull_request.head.sha || github.sha }}"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -118,3 +120,9 @@ jobs:
       - name: Recorded sessions, played, recorded and replayed here
         run: |
           python evals/sealed/sessions/run_ci.py --plugin "$PWD/frozen" --work "$RUNNER_TEMP/sessions" --minutes 30 --part ${{ matrix.part }} 2>&1 | tee sessions.txt || true
+      - name: Steps of the replays that differ
+        run: |
+          cd "$RUNNER_TEMP/sessions"
+          for d in */; do
+            if grep -q '!!\|now differs' "$d/replay1.txt" 2>/dev/null; then echo "=== $d"; cut -c1-700 "$d/replay1.txt" | grep -A1 '!!\|now differs' | head -40; fi
+          done

@@ -516,6 +516,26 @@ func (sc *scanner) meaning() {
 	sc.numberedWords(list, cues&(lexP|lexW) != 0)
 }
 
+// assigned reports whether a lone = follows, as in program text.
+func assigned(s string, b int) bool {
+	for b < len(s) && s[b] == ' ' {
+		b++
+	}
+	return b < len(s) && s[b] == '=' && b > 0 && s[b-1] == ' ' && (b+1 == len(s) || s[b+1] == ' ')
+}
+
+// codeNoun reports whether a name is what programs call any word, key or code: first_word,
+// nextKey, words.
+func codeNoun(name string) bool {
+	l := lowerOf(name)
+	for _, w := range [...]string{"first", "last", "next", "prev", "cur", "new", "old", "this", "each", "stop", "start", "input", "output", "sort", "test", "long", "short", "key", "word", "status", "exit", "error", "lang", "color", "country"} {
+		if strings.HasPrefix(l, w) {
+			return true
+		}
+	}
+	return false
+}
+
 // named looks at the word s[a:b], and at its value if it is a name that has one. next is
 // where the text goes on.
 func (sc *scanner) named(a, b, next int) uint16 {
@@ -530,6 +550,9 @@ func (sc *scanner) named(a, b, next int) uint16 {
 	all, _, joined := senses(s[a:b])
 	if all == 0 && !(b < len(s) && (s[a] == '-' && b-a > 7 || s[b] == '=') && strings.HasSuffix(s[a:b], "word")) {
 		return 0
+	}
+	if all&(lexK|lexW|lexY) != 0 && all&lexP == 0 && (all&lexM == 0 || codeNoun(s[p:b])) && p < b && s[p] != '-' && assigned(s, b) {
+		return lexI // word = letter * 3
 	}
 	if joined && all&(lexM|lexP) == 0 && s[a] != '-' && strings.IndexAny(s[a:b], "_-") > 0 && all&(lexF|lexY) != lexF|lexY { // zip_code
 		return all&(lexX|lexNoun) | lexI
