@@ -658,3 +658,28 @@ func TestVersionsAgree(t *testing.T) {
 		t.Errorf("plugin.json does not say %s", version)
 	}
 }
+
+// A hook that fails after it has looked at the files must leave the change for the next one.
+func TestNoChangeIsLostToAFailure(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 && runtime.GOOS != "linux" {
+		t.Skip("needs folder rights")
+	}
+	p := newProject(t)
+	p.bash("echo 1 > a", nil)
+	call := map[string]any{"tool_name": "Bash", "tool_use_id": "x9", "tool_input": map[string]any{"command": "echo 2 > a"}}
+	p.hook("PreToolUse", call)
+	p.write("a", "a new content that is not in the store\n")
+	objects := filepath.Join(filepath.Dir(p.logFile()), "objects")
+	os.Rename(objects, objects+".hidden")
+	os.WriteFile(objects, nil, 0o600) // nothing can be stored now
+	call["tool_response"] = map[string]any{"stdout": ""}
+	p.hook("PostToolUse", call)
+	os.Remove(objects)
+	os.Rename(objects+".hidden", objects)
+	p.bash("true", nil)
+	out, _ := p.cmd(nil, "show")
+	if !strings.Contains(out, "~a]") {
+		t.Errorf("%s", out)
+	}
+	p.cmd(nil, "verify")
+}

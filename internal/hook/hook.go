@@ -86,6 +86,7 @@ type run struct {
 	had   bool // an index existed
 	note  machine.Note
 	place string // this project, in the note's lists
+	found bool   // the last look changed the index in memory, and no record says so yet
 	stale bool   // the index in memory is newer than its file
 	alien bool   // the index is not the one omnilog wrote
 	wrote bool   // this event's own record is in the log
@@ -355,8 +356,11 @@ func (r *run) append(rec *ledger.Record) error {
 	}
 	rec.Secrets = r.red.Hits()
 	err := r.w.Append(rec)
-	if err == nil && rec.Event != "change" {
-		r.wrote = true
+	if err == nil {
+		// Only now may the index file follow: after a failure the next hook has to find the
+		// same changes again.
+		r.stale, r.found = r.stale || r.found, false
+		r.wrote = r.wrote || rec.Event != "change"
 	}
 	return err
 }
@@ -417,7 +421,7 @@ func (r *run) look() []ledger.File {
 	if err := b.Close(); err != nil {
 		panic(err) // the event is kept for the next hook
 	}
-	r.stale = r.stale || touched || !r.had
+	r.found = r.found || touched || !r.had
 	r.had = true
 	return files
 }
@@ -435,7 +439,14 @@ func (r *run) manifest() (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"$object": h, "files": len(tree)}, nil
+	man := map[string]any{"$object": h, "files": len(tree)}
+	if un := r.idx.Unread(); len(un) > 0 {
+		for i := range un {
+			un[i] = r.red.Text(un[i])
+		}
+		man["unread"] = un
+	}
+	return man, nil
 }
 
 func (r *run) sessionStart(late map[string]any) error {
@@ -649,6 +660,8 @@ func (r *run) pre() error {
 			f := &ledger.File{Path: filepath.ToSlash(p)}
 			if e, ok := watch.One(p, p, r.keep); ok {
 				f.Before, f.Unstored = e.Hash, e.Big
+			} else {
+				f.Unread = e.Unread
 			}
 			call.Outside = f
 		}
@@ -764,8 +777,11 @@ func (r *run) post() error {
 			f := *call.Outside
 			if e, there := watch.One(filepath.FromSlash(f.Path), f.Path, r.keep); there {
 				f.After, f.Mode, f.Bytes, f.Unstored = e.Hash, e.Mode, e.Size, f.Unstored || e.Big
+				f.Unread = false
+			} else if e.Unread {
+				f.Mode, f.Bytes, f.Unread = e.Mode, e.Size, true
 			}
-			if f.Before != f.After {
+			if f.Before != f.After || f.Unread {
 				rec.Files = append(rec.Files, f)
 			}
 		}

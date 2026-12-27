@@ -157,7 +157,16 @@ func tinker(t testing.TB, r *rand.Rand, root string) string {
 		}
 		return dirs[r.Intn(len(dirs))]
 	}
-	place := func() string { return filepath.Join(dir(), names[r.Intn(len(names))]) }
+	// Never a symlink: writing through one could leave the test's folder.
+	place := func() string {
+		for {
+			p := filepath.Join(dir(), names[r.Intn(len(names))])
+			if fi, err := os.Lstat(p); err != nil || fi.Mode()&fs.ModeSymlink == 0 {
+				return p
+			}
+			os.Remove(p)
+		}
+	}
 	if len(files) == 0 || len(files) < 30 && r.Intn(2) == 0 {
 		p := place()
 		if r.Intn(2) == 0 {
@@ -209,7 +218,7 @@ func tinker(t testing.TB, r *rand.Rand, root string) string {
 		return "chmod " + f
 	case 7:
 		p := place()
-		os.Symlink([]string{"nowhere", ".", "..", "a", "/"}[r.Intn(5)], p)
+		os.Symlink([]string{"nowhere", ".", "..", "a", "/nowhere-at-all/x"}[r.Intn(5)], p)
 		return "symlink " + p
 	case 8: // two folders change places
 		if len(dirs) > 1 {
