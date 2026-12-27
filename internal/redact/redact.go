@@ -422,9 +422,29 @@ func (r *Redactor) spansIn(s string, lite bool, code, field int8) []span {
 	return merge(guard(s, sp, sc.safe))
 }
 
+// neverValue reports what no rule may take for a secret: a word of one or two characters
+// (SECRET_KEYS as $key), lines of a program, and the beginning of a variable put into a text ({$env[...]}).
+func neverValue(t, kind string) bool {
+	if len(t) <= 2 {
+		return true
+	}
+	if kind == "password" && (strings.Contains(t, "\n\t") || strings.Contains(t, `\n\t`)) {
+		return true // lines of a program or a Makefile: a: b\n\tcc -o $@
+	}
+	return t[0] == '{' && t[1] == '$' && (t[2] == '_' || class[t[2]]&(cUpper|cLower) != 0)
+}
+
 // guard takes existing placeholders and safe texts out of the spans.
 func guard(s string, sp []span, safe [][2]int) []span {
-	if len(sp) == 0 {
+	n := 0
+	for _, x := range sp {
+		if x.s >= 0 && x.e <= len(s) && neverValue(s[x.s:x.e], x.kind) {
+			continue
+		}
+		sp[n] = x
+		n++
+	}
+	if sp = sp[:n]; n == 0 {
 		return sp
 	}
 	ph := append([][2]int(nil), safe...)

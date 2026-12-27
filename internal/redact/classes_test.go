@@ -148,6 +148,9 @@ func TestCodeAndCommitsStay(t *testing.T) {
 		"words = ['apple', 'pear']; word = letter * 3",
 		"phrase = 'hello there world'",
 		"first_word = 'Alpha'",
+		"host = db.test\npassword = {$env['REPORTS_DB_PASSWORD']}\nx = {$_ENV['TOKEN']}",
+		"foreach (SECRET_KEYS as $key) {",
+		"sub('Makefile', 'bin/INFO: VERSION tools/build.sh\\n\\ttools/info.sh > $@.tmp\\n\\tmv $@.tmp $@\\n\\nbin/x: VERSION')",
 	} {
 		r := New(Options{Key: []byte("k"), Commits: []string{id}})
 		r.Learn(s)
