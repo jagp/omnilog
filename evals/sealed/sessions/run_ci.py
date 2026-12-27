@@ -206,7 +206,7 @@ def play(s, script, text, a, claude, omnilog, work, env, limit):
     P = work / "project"
     sources.fetch(s, P)
     sources.prepare(s, P, env)
-    for x in (["init", "-q"], ["config", "core.autocrlf", "false"], ["config", "commit.gpgsign", "false"], ["config", "tag.gpgsign", "false"],
+    for x in (["init", "-q"], ["config", "core.autocrlf", "false"], ["config", "gc.auto", "0"], ["config", "maintenance.auto", "false"], ["config", "commit.gpgsign", "false"], ["config", "tag.gpgsign", "false"],
               ["config", "user.name", "Test"], ["config", "user.email", "test@localhost"], ["add", "-A"], ["commit", "-qm", "start"]):
         git(env, P, *x)
     shutil.copytree(P / ".git", work / "git-at-start", symlinks=True)

@@ -125,4 +125,10 @@ jobs:
           cd "$RUNNER_TEMP/sessions"
           for d in */; do
             if grep -q '!!\|now differs' "$d/replay1.txt" 2>/dev/null; then echo "=== $d"; cut -c1-700 "$d/replay1.txt" | grep -A1 '!!\|now differs' | head -40; fi
+            if grep -q '"match": false' "$d/replay1.json" 2>/dev/null; then
+              prog="$GITHUB_WORKSPACE/frozen/bin/omnilog"; if [ "$RUNNER_OS" = Windows ]; then prog="$prog.exe"; fi
+              rm -rf "$RUNNER_TEMP/look"; mkdir -p "$RUNNER_TEMP/look"; cp -r "$d/git-at-start" "$RUNNER_TEMP/look/.git"
+              CLAUDE_CONFIG_DIR="$PWD/$d/config" timeout 300 "$prog" replay --here --over --quiet --into "$RUNNER_TEMP/look" "$d/project" 2>/dev/null | head -5 || true
+              diff -r -x .git -x .omnilog -x '*.jar' -x '*.class' "$d/project" "$RUNNER_TEMP/look" | cut -c1-200 | head -40 || true
+            fi
           done
