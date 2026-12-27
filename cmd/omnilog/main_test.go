@@ -461,7 +461,9 @@ func TestAttacks(t *testing.T) {
 		"junk line":                 {func(p *project) { appendTo(p.logFile(), "nothing happened\n") }, "not records"},
 		"file list forged": {func(p *project) {
 			fs, _ := filepath.Glob(filepath.Join(filepath.Dir(p.logFile()), "index-*"))
-			appendTo(fs[0], "x")
+			b, _ := os.ReadFile(fs[0])
+			b[len(b)/2] ^= 1
+			os.WriteFile(fs[0], b, 0o600)
 		}, "list of the project's files"},
 		"file list removed": {func(p *project) {
 			fs, _ := filepath.Glob(filepath.Join(filepath.Dir(p.logFile()), "index-*"))

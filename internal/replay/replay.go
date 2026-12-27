@@ -40,7 +40,9 @@ type Step struct {
 	Agent string   `json:"agent"`
 	Tool  string   `json:"tool"`
 	What  string   `json:"what"`
-	How   string   `json:"how"` // ran, written, applied, skipped
+	How   string   `json:"how"`            // ran, written, applied, skipped, missing
+	From  float64  `json:"from,omitempty"` // when the command ran, in unix seconds
+	To    float64  `json:"to,omitempty"`
 	Note  string   `json:"note,omitempty"`
 	Uses  []string `json:"uses,omitempty"`
 	// Differ lists files that no longer match the record after this step (first time only).
@@ -73,6 +75,7 @@ type Result struct {
 type want struct {
 	hash, mode string
 	big        bool
+	unread     bool // it was there, but omnilog could not read it
 }
 
 type player struct {
@@ -86,7 +89,10 @@ type player struct {
 	jobs    []*job
 	res     *Result
 	cache   watch.Tree
-	pySec   int64 // the latest second in which a Python source changed
+	commit  map[string]string                 // recorded commit -> this replay's
+	touched map[string]map[string]ledger.File // call -> files that changed between its two records
+	setup   string                            // file with the shell's set-up
+	pySec   int64                             // the latest second in which a Python source changed
 }
 
 func Run(o Options) (*Result, error) {
@@ -127,6 +133,8 @@ func Run(o Options) (*Result, error) {
 	if err := p.lay(first); err != nil {
 		return nil, err
 	}
+	p.setShell(o.Records[start+1:], first.Session)
+	defer func() { os.Remove(p.setup) }()
 	if err := p.play(o.Records[start+1:], first.Session); err != nil {
 		return nil, err
 	}
@@ -155,17 +163,19 @@ func (p *player) lay(first *ledger.Record) error {
 	}
 	sort.Strings(names) // the same order each time: a folder may list its files as they were made
 	if p.Over {
-		// The checkout may still hold what the log left out: a secret with the right
+		// The checkout may still hold what the log left out: a value with the right
 		// fingerprint is used instead of a stand-in.
+		ask := map[string][]byte{}
 		for _, path := range names {
 			if e := base[path]; !e.Big && e.Mode != "120000" && p.Mask != nil {
 				if rec, err := p.Store.Get(e.Hash); err == nil && bytes.Contains(rec, []byte("[[omnilog:")) {
-					if b, err := os.ReadFile(p.at(path)); err == nil {
-						p.sec.same(rec, b)
+					if b, err := os.ReadFile(p.at(path)); err != nil || !p.sec.same(rec, b) {
+						ask[path] = rec
 					}
 				}
 			}
 		}
+		p.fromHistory(ask)
 		for path := range watch.Walk(p.Into, ".claude/.omnilog") {
 			if _, ok := base[path]; !ok {
 				os.Remove(p.at(path))
@@ -174,7 +184,7 @@ func (p *player) lay(first *ledger.Record) error {
 	}
 	for _, path := range names {
 		e := base[path]
-		p.expect[path] = want{e.Hash, e.Mode, e.Big}
+		p.expect[path] = want{e.Hash, e.Mode, e.Big, false}
 		p.began[path] = p.expect[path]
 		if e.Big {
 			if _, err := os.Stat(p.at(path)); err != nil {
@@ -314,6 +324,9 @@ func (p *player) put(path, hash, mode string) error {
 func (p *player) matches(path string, w want) (bool, string) {
 	e, there := watch.One(p.at(path), path, func(_ string, raw []byte) (string, error) { return store.Sum(p.back(raw)), nil })
 	switch {
+	case w.unread:
+		p.sec.loose++ // counted among what could not be checked
+		return true, ""
 	case w.hash == "" && !there:
 		return true, ""
 	case w.hash == "":
@@ -351,10 +364,26 @@ func (p *player) play(recs []*ledger.Record, session string) error {
 			ends[r.Call] = r
 		}
 	}
+	p.touched = map[string]map[string]ledger.File{}
+	open := map[string]bool{}
+	for _, r := range recs {
+		if r.Event == "call.start" && r.Session == session {
+			open[r.Call] = true
+			p.touched[r.Call] = map[string]ledger.File{}
+		}
+		for id := range open {
+			for _, f := range r.Files {
+				p.touched[id][f.Path] = f
+			}
+		}
+		if r.Event == "call.end" {
+			delete(open, r.Call)
+		}
+	}
 	running := map[string]*job{}
 	var began, beganRec time.Time // when the calls that run now started, here and then
 	for _, r := range recs {
-		if r.Event == "session.start" {
+		if r.Event == "session.start" || (r.Event == "log.files" || r.Event == "log.break") && r.Session == session {
 			p.catchUp(r)
 			continue
 		}
@@ -441,7 +470,7 @@ func when(r *ledger.Record) time.Time {
 func (p *player) catchUp(r *ledger.Record) {
 	tree, _ := r.Info["tree"].(map[string]any)
 	h, _ := tree["$object"].(string)
-	if pr, _ := r.Info["project"].(string); pr != p.project || h == "" {
+	if pr, ok := r.Info["project"].(string); ok && pr != p.project || h == "" {
 		return
 	}
 	b, err := p.Store.Get(h)
@@ -484,7 +513,7 @@ func (p *player) step(s Step) *Step {
 
 func (p *player) note(fs []ledger.File) {
 	for _, f := range fs {
-		w := want{f.After, f.Mode, f.Unstored}
+		w := want{f.After, f.Mode, f.Unstored, f.Unread}
 		if f.After == "" {
 			w.mode = ""
 		}
@@ -496,7 +525,9 @@ func (p *player) note(fs []ledger.File) {
 func (p *player) take(r *ledger.Record, why string) {
 	s := Step{Seq: r.Seq, Agent: r.Agent, Tool: r.Tool, What: fmt.Sprintf("%d file(s)", len(r.Files)), How: "applied", Note: why}
 	for _, f := range r.Files {
-		if f.After == "" {
+		if f.Unread {
+			s.Note += "; " + f.Path + " could not be read then"
+		} else if f.After == "" {
 			os.Remove(p.at(f.Path))
 		} else if f.Unstored {
 			s.Note += "; " + f.Path + " was too large to keep"
@@ -625,6 +656,9 @@ func (p *player) write(start, end *ledger.Record, in map[string]any) string {
 	if !filepath.IsAbs(filepath.FromSlash(name)) && !strings.HasPrefix(name, "/") {
 		full = filepath.Join(filepath.FromSlash(p.move(start.Cwd)), filepath.FromSlash(p.sec.text(name)))
 	}
+	if f, _ := start.Info["file"].(string); f != "" { // it was named by way of a link
+		full = p.at(f)
+	}
 	if end.OK != nil && !*end.OK {
 		return "  failed then, so not done"
 	}
@@ -645,7 +679,7 @@ func (p *player) write(start, end *ledger.Record, in map[string]any) string {
 			continue
 		}
 		// Next to other calls, the change seen at this call's end may hold theirs too.
-		if ok, _ := p.matches(f.Path, want{f.Before, "", f.Unstored}); f.After != "" && (ok && alone || start.Tool == "NotebookEdit") {
+		if ok, _ := p.matches(f.Path, want{f.Before, "", f.Unstored, false}); f.After != "" && (ok && alone || start.Tool == "NotebookEdit") {
 			if err := p.put(f.Path, f.After, f.Mode); err != nil {
 				return "  !! " + err.Error()
 			}
@@ -657,7 +691,9 @@ func (p *player) write(start, end *ledger.Record, in map[string]any) string {
 			done = true
 		}
 	}
-	if done || alone && len(end.Files) == 0 && start.Tool != "Write" {
+	// With no trace of a change, a formatter put the file back, or it was the same.
+	seen, was := p.touchedBy(start.Call, full)
+	if done || start.Tool != "Write" && !was {
 		return note
 	}
 	// Otherwise from the call's own words: a look that another call took in between may
@@ -671,7 +707,7 @@ func (p *player) write(start, end *ledger.Record, in map[string]any) string {
 			err = os.WriteFile(full, []byte(p.move(p.sec.text(text))), 0o644)
 		}
 	case "NotebookEdit":
-		err = errors.New("a notebook edit whose result is in another call's record")
+		err = p.put(seen.Path, seen.After, seen.Mode)
 	default:
 		err = p.edit(full, in)
 	}
@@ -679,6 +715,15 @@ func (p *player) write(start, end *ledger.Record, in map[string]any) string {
 		return note + "  !! " + err.Error()
 	}
 	return note
+}
+
+func (p *player) touchedBy(call, full string) (ledger.File, bool) {
+	for path, f := range p.touched[call] {
+		if sameFile(p.at(path), full) {
+			return f, true
+		}
+	}
+	return ledger.File{}, false
 }
 
 func crlf(b []byte) []byte {
@@ -817,6 +862,9 @@ func (p *player) finish() {
 			p.res.Differ = append(p.res.Differ, d)
 		} else {
 			d.Why = "holds a removed secret whose value could not be checked"
+			if w.unread {
+				d.Why = "could not be read when it was recorded"
+			}
 			p.res.Unsure = append(p.res.Unsure, d)
 		}
 	}

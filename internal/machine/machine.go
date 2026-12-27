@@ -129,26 +129,29 @@ func Place(log string) string {
 	return hex.EncodeToString(s[:8])
 }
 
-// A note says where this machine left a log. It is kept twice: by place, to notice a log that
-// was cut or replaced, and by name, to know one that was moved.
-type note struct {
+// A Note is what this machine knows about the log at one place: where it ended, and what
+// omnilog's own lists of files looked like (the one before the last write and the one
+// after: a crash leaves either).
+type Note struct {
 	ledger.Point
-	Path string `json:"path"`
+	Path  string               `json:"path"`
+	Lists map[string][2]string `json:"lists,omitempty"`
 }
 
 func (m *Machine) file(kind, name string) string {
 	return filepath.Join(m.Dir, "heads", kind+name)
 }
 
-func (m *Machine) readNote(f string) *note {
+// Note reads the note for the log at that path, or nil.
+func (m *Machine) Note(log string) *Note {
 	if m.Dir == "" {
 		return nil
 	}
-	b, err := safe.Read(f, 1<<16)
+	b, err := safe.Read(m.file("", Place(log)), 8<<20)
 	if err != nil {
 		return nil
 	}
-	n := &note{}
+	n := &Note{}
 	if json.Unmarshal(b, n) != nil || n.Hash == "" {
 		return nil
 	}
@@ -157,36 +160,45 @@ func (m *Machine) readNote(f string) *note {
 
 // Head is where this machine last left the log at that path, or nil.
 func (m *Machine) Head(log string) *ledger.Point {
-	if n := m.readNote(m.file("", Place(log))); n != nil {
+	if n := m.Note(log); n != nil {
 		return &n.Point
 	}
 	return nil
 }
 
-// Find is Head for a log known by name, wherever it stood.
-func (m *Machine) Find(name string) (*ledger.Point, string) {
-	if !ledger.Name(name) {
-		return nil, ""
-	}
-	if n := m.readNote(m.file("log-", name)); n != nil {
-		return &n.Point, n.Path
-	}
-	return nil, ""
-}
-
-func (m *Machine) SetHead(log string, p ledger.Point) {
+func (m *Machine) SetNote(log string, n Note) {
 	if m.Dir == "" {
 		return
 	}
-	b, _ := json.Marshal(note{p, log})
+	n.Path = log
+	b, _ := json.Marshal(n)
 	f := m.file("", Place(log))
-	if safe.Write(f, b) != nil {
+	if safe.Over(f, b) != nil {
 		os.MkdirAll(filepath.Dir(f), 0o700)
 		safe.Write(f, b)
 	}
-	if ledger.Name(p.Log) {
-		safe.Write(m.file("log-", p.Log), b)
+}
+
+// Name remembers where the log with this name stands; Find is Head for a log known by name.
+func (m *Machine) Name(name, log string) {
+	if m.Dir != "" && ledger.Name(name) {
+		os.MkdirAll(filepath.Join(m.Dir, "heads"), 0o700)
+		safe.Write(m.file("log-", name), []byte(log))
 	}
+}
+
+func (m *Machine) Find(name string) (*ledger.Point, string) {
+	if m.Dir == "" || !ledger.Name(name) {
+		return nil, ""
+	}
+	b, err := safe.Read(m.file("log-", name), 1<<16)
+	if err != nil {
+		return nil, ""
+	}
+	if h := m.Head(string(b)); h != nil && h.Log == name {
+		return h, string(b)
+	}
+	return nil, ""
 }
 
 // Forget drops the note for a place whose log has moved elsewhere.
@@ -195,24 +207,6 @@ func (m *Machine) Forget(log string) {
 		os.Remove(m.file("", Place(log)))
 	}
 }
-
-// Vouch keeps a digest of a working file that omnilog is about to write, beside the one of
-// the file it replaces: whichever a crash leaves is known. Vouched asks.
-func (m *Machine) Vouch(path string, old, now []byte) {
-	if m.Dir != "" {
-		safe.Write(m.file("file-", Place(path)), []byte(digest(old)+" "+digest(now)))
-	}
-}
-
-func (m *Machine) Vouched(path string, b []byte) (known, same bool) {
-	n, err := safe.Read(m.file("file-", Place(path)), 1<<10)
-	if err != nil {
-		return false, m.Dir == ""
-	}
-	return true, strings.Contains(string(n), digest(b))
-}
-
-func digest(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
 
 // Swap remembers which log a project writes to and returns the one before it, if another.
 func (m *Machine) Swap(project, log string) string {

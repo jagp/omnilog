@@ -29,6 +29,7 @@ type job struct {
 	out    bytes.Buffer
 	done   chan struct{}
 	err    error
+	reflog int64 // size of git's history before it ran
 }
 
 func (j *job) ended() bool {
@@ -80,7 +81,7 @@ func (p *player) run(start, end *ledger.Record, command string, s Step) *job {
 	for _, d := range ownDirs.FindAllString(command, -1) {
 		os.MkdirAll(d, 0o700)
 	}
-	c := shell(start.Tool, command)
+	c := p.shell(start.Tool, p.renamed(command))
 	c.Dir = filepath.FromSlash(p.move(p.sec.text(start.Cwd)))
 	if _, err := os.Stat(c.Dir); err != nil {
 		os.MkdirAll(c.Dir, 0o755)
@@ -89,7 +90,7 @@ func (p *player) run(start, end *ledger.Record, command string, s Step) *job {
 	group(c)
 	in, _ := start.Input.(map[string]any)
 	res, _ := end.Result.(map[string]any)
-	j := &job{cmd: c, end: end, step: s, began: time.Now(), rec: when(start), done: make(chan struct{})}
+	j := &job{cmd: c, end: end, step: s, began: time.Now(), rec: when(start), done: make(chan struct{}), reflog: p.reflogSize()}
 	j.task, j.behind = res["backgroundTaskId"].(string)
 	j.behind = j.behind || in["run_in_background"] == true && end.OK != nil && *end.OK
 	j.leaves = ampersand.MatchString(command)
@@ -124,6 +125,7 @@ func (p *player) run(start, end *ledger.Record, command string, s Step) *job {
 
 // join waits for a command and says how its end compares with the record.
 func (p *player) join(j *job) {
+	j.step.From = float64(j.began.UnixMilli()) / 1000
 	if j.behind {
 		// A long command may have been moved there only after a while.
 		select {
@@ -135,6 +137,8 @@ func (p *player) join(j *job) {
 		return
 	}
 	<-j.done
+	j.step.To = float64(time.Now().UnixMilli()) / 1000
+	p.pair(j.end, j.reflog)
 	res, _ := j.end.Result.(map[string]any)
 	// The recorded output may name values that the log hid and later commands use.
 	if so, e := p.long(res["stdout"]); e == nil {
@@ -148,6 +152,9 @@ func (p *player) join(j *job) {
 		}
 	}
 	ok := j.err == nil || errors.Is(j.err, exec.ErrWaitDelay)
+	if s, _ := res["returnCodeInterpretation"].(string); s != "" {
+		ok = true // such as grep's 1 for "nothing found"
+	}
 	if was := j.end.OK != nil && *j.end.OK; ok != was {
 		tail := bytes.TrimSpace(j.out.Bytes())
 		if len(tail) > 300 {
@@ -160,6 +167,47 @@ func (p *player) join(j *job) {
 		}
 	}
 	p.step(j.step)
+}
+
+// shell runs a command as Claude Code did: after its own set-up of the shell, which holds
+// the person's aliases and replaces grep and find.
+func (p *player) shell(tool, command string) *exec.Cmd {
+	if p.setup == "" || tool != "Bash" {
+		return shell(tool, command)
+	}
+	q := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'"'"'`) + "'" }
+	return shell(tool, "source "+q(filepath.ToSlash(p.setup))+" 2>/dev/null || true && { shopt -u extglob failglob 2>/dev/null || true; } && eval "+q(command))
+}
+
+var ownTool = regexp.MustCompile(`-x (/\S+/claude(?:\.exe)?) `)
+
+// setShell puts the recorded set-up of the shell in a file.
+func (p *player) setShell(recs []*ledger.Record, session string) {
+	for _, r := range recs {
+		if r.Session != session || r.Info["shell"] == nil {
+			continue
+		}
+		t, err := p.long(r.Info["shell"])
+		if err != nil {
+			return
+		}
+		f, err := os.CreateTemp("", "omnilog-shell-*.sh")
+		if err != nil {
+			return
+		}
+		f.WriteString(p.move(p.sec.text(t)))
+		f.Close()
+		p.setup = f.Name()
+		if m := ownTool.FindAllStringSubmatch(t, -1); m != nil {
+			for _, x := range m {
+				if _, err := os.Stat(x[1]); err == nil {
+					return
+				}
+			}
+			p.step(Step{Seq: r.Seq, Tool: "shell", How: "missing", What: m[0][1], Note: "  Claude Code's own grep and find are not here; the system's print and skip other files"})
+		}
+		return
+	}
 }
 
 var limitText = regexp.MustCompile(`(?i)timed out after ([0-9.]+) ?(ms|s|m)`)
@@ -328,23 +376,4 @@ func (p *player) setEnv(first *ledger.Record) {
 	for k, v := range env {
 		p.env = append(p.env, k+"="+v)
 	}
-}
-
-// gitDates gives git the time that the record has for a commit, because a commit's name
-// depends on it.
-func gitDates(start, end *ledger.Record) []string {
-	at := when(start).Unix()
-	if l, _ := end.Info["commits"].([]any); len(l) > 0 {
-		c, _ := l[len(l)-1].(map[string]any) // the first one made
-		if n, err := strconv.ParseInt(fmt.Sprint(c["at"]), 10, 64); err == nil {
-			at = n
-		} else if f, ok := c["at"].(float64); ok {
-			at = int64(f)
-		}
-	}
-	if at <= 0 {
-		return nil
-	}
-	d := fmt.Sprintf("%d %s", at, time.Unix(at, 0).Format("-0700"))
-	return []string{"GIT_AUTHOR_DATE=" + d, "GIT_COMMITTER_DATE=" + d}
 }

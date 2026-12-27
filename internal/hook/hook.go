@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -83,9 +84,11 @@ type run struct {
 	calls []openCall
 	idx   *watch.Index
 	had   bool // an index existed
-	raw   []byte
-	alien bool // the index is not the one omnilog wrote
-	wrote bool // this event's own record is in the log
+	note  machine.Note
+	place string // this project, in the note's lists
+	stale bool   // the index in memory is newer than its file
+	alien bool   // the index is not the one omnilog wrote
+	wrote bool   // this event's own record is in the log
 }
 
 // Handle records one event. It returns an error only for omnilog's own error file: the
@@ -133,11 +136,17 @@ func Handle(raw []byte, app string) (err error) {
 
 	r.m = machine.Open()
 	r.moved(app)
+	if n := r.m.Note(r.t.Log); n != nil {
+		r.note = *n
+	}
 	r.w = writer(r.m, r.t.Log, app)
 	if err := r.w.Begin(); err != nil {
 		return err
 	}
-	defer func() { r.w.Close() }()
+	if r.w.Last.Log != r.note.Log {
+		r.note = machine.Note{} // a new log: what is known of the old one ends here
+	}
+	defer r.leave()
 	if err := r.lateNow(); err != nil {
 		return err
 	}
@@ -156,13 +165,38 @@ func Handle(raw []byte, app string) (err error) {
 
 func writer(m *machine.Machine, log, app string) *ledger.Writer {
 	w := &ledger.Writer{Path: log, Key: m.Sign, Pub: m.Pub(), App: app, Head: m.Head(log)}
+	w.Name = func(name string) { m.Name(name, log) }
 	w.Find = func(name string) (*ledger.Point, string) {
 		p, from := m.Find(name)
 		m.Forget(from)
 		return p, from
 	}
-	w.Note = func(p ledger.Point) { m.SetHead(log, p) }
 	return w
+}
+
+// leave writes this machine's note once, with the end of the log and what the index file is
+// about to become, and then the index. A crash before the note leaves signed records ahead of
+// it; a crash after it leaves an index that the note knows too.
+func (r *run) leave() {
+	saved := false
+	keep := func(lists ...string) {
+		r.note.Point = r.w.Last
+		if len(lists) == 2 {
+			if r.note.Lists == nil {
+				r.note.Lists = map[string][2]string{}
+			}
+			r.note.Lists[r.place] = [2]string{lists[0], lists[1]}
+		}
+		r.m.SetNote(r.t.Log, r.note)
+		saved = true
+	}
+	if r.stale {
+		r.idx.Save(r.indexFile(), func(old, now string) { keep(old, now) })
+	}
+	if !saved && r.note.Point != r.w.Last {
+		keep()
+	}
+	r.w.Close()
 }
 
 func (r *run) redactor(seen map[string]string) *redact.Redactor {
@@ -194,6 +228,12 @@ func (r *run) moved(app string) {
 	}
 	defer w.Close()
 	w.Append(&ledger.Record{Event: "log.off", Session: r.e.Session, Info: map[string]any{"why": "this project's record now goes to another log"}})
+	n := machine.Note{}
+	if was := r.m.Note(old); was != nil {
+		n = *was
+	}
+	n.Point = w.Last
+	r.m.SetNote(old, n)
 }
 
 // late keeps an event that could not be recorded, so that the next hook records it.
@@ -350,25 +390,19 @@ func (r *run) loadIndex() {
 	if r.idx != nil {
 		return
 	}
-	b, err := safe.Read(r.indexFile(), 1<<30)
-	r.had, r.raw = err == nil, b
-	if known, same := r.m.Vouched(r.indexFile(), b); !same {
-		// Not the list this machine wrote. If it did write one, somebody has changed or
-		// removed it, perhaps to hide a change. Either way, trust none of it.
-		r.had, r.alien, b = false, known, nil
+	r.place = machine.Place(r.t.Project)
+	r.idx, r.had = watch.Open(r.indexFile())
+	was, known := r.note.Lists[r.place]
+	if d := r.idx.Digest(); r.had && known && (d == was[0] || d == was[1]) {
+		return
 	}
-	r.idx = watch.Load(b)
-}
-
-func (r *run) saveIndex() {
-	f, b := r.indexFile(), r.idx.Bytes()
-	r.m.Vouch(f, r.raw, b)
-	if safe.Write(f, b) == nil {
-		r.raw = b
+	// Not the list this machine wrote. If it did write one, somebody has changed or removed
+	// it, perhaps to hide a change. Either way, trust none of it.
+	if r.had {
+		os.Remove(r.indexFile())
 	}
+	r.had, r.alien, r.idx = false, known, watch.Load(nil)
 }
-
-func (r *run) keep(_ string, raw []byte) (string, error) { return r.st.Put(r.red.Bytes(raw)) }
 
 // look compares the tree with the index and returns what changed.
 func (r *run) look() []ledger.File {
@@ -377,13 +411,18 @@ func (r *run) look() []ledger.File {
 	if rel, err := filepath.Rel(r.t.Project, r.t.Dir); err == nil {
 		skip = filepath.ToSlash(rel)
 	}
-	files, touched := watch.Compare(r.t.Project, skip, r.idx, func(raw []byte) { r.red.Learn(string(raw)) }, r.keep)
-	if touched || !r.had {
-		r.saveIndex()
-		r.had = true
+	b := r.st.Batch()
+	files, touched := watch.Compare(r.t.Project, skip, r.idx, func(raw []byte) { r.red.Learn(string(raw)) },
+		func(_ string, raw []byte) (string, error) { return b.Put(r.red.Bytes(raw)) })
+	if err := b.Close(); err != nil {
+		panic(err) // the event is kept for the next hook
 	}
+	r.stale = r.stale || touched || !r.had
+	r.had = true
 	return files
 }
+
+func (r *run) keep(_ string, raw []byte) (string, error) { return r.st.Put(r.red.Bytes(raw)) }
 
 func (r *run) manifest() (map[string]any, error) {
 	// Only the names are somebody else's text; the hashes are omnilog's own.
@@ -622,9 +661,33 @@ func (r *run) pre() error {
 		rec.Info = map[string]any{"file": r.red.Text(alias)}
 	}
 	rec.Overlap, _ = r.others()
-	r.calls = append(r.calls, call)
-	r.saveCalls()
+	if writes {
+		r.calls = append(r.calls, call)
+		r.saveCalls()
+	}
 	return r.append(rec)
+}
+
+// started reports whether the log holds a call's start. It is almost always near the end.
+func (r *run) started() bool {
+	f, err := os.Open(r.t.Log)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	size, _ := f.Seek(0, io.SeekEnd)
+	key := []byte(`"call":"` + r.e.Call + `"`)
+	for n := int64(256 << 10); ; n *= 16 {
+		n = min(n, size)
+		b := make([]byte, n)
+		f.ReadAt(b, size-n)
+		if bytes.Contains(b, key) {
+			return true
+		}
+		if n == size {
+			return false
+		}
+	}
 }
 
 // named is the file a file tool names, and its path in the watched tree ("" outside it).
@@ -682,7 +745,7 @@ func (r *run) post() error {
 
 	rec := r.record("call.end")
 	rec.Call, rec.Tool, rec.OK = r.e.Call, r.e.Tool, &ok
-	if call == nil {
+	if call == nil && (!readOnly[r.e.Tool] || !r.started()) {
 		// The start was never seen, so the end has to carry the input.
 		rec.Input = r.clean(map[string]any(r.e.Input))
 		rec.Info = map[string]any{"late": true}
@@ -710,8 +773,9 @@ func (r *run) post() error {
 	rec.Result = r.clean(result)
 	rec.MS, _ = r.e.MS.Int64()
 	rec.Overlap, _ = r.others()
-	r.calls = keep
-	r.saveCalls()
+	if r.calls = keep; call != nil {
+		r.saveCalls()
+	}
 	return r.append(rec)
 }
 

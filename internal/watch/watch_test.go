@@ -357,6 +357,7 @@ func TestIndexFile(t *testing.T) {
 	if x, ok := Open(file); ok || x.Lost {
 		t.Fatal("no file: neither usable nor lost")
 	}
+	time.Sleep(50 * time.Millisecond) // or the next look reads them all again
 	x := Load(nil)
 	Compare(root, "", x, nil, hashKeep)
 	must(t, x.Save(file, nil))
@@ -372,6 +373,9 @@ func TestIndexFile(t *testing.T) {
 		t.Fatal("a small change rewrote the index")
 	}
 	want := x.Tree()
+	if y := Load(whole); y.Digest() != x.Digest() || y.Digest() == Load(first).Digest() {
+		t.Fatal("the digest does not name the contents")
+	}
 
 	// A save that was cut off anywhere leaves an earlier look, never a wrong one.
 	for n := len(first); n < len(whole); n += 13 {
@@ -392,12 +396,27 @@ func TestIndexFile(t *testing.T) {
 		bad := slices.Clone(whole)
 		bad[n] ^= 0x10
 		y := Load(bad)
-		if !y.Lost && !reflect.DeepEqual(y.Tree(), want) && int(y.end) == len(bad) {
+		if !y.Lost && y.Digest() == x.Digest() {
 			t.Fatal("byte", n, "changed and not noticed")
 		}
 	}
 	if y := Load([]byte(">src\na.go\t100644 1 2 3 4\tabc\n")); !y.Lost || len(y.dirs) > 0 {
 		t.Fatal("an old index was taken for a new one")
+	}
+	// Whoever keeps the digests knows the file at every moment.
+	must(t, os.WriteFile(file, whole, 0o600))
+	var known []string
+	write(t, filepath.Join(root, "d4", "note"), "noted")
+	Compare(root, "", x, nil, hashKeep)
+	must(t, x.Save(file, func(old, now string) {
+		y, _ := Open(file)
+		if y.Digest() != old {
+			t.Error("the old digest is not that of the file")
+		}
+		known = append(known, now)
+	}))
+	if y, _ := Open(file); len(known) != 1 || y.Digest() != known[0] {
+		t.Error("the new digest is not that of the file")
 	}
 	// Many saves do not make the file grow without end.
 	for i := 0; i < 300; i++ {

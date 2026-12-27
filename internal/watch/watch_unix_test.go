@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -62,8 +63,11 @@ func TestOddThingsInTheTree(t *testing.T) {
 
 func TestVeryLongPaths(t *testing.T) {
 	root := t.TempDir()
-	p := root
-	for len(p) < 3000 {
+	p, long := root, 3000
+	if runtime.GOOS == "darwin" { // the system itself takes no path over 1024
+		long = 700
+	}
+	for len(p) < long {
 		p = filepath.Join(p, strings.Repeat("d", 200))
 	}
 	write(t, filepath.Join(p, "file"), "x")

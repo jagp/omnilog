@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"io"
 	"os"
@@ -21,8 +22,8 @@ type Writer struct {
 	Last Point  // where it is now
 	// Find looks up this machine's note of a log by its name, for one that has moved.
 	Find func(log string) (p *Point, path string)
-	// Note keeps the new end after each record.
-	Note func(Point)
+	// Name remembers where this log stands, when it is made or found somewhere else.
+	Name func(log string)
 
 	f    *os.File
 	torn []byte
@@ -107,6 +108,7 @@ func (w *Writer) Begin() error {
 		var from string
 		if h, from = w.Find(w.Last.Log); h != nil {
 			if h.Seq == w.Last.Seq && h.Hash == w.Last.Hash {
+				w.name()
 				return w.Append(&Record{Event: "log.moved"})
 			}
 			if holds(from, w.Last) { // the other one went on after this copy was made
@@ -121,8 +123,8 @@ func (w *Writer) Begin() error {
 		return w.Append(&Record{Event: "log.break", Broke: &Break{Why: "this machine has no note of where it had left this log", Log: w.Last.Log, Seq: w.Last.Seq}})
 	case h.Log == w.Last.Log && h.Seq == r.Seq && h.Hash == r.Hash:
 		return nil
-	case h.Log == w.Last.Log && r.Seq == h.Seq+1 && r.Prev == h.Hash:
-		return nil // a hook that died between its two writes, not tampering
+	case h.Log == w.Last.Log && r.Seq > h.Seq && w.follows(*h):
+		return nil // a hook that died after writing records and before its note, not tampering
 	}
 	why := "the last record is not the one it wrote"
 	if h.Log != w.Last.Log {
@@ -131,6 +133,33 @@ func (w *Writer) Begin() error {
 		why = "records at the end were removed"
 	}
 	return w.Append(&Record{Event: "log.break", Broke: &Break{Why: why, Log: h.Log, Seq: h.Seq, Hash: h.Hash}})
+}
+
+// follows reports whether everything after the record h is this machine's own work.
+func (w *Writer) follows(h Point) bool {
+	b, err := os.ReadFile(w.Path)
+	if err != nil || w.Key == nil {
+		return false
+	}
+	at := bytes.LastIndex(b, []byte(hashKey+h.Hash+sigKey))
+	if at < 0 {
+		return false
+	}
+	_, rest, _ := bytes.Cut(b[at:], []byte("\n"))
+	pub := w.Key.Public().(ed25519.PublicKey)
+	for _, line := range bytes.Split(bytes.TrimSuffix(rest, []byte("\n")), []byte("\n")) {
+		body, hash, sig, ok := Split(line)
+		if !ok {
+			continue // a torn line, judged on its own
+		}
+		r, ok := Parse(line)
+		raw, err := base64.RawURLEncoding.Strict().DecodeString(sig)
+		if !ok || err != nil || sum(body) != hash || r.Prev != h.Hash || r.Seq != h.Seq+1 || !ed25519.Verify(pub, signed(hash), raw) {
+			return false
+		}
+		h.Seq, h.Hash = r.Seq, r.Hash
+	}
+	return h.Hash == w.Last.Hash
 }
 
 // holds reports whether the log at path has exactly the record p.
@@ -161,7 +190,14 @@ func (w *Writer) start(after map[string]any) error {
 	} else if w.Head != nil {
 		r.Broke = &Break{Why: "the log that stood here is gone", Log: w.Head.Log, Seq: w.Head.Seq, Hash: w.Head.Hash}
 	}
+	w.name()
 	return w.Append(r)
+}
+
+func (w *Writer) name() {
+	if w.Name != nil {
+		w.Name(w.Last.Log)
+	}
 }
 
 // id reads the log's name and key from its first record.
@@ -204,9 +240,6 @@ func (w *Writer) Append(r *Record) error {
 	}
 	w.torn = nil
 	w.Last.Seq, w.Last.Hash, w.Last.TS, w.Last.Pub = r.Seq, r.Hash, r.TS, w.Pub
-	if w.Note != nil {
-		w.Note(w.Last) // after every record, so that a crash leaves at most one unnoted
-	}
 	return nil
 }
 

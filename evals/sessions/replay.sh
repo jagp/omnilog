@@ -41,7 +41,7 @@ fi
 if [ -n "${TRACE:-}" ]; then
   mkdir "$tmp/trace"
   mounts="$mounts -v $tmp/trace:/trace"
-  wrap="strace -f -qq --seccomp-bpf -e trace=connect,sendto,sendmsg,sendmmsg -e signal=none -o /trace/net"
+  wrap="strace -f -qq -ttt --seccomp-bpf -e trace=connect,sendto,sendmsg,sendmmsg -e signal=none -o /trace/net"
 fi
 OMNILOG_REPLAY_MASK=$(python3 -c 'import hashlib,sys;print(hashlib.sha256(b"omnilog mask "+bytes.fromhex(open(sys.argv[1]).read().strip())).hexdigest())' "$machine/key")
 export OMNILOG_REPLAY_MASK

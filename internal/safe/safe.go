@@ -4,6 +4,7 @@
 package safe
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -47,6 +48,29 @@ func Write(path string, b []byte) error {
 	}
 	if err != nil {
 		os.Remove(tmp)
+	}
+	return err
+}
+
+// Over writes b over a small file in place, with one system call: no new file, no rename,
+// which on Windows cost more than everything else a hook does. What was longer is filled
+// with spaces. It is only for omnilog's own folder, where nobody else plants links.
+func Over(path string, b []byte) error {
+	f, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err != nil {
+		return Write(path, b)
+	}
+	st, err := f.Stat()
+	if err == nil {
+		n := (int64(len(b)) + 511) / 512 * 512
+		if st.Size() > n {
+			n = st.Size()
+		}
+		b = append(b[:len(b):len(b)], bytes.Repeat([]byte(" "), int(n)-len(b))...)
+		_, err = f.WriteAt(b, 0)
+	}
+	if e := f.Close(); err == nil {
+		err = e
 	}
 	return err
 }
