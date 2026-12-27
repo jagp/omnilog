@@ -4,7 +4,13 @@ name: e2e
 
 on:
   push:
+    branches: [main, develop]
   pull_request:
+
+# A newer push to the same pull request makes the older run pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

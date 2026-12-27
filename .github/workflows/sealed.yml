@@ -54,7 +54,7 @@ jobs:
         run: |
           prog=frozen/bin/omnilog
           if [ "$RUNNER_OS" = Windows ]; then prog=frozen/bin/omnilog.exe; fi
-          python evals/sealed/secrets/score.py "$prog" --out secrets-${{ matrix.os }}.json | tee secrets-${{ matrix.os }}.txt | head -60
+          python evals/sealed/secrets/score.py "$prog" --out secrets-${{ matrix.os }}.json | tee secrets-${{ matrix.os }}.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -86,7 +86,8 @@ jobs:
         run: |
           prog=frozen/bin/omnilog
           if [ "$RUNNER_OS" = Windows ]; then prog=frozen/bin/omnilog.exe; fi
-          python evals/sealed/secrets2/score.py "$prog" --out out.json | tee out.txt | head -80
+          python evals/sealed/secrets2/score.py "$prog" --out secrets2-${{ matrix.os }}.json
+          python -c "import json,sys;[print('leak', d['id'], d['how'], d['kind'], d['carriers']) for d in json.load(open(sys.argv[1]))['details'] if d['state'] not in ('removed',)]" secrets2-${{ matrix.os }}.json
 
   sessions:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'sealed sessions')
