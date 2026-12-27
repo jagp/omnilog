@@ -4,3 +4,4 @@
 bin/omnilog text eol=lf
 bin/omnilog-* binary
 bin/omnilog.exe binary
+evals/sealed/** -text
