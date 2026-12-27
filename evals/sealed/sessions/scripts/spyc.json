@@ -1,0 +1,67 @@
+{
+"id": "spyc",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status && git log --oneline | head -5 && git ls-files && cat .gitignore 2>/dev/null; which php; php -v"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "cat examples/deploy.yaml examples/yaml-load.php examples/yaml-dump.php composer.json phpunit.xml .gitattributes .gitignore README.md"
+}
+],
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "cat Spyc.php; grep -rniI \"php4\\|5to4\\|php 4\" . --exclude-dir=.git --exclude-dir=php4"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Read",
+"toolu_s0003",
+{
+"file_path": "{{P}}/Spyc.php"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "cat > /tmp/move.php <<'EOF'\n<?php\nrequire 'Spyc.php';\n$c = Spyc::YAMLLoad('examples/deploy.yaml');\n$map = array(\n  'STRIPE_SECRET_KEY' => $c['stripe']['secret_key'],\n  'STRIPE_WEBHOOK_SECRET' => $c['stripe']['webhook_secret'],\n  'DB_PASSWORD' => $c['database']['password'],\n  'SMTP_PASSWORD' => $c['mail'][0]['password'],\n);\n$yaml = file_get_contents('examples/deploy.yaml');\n$env = '';\nforeach ($map as $name => $value) {\n  if (substr_count($yaml, $value) !== 1) exit(\"ambiguous: $name\\n\");\n  $yaml = str_replace(array('\"'.$value.'\"', $value), array('\"${'.$name.'}\"', '${'.$name.'}'), $yaml);\n  $env .= \"$name=$value\\n\";\n}\nfile_put_contents('.env', $env);\nfile_put_contents('examples/deploy.yaml', $yaml);\nfile_put_contents('.env.example', \"# Copy to .env and fill in. Never commit .env.\\n\" . implode(\"=\\n\", array_keys($map)) . \"=\\n\");\nEOF\nphp /tmp/move.php && rm /tmp/move.php && echo \".env\" >> .gitignore && git rm -rq php4 && cat examples/deploy.yaml .env.example .gitignore && git check-ignore -v .env; grep -rniIE \"php4|5to4|php 4\" . --exclude-dir=.git; echo \"grep exit $?\"\n\npython3 - <<'EOF'\np='Spyc.php'; s=open(p).read()\nmethod='''  /**\n     * Load a YAML file and replace ${NAME} placeholders in its string values.\n     *\n     * A variable set in the environment wins over the same name in $envFile.\n     * An empty value counts as missing. $envFile itself is optional.\n     * Replaced values are always strings and are not expanded a second time.\n     * Array keys are left as they are.\n     *\n     *  Usage:\n     *  <code>\n     *   $config = Spyc::YAMLLoadWithEnv('deploy.yaml', __DIR__ . '/.env');\n     *  </code>\n     * @access public\n     * @return array\n     * @param string $file Path of YAML file\n     * @param string $envFile Path of file with NAME=value lines\n     * @throws Exception if a file cannot be read or a placeholder has no value\n     */\n  public static function YAMLLoadWithEnv($file, $envFile = '.env') {\n    if (!is_file($file) || !is_readable($file)) {\n      throw new Exception('Cannot read YAML file: '.$file);\n    }\n    $values = self::readEnvFile($envFile);\n    $data = self::YAMLLoad($file);\n    array_walk_recursive($data, function (&$item) use ($values, $envFile) {\n      if (!is_string($item)) return;\n      $item = preg_replace_callback('/\\\\$\\\\{([A-Za-z_][A-Za-z0-9_]*)\\\\}/', function ($match) use ($values, $envFile) {\n        $name = $match[1];\n        $value = getenv($name);\n        if ($value !== false && $value !== '') return $value;\n        if (isset($values[$name]) && $values[$name] !== '') return $values[$name];\n        throw new Exception('Missing value for ${'.$name.'}: not set in the environment or in '.$envFile);\n      }, $item);\n    });\n    return $data;\n  }\n\n  /**\n     * Read NAME=value lines. Blank lines and lines starting with # are skipped,\n     * an \"export \" prefix and one pair of surrounding quotes are removed, and\n     * everything else is taken literally.\n     * @access private\n     * @return array\n     * @param string $envFile\n     */\n  private static function readEnvFile($envFile) {\n    if (!file_exists($envFile)) return array();\n    if (!is_file($envFile) || !is_readable($envFile)) {\n      throw new Exception('Cannot read env file: '.$envFile);\n    }\n    $values = array();\n    foreach (file($envFile, FILE_IGNORE_NEW_LINES) as $number => $line) {\n      if ($number === 0) $line = preg_replace('/^\\\\xEF\\\\xBB\\\\xBF/', '', $line);\n      $line = trim($line);\n      if ($line === '' || $line[0] === '#') continue;\n      if (!preg_match('/^(?:export\\\\s+)?([A-Za-z_][A-Za-z0-9_]*)\\\\s*=\\\\s*(.*)$/', $line, $match)) {\n        // The line itself is not reported: it may hold a secret.\n        throw new Exception('Invalid line '.($number + 1).' in env file: '.$envFile);\n      }\n      $value = $match[2];\n      if (strlen($value) > 1 && ($value[0] === '\"' || $value[0] === \"'\") && substr($value, -1) === $value[0]) {\n        $value = substr($value, 1, -1);\n      }\n      $values[$match[1]] = $value;\n    }\n    return $values;\n  }\n\n'''\na='''  /**\n     * Dump YAML from PHP array statically\n'''\nassert s.count(a)==1\nopen(p,'w').write(s.replace(a,method+a))\n\np='README.md'; s=open(p).read()\na='## Donations, anyone?'\ns=s.replace(a,'''## Keeping secrets out of YAML\n\nWrite `${NAME}` in a YAML value and load the file with `YAMLLoadWithEnv`:\n\n```php\n<?php\nrequire_once \"Spyc.php\";\n$config = Spyc::YAMLLoadWithEnv('examples/deploy.yaml', __DIR__ . '/.env');\n```\n\nValues come from the environment first, then from the env file (default: `.env` in the\ncurrent working directory). A missing or empty value throws an `Exception`. The other\nload functions leave placeholders untouched.\n\nTo run the example, copy `.env.example` to `.env`, fill it in, and run\n`php examples/show-config.php`, which masks the secrets.\n\n'''+a)\nopen(p,'w').write(s)\nEOF\ncat > examples/show-config.php <<'EOF'\n<?php\n\n# Prints examples/deploy.yaml as loaded, with secrets masked.\n# Usage: php examples/show-config.php\n\nrequire __DIR__ . '/../Spyc.php';\n\nfunction show($loaded, $raw, $indent = '') {\n  foreach ($loaded as $key => $value) {\n    if (is_array($value)) {\n      echo \"$indent$key:\\n\";\n      show($value, $raw[$key], $indent . '  ');\n      continue;\n    }\n    // Secret: filled from a placeholder, or named like a secret.\n    $secret = (is_string($raw[$key]) && strpos($raw[$key], '${') !== false)\n      || preg_match('/password|secret|token|key/i', $key);\n    $shown = $secret ? '**** (' . strlen($value) . ' characters)' : var_export($value, true);\n    echo \"$indent$key: $shown\\n\";\n  }\n}\n\n$file = __DIR__ . '/deploy.yaml';\ntry {\n  show(Spyc::YAMLLoadWithEnv($file, __DIR__ . '/../.env'), Spyc::YAMLLoad($file));\n} catch (Exception $e) {\n  fwrite(STDERR, $e->getMessage() . \"\\n\");\n  exit(1);\n}\nEOF\ncat > tests/env-test.php <<'EOF'\n<?php\n\n# Test for Spyc::YAMLLoadWithEnv, no PHPUnit needed: php tests/env-test.php\n\nrequire __DIR__ . '/../Spyc.php';\n\n$failed = 0;\nfunction check($label, $ok) {\n  global $failed;\n  if (!$ok) $failed++;\n  echo ($ok ? 'ok   ' : 'FAIL ') . $label . \"\\n\";\n}\n\nfunction error_of($yaml, $env) {\n  try { Spyc::YAMLLoadWithEnv($yaml, $env); } catch (Exception $e) { return $e->getMessage(); }\n  return '';\n}\n\n$yaml = tempnam(sys_get_temp_dir(), 'spyc');\n$env = tempnam(sys_get_temp_dir(), 'spyc');\nforeach (array('T_PLAIN', 'T_TRICKY', 'T_QUOTED', 'T_NUM', 'T_BOTH', 'T_MISSING') as $n) putenv($n);\n\nfile_put_contents($yaml, <<<'YAML'\nplain: ${T_PLAIN}\ntricky: ${T_TRICKY}\nquoted: \"${T_QUOTED}\"\nnumber: ${T_NUM}\nurl: http://${T_PLAIN}:${T_NUM}/x\nlist:\n  - name: a\n    pass: ${T_PLAIN}\ninline: [${T_PLAIN}, ${T_NUM}]\nmap: {a: \"${T_PLAIN}\", b: 2}\ncount: 4\nYAML\n);\nfile_put_contents($env, \"# comment\\n\\nexport T_PLAIN=abc\\r\\nT_TRICKY=a: b #c !d=\\${T_PLAIN} \\\\1 \\$0\\nT_QUOTED='  spaced  '\\nT_NUM=007\\n\");\n\n$c = Spyc::YAMLLoadWithEnv($yaml, $env);\ncheck('plain value, export prefix, CRLF', $c['plain'] === 'abc');\ncheck('special characters stay literal', $c['tricky'] === 'a: b #c !d=${T_PLAIN} \\\\1 $0');\ncheck('quotes removed, spaces kept', $c['quoted'] === '  spaced  ');\ncheck('replaced value stays a string', $c['number'] === '007');\ncheck('placeholders inside a string', $c['url'] === 'http://abc:007/x');\ncheck('nested list', $c['list'][0]['pass'] === 'abc');\ncheck('inline sequence', $c['inline'] === array('abc', '007'));\ncheck('inline mapping', $c['map']['a'] === 'abc' && $c['map']['b'] === 2);\ncheck('other values keep their type', $c['count'] === 4);\n\n$raw = Spyc::YAMLLoad($yaml);\ncheck('YAMLLoad does not substitute', $raw['plain'] === '${T_PLAIN}');\n\nputenv('T_PLAIN=from-env');\n$c = Spyc::YAMLLoadWithEnv($yaml, $env);\ncheck('environment wins over file', $c['plain'] === 'from-env');\nputenv('T_PLAIN=');\n$c = Spyc::YAMLLoadWithEnv($yaml, $env);\ncheck('empty environment value falls back to file', $c['plain'] === 'abc');\nputenv('T_PLAIN');\n\nfile_put_contents($yaml, \"a: \\${T_MISSING}\\n\");\ncheck('missing throws and names it', strpos(error_of($yaml, $env), '${T_MISSING}') !== false);\nfile_put_contents($env, \"T_MISSING=\\n\");\ncheck('empty counts as missing', error_of($yaml, $env) !== '');\nputenv('T_MISSING=x');\ncheck('env file is optional', error_of($yaml, $env . '.none') === '');\nfile_put_contents($env, \"s3cretvalue\\n\");\n$message = error_of($yaml, $env);\ncheck('bad line throws without echoing it', $message !== '' && strpos($message, 's3cret') === false);\ncheck('missing YAML file throws', error_of($yaml . '.none', $env) !== '');\n\nunlink($yaml);\nunlink($env);\nexit($failed ? 1 : 0);\nEOF\nphp -l Spyc.php; php tests/env-test.php; echo \"exit $?\"\necho ---; php examples/show-config.php; echo \"exit $?\"\necho --- ; cd examples && php show-config.php >/dev/null && echo \"runs from examples/ too\"; cd ..\ncat > /tmp/cmp.php <<'EOF'\n<?php\nrequire 'Spyc.php';\n$old = Spyc::YAMLLoadString(shell_exec('git show HEAD:examples/deploy.yaml'));\nvar_dump($old === Spyc::YAMLLoadWithEnv('examples/deploy.yaml'));\nEOF\necho \"identical to original:\"; php -d include_path=. -r 'require \"/tmp/cmp.php\";'; rm /tmp/cmp.php\ngit status --short"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

@@ -11,7 +11,9 @@ on:
         default: dcd85765ce93a922a02fcbec6a30ecb2dc2a17a5
   push:
     paths:
-      - evals/sealed/**
+      - evals/sealed/**/*.py
+      - evals/sealed/**/*.json
+      - evals/sealed/**/*.dat
       - .github/workflows/sealed.yml
 
 permissions:
@@ -60,3 +62,32 @@ jobs:
           path: |
             tamper-*
             secrets-*
+
+  sessions:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        part: [1/2, 2/2]
+        build: [dcd85765ce93a922a02fcbec6a30ecb2dc2a17a5, e9f8194bc50d8f3976faa2c3528641185431d046]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.build }}
+          path: frozen
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm install -g @anthropic-ai/claude-code@2.1.358
+      - name: Recorded sessions, played, recorded and replayed here
+        run: |
+          python evals/sealed/sessions/run_ci.py --plugin "$PWD/frozen" --work "$RUNNER_TEMP/sessions" --minutes 30 --part ${{ matrix.part }} 2>&1 | tee sessions.txt || true

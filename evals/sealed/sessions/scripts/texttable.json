@@ -1,0 +1,107 @@
+{
+"id": "texttable",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status && git log --oneline | head -5 && ls -la && wc -l *.py *.pyi && cat setup.py MANIFEST.in tox.ini && grep -rnI \"texttable\\.py\\|texttable\\.pyi\\|py_modules\\|texttable/\" . --exclude-dir=.git"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "cat texttable.py texttable.pyi"
+}
+],
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "cat tests.py; cat .coveragerc setup.cfg .gitignore texttable.egg-info/SOURCES.txt; sed -n 15,40p README.md; git ls-files; ls -R .claude"
+}
+],
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "python --version; python2 --version; pip list 2>/dev/null | grep -iE \"setuptools|wheel|pytest|build|cjkwrap|wcwidth|mypy\"; python -B -m pytest -q -p no:cacheprovider tests.py 2>&1 | tail -15"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "mkdir -p /tmp/tt_work && cp texttable.py /tmp/tt_work/orig_texttable.py\ncat > /tmp/tt_work/split.py <<'EOF'\nimport os\nsrc = open('texttable.py', encoding='utf-8').read()\n\ndef cut(start, end=None):\n    i = src.index(start)\n    return src[i:src.index(end) if end else len(src)].rstrip() + '\\n'\n\nheader = ''.join(src.splitlines(True)[:3])\ndoc_and_meta = src[src.index('\"\"\"module to create'):src.index('from __future__')]\nmeta_at = doc_and_meta.index('__all__')\ndoc, meta = doc_and_meta[:meta_at].rstrip() + '\\n', doc_and_meta[meta_at:].rstrip() + '\\n'\n\nwrap = cut('# define a text wrapping', '# define a function to calculate')\nuwidth = cut('# define a function to calculate', 'from functools import reduce')\ntypes = cut('if sys.version_info >= (3, 0):', 'def obj2unicode')\nobj2u = cut('def obj2unicode', 'def len(iterable)')\nlength = cut('def len(iterable)', 'class ArraySizeError')\nexcs = cut('class ArraySizeError', 'class Texttable:')\n\ncls = cut('class Texttable:', \"if __name__ == '__main__':\")\na = cls.index('    @classmethod\\n    def _to_float')\nb = cls.index('    def _check_row_size')\nformatters = cls[a:b].rstrip() + '\\n'\ntable = (cls[:a] + cls[b:]).replace('class Texttable:', 'class Texttable(ColumnFormatter):')\n\ndemo = cut(\"if __name__ == '__main__':\")\n\ndef write(name, *parts):\n    with open(os.path.join('texttable', name), 'w', encoding='utf-8') as f:\n        f.write(header + '\\n' + '\\n\\n'.join(p.rstrip() + '\\n' for p in parts))\n\nos.mkdir('texttable')\nwrite('compat.py',\n    '\"\"\"Python 2/3 text type helpers\"\"\"',\n    'import sys', types, obj2u)\nwrite('width.py',\n    '\"\"\"Text wrapping and display width helpers\"\"\"',\n    'import sys\\nimport unicodedata\\n\\nfrom .compat import bytes_type, obj2unicode, unicode_type',\n    wrap + '\\n' + uwidth, length)\nwrite('exceptions.py', '\"\"\"Exceptions used by texttable\"\"\"', excs)\nwrite('formatting.py',\n    '\"\"\"Conversion of cell values to text, according to the column datatype\"\"\"',\n    'from .compat import bytes_type, obj2unicode, unicode_type\\nfrom .exceptions import FallbackToText',\n    'class ColumnFormatter:\\n    \"\"\"Cell formatting methods inherited by Texttable\\n\\n    Expects self._dtype and self._precision to be set.\\n    \"\"\"\\n\\n' + formatters)\nwrite('table.py',\n    '\"\"\"The Texttable class\"\"\"',\n    'from __future__ import division\\n\\nimport sys\\nfrom functools import reduce\\n\\n'\n    'from .compat import obj2unicode\\nfrom .exceptions import ArraySizeError\\n'\n    'from .formatting import ColumnFormatter\\n'\n    '# len is deliberately the display width aware version, not the builtin\\n'\n    'from .width import len, textwrapper',\n    table)\nwrite('__init__.py',\n    doc, meta,\n    'import sys\\nimport unicodedata\\nfrom functools import reduce\\n\\n'\n    'from .compat import bytes_type, obj2unicode, unicode_type\\n'\n    'from .exceptions import ArraySizeError, FallbackToText\\n'\n    'from .table import Texttable\\n'\n    'from .width import len, textwrapper, uchar_width')\nwrite('__main__.py',\n    '\"\"\"Demo, run with: python -m texttable\"\"\"',\n    'from .table import Texttable',\n    demo)\nEOF\npython -I /tmp/tt_work/split.py && git mv texttable.pyi texttable/__init__.pyi && git rm -q texttable.py && git add texttable\npython - <<'EOF'\nimport re\ndef sub(path, old, new):\n    s = open(path, encoding='utf-8').read()\n    assert old in s, (path, old)\n    open(path, 'w', encoding='utf-8').write(s.replace(old, new, 1))\nsub('setup.py', 'py_modules=[\"texttable\"],', 'packages=[\"texttable\"],')\nsub('MANIFEST.in', 'include *.pyi\\n', 'recursive-include texttable *.py *.pyi\\n')\nfor p in ['README.md', 'PKG-INFO', 'texttable.egg-info/PKG-INFO']:\n    sub(p, 'dist-packages/texttable.py', 'dist-packages/texttable/__init__.py')\nfiles = ''.join('texttable/%s\\n' % n for n in ['__init__.py','__init__.pyi','__main__.py','compat.py','exceptions.py','formatting.py','table.py','width.py'])\nsub('texttable.egg-info/SOURCES.txt', 'texttable.py\\ntexttable.pyi\\n', '')\nsub('texttable.egg-info/SOURCES.txt', 'tox.ini\\n', 'tox.ini\\n' + files)\nEOF\ncat texttable/__init__.py | sed -n '60,200p'; cat texttable/width.py texttable.egg-info/SOURCES.txt; git diff --stat HEAD"
+}
+],
+[
+"Bash",
+"toolu_s0005",
+{
+"command": "export PYTHONDONTWRITEBYTECODE=1\npython -m pytest -q -p no:cacheprovider tests.py 2>&1 | tail -4; git diff HEAD --quiet -- tests.py && echo tests.py unchanged\ncat > /tmp/tt_work/compare.py <<'EOF'\nimport sys, importlib.util, ast, inspect\nsys.path.insert(0, '.')\nspec = importlib.util.spec_from_file_location('orig', '/tmp/tt_work/orig_texttable.py')\no = importlib.util.module_from_spec(spec); spec.loader.exec_module(o)\nimport texttable as n\nprint('missing names:', sorted(k for k in vars(o) if not k.startswith('__') and not hasattr(n, k)))\nfor k in ['__all__','__doc__','__version__','__author__','__license__','__credits__']:\n    assert getattr(o,k) == getattr(n,k), k\nprint('missing members:', sorted(set(dir(o.Texttable)) - set(dir(n.Texttable))))\ndef funcs(paths):\n    out = {}\n    for p in paths:\n        for x in ast.walk(ast.parse(open(p).read())):\n            if isinstance(x, ast.FunctionDef): out.setdefault(x.name, set()).add(ast.dump(x))\n    return out\nimport glob\na, b = funcs([spec.origin]), funcs(glob.glob('texttable/*.py'))\nprint('functions identical:', a == b, len(a))\nEOF\npython /tmp/tt_work/compare.py\ndiff <(python /tmp/tt_work/orig_texttable.py) <(python -m texttable) && echo demo output identical\nmypy --no-incremental --cache-dir=/dev/null -c 'import texttable; t = texttable.Texttable(); t.add_row([1]); t.draw()'\nmypy --no-incremental --cache-dir=/dev/null texttable 2>&1 | tail -8\n# packaging, in a throwaway copy\nmkdir /tmp/tt_work/copy && git ls-files -z | xargs -0 -I{} cp --parents {} /tmp/tt_work/copy/\ncd /tmp/tt_work/copy && python setup.py -q sdist 2>&1 | tail -5; tar tzf dist/*.tar.gz | sort\npython setup.py -q bdist_wheel 2>&1 | tail -5; python -m zipfile -l dist/*.whl\nmkdir ../x && tar xzf dist/*.tar.gz -C ../x && cd ../x/texttable-1.7.6 && python -m pytest -q -p no:cacheprovider tests.py | tail -2\ncd {{P}} && git status --short --ignored"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0006",
+{
+"command": "export PYTHONDONTWRITEBYTECODE=1\npython - <<'EOF'\np='/tmp/tt_work/split.py'\ns=open(p).read()\na=s.index('doc_and_meta = '); b=s.index('wrap = cut(')\ns=s[:a]+'''doc = src[src.index('\"\"\"module to create'):src.index('from __future__')].rstrip() + '\\\\n'\nmeta = cut('__all__ = ', 'import sys\\\\nimport unicodedata')\n\n'''+s[b:]\nopen(p,'w').write(s)\nEOF\npython -I /tmp/tt_work/split.py && git mv texttable.pyi texttable/__init__.pyi && git rm -q texttable.py && git add texttable && test ! -e texttable.py && wc -l texttable/* && cat texttable/__init__.py | sed -n '55,200p' && cat texttable/width.py && head -30 texttable/table.py"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0007",
+{
+"command": "export PYTHONDONTWRITEBYTECODE=1\npython - <<'EOF'\np='texttable/__init__.py'; s=open(p).read()\nold='import sys\\nimport unicodedata\\n'\nassert old in s\nopen(p,'w').write(s.replace(old,'# Not everything imported here is used here: these names were all reachable\\n# as attributes of the former single-file module and are kept for callers.\\n'+old,1))\nEOF\ngit add -A texttable\npython -m pytest -q -p no:cacheprovider tests.py 2>&1 | tail -4; git diff HEAD --quiet -- tests.py && echo tests.py unchanged\npython /tmp/tt_work/compare.py\ndiff <(python /tmp/tt_work/orig_texttable.py) <(python -m texttable) && echo demo output identical\nmypy --no-incremental --cache-dir=/dev/null -c 'import texttable; t = texttable.Texttable(); t.add_row([1]); t.draw()'\nrm -rf /tmp/tt_work/copy /tmp/tt_work/x; mkdir /tmp/tt_work/copy && git ls-files -z | xargs -0 -I{} cp --parents {} /tmp/tt_work/copy/\ncd /tmp/tt_work/copy && python setup.py -q sdist 2>&1 | tail -5; tar tzf dist/*.tar.gz | sort\npython setup.py -q bdist_wheel 2>&1 | tail -5; python -m zipfile -l dist/*.whl\nmkdir ../x && tar xzf dist/*.tar.gz -C ../x && cd ../x/texttable-1.7.6 && python -m pytest -q -p no:cacheprovider tests.py | tail -2\ncd {{P}} && git status --short --ignored; grep -rnI \"texttable\\.pyi\\?\\b\\|py_modules\" . --exclude-dir=.git"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0008",
+{
+"command": "export PYTHONDONTWRITEBYTECODE=1\nsed -i 's/^import sys\\nimport unicodedata$//; s/^import sys$/import sys\\nimport textwrap/' texttable/__init__.py && git add -A texttable\npython -m pytest -q -p no:cacheprovider tests.py 2>&1 | tail -2; python /tmp/tt_work/compare.py\npython -m venv /tmp/tt_work/venv && /tmp/tt_work/venv/bin/pip install -q -U setuptools wheel 2>&1 | tail -3\nrm -rf /tmp/tt_work/copy /tmp/tt_work/x; mkdir /tmp/tt_work/copy && git ls-files -z | xargs -0 -I{} cp --parents {} /tmp/tt_work/copy/\ncd /tmp/tt_work/copy && /tmp/tt_work/venv/bin/pip list 2>/dev/null | grep -i setuptools && /tmp/tt_work/venv/bin/python setup.py -q sdist bdist_wheel 2>&1 | tail -5\ntar tzf dist/*.tar.gz | grep texttable/; python -m zipfile -l dist/*.whl\ncd {{P}} && rm -rf /tmp/tt_work && git status --short --ignored && sed -n 55,120p texttable/__init__.py | tail -14"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

@@ -1,0 +1,434 @@
+[
+ {
+  "id": "cachetools",
+  "name": "cachetools",
+  "version": "8.0.5",
+  "from": "pypi",
+  "sha256": "cc2dbc2ee6c37e275b479eb2d3600582ac084a2018c19d2365be32f039264300",
+  "lang": "python",
+  "kind": "feature+tests",
+  "model": "sonnet",
+  "expect": true,
+  "why": "code edits and unit tests",
+  "seconds": 20
+ },
+ {
+  "id": "sqlparse",
+  "name": "sqlparse",
+  "version": "0.6.1",
+  "from": "pypi",
+  "sha256": "ca722573f848ff2d30e40ea30f53a104b7dea7635ea9285891263eb2c58fb6e7",
+  "lang": "python",
+  "kind": "data processing",
+  "model": "haiku",
+  "expect": true,
+  "why": "a script over files of the project; output sorted",
+  "seconds": 20
+ },
+ {
+  "id": "tinydb",
+  "name": "tinydb",
+  "version": "4.9.0",
+  "from": "pypi",
+  "sha256": "6928b1fa785186bda7952a0ba05aaeedc883ede565ca9c7d608de44e5e75de70",
+  "lang": "python",
+  "kind": "multi-file with subagents",
+  "model": "sonnet",
+  "expect": true,
+  "why": "code edits by several agents",
+  "seconds": 92
+ },
+ {
+  "id": "xmltodict",
+  "name": "xmltodict",
+  "version": "1.1.1",
+  "from": "pypi",
+  "sha256": "3a039b00d42d599c1d558cfde30e53b803f3cb4328631b56cd2b154f86998445",
+  "lang": "python",
+  "kind": "feature+git branches",
+  "model": "haiku",
+  "expect": true,
+  "why": "code edits, git branches and a merge",
+  "seconds": 83
+ },
+ {
+  "id": "texttable",
+  "name": "texttable",
+  "version": "1.7.6",
+  "from": "pypi",
+  "sha256": "a14b81555cc1d2fd6d1f4179dd2853d574d15dc1cc96ac038250074e331dd11e",
+  "lang": "python",
+  "kind": "refactor",
+  "model": "sonnet",
+  "expect": true,
+  "why": "files are split up and moved",
+  "seconds": 35
+ },
+ {
+  "id": "mistune",
+  "name": "mistune",
+  "version": "3.4.0",
+  "from": "pypi",
+  "sha256": "2eaf7952af928ca8d33b779762effc1da517b62c6ad85ec8ca957e3b07b9782a",
+  "lang": "python",
+  "kind": "feature+local server in background",
+  "model": "sonnet",
+  "expect": true,
+  "why": "local web server on the loopback; the page is made from the project",
+  "seconds": 44
+ },
+ {
+  "id": "mustache",
+  "name": "github.com/janl/mustache.js",
+  "version": "v4.2.0+incompatible",
+  "from": "goproxy",
+  "sha256": "81f0ba56cfc4cca78fa72328f381a38d676a5101bd01567bfd6cc8d9e98cc368",
+  "npm": [
+   "mocha@3.5.3",
+   "chai@3.5.0",
+   "esm@3.2.25"
+  ],
+  "lang": "javascript",
+  "kind": "feature+tests",
+  "model": "haiku",
+  "expect": true,
+  "why": "code edits and mocha",
+  "seconds": 41
+ },
+ {
+  "id": "d3-format",
+  "name": "github.com/d3/d3-format",
+  "version": "v3.1.2+incompatible",
+  "from": "goproxy",
+  "sha256": "e78bf72dc7ec00eaf92f4859e67781a2f34928589711e3f645e606d99d5de076",
+  "npm": [
+   "vitest@4.0.17",
+   "eslint@9.39.2",
+   "@eslint/js@9.39.2",
+   "globals@17.0.0",
+   "rollup@4.55.1"
+  ],
+  "lang": "javascript",
+  "kind": "code generation",
+  "model": "sonnet",
+  "expect": true,
+  "why": "a generator over files of the project",
+  "seconds": 53
+ },
+ {
+  "id": "ejs",
+  "name": "github.com/mde/ejs",
+  "version": "v7.0.1+incompatible",
+  "from": "goproxy",
+  "sha256": "fb991fa049176bb948ed7f357352bcc51d82731e2c414f0fdbb577428f9b115e",
+  "npm": [
+   "mocha@10.8.2",
+   "jake@12.10.1",
+   "typescript@5.9.3",
+   "lru-cache@4.1.5",
+   "uglify-js@3.19.3"
+  ],
+  "setup": [
+   [
+    "npx",
+    "jake",
+    "compile"
+   ]
+  ],
+  "lang": "javascript",
+  "kind": "CLI feature+docs",
+  "model": "haiku",
+  "expect": true,
+  "why": "code edits and runs of a CLI",
+  "seconds": 81
+ },
+ {
+  "id": "slugify",
+  "name": "github.com/sindresorhus/slugify",
+  "version": "v3.0.2+incompatible",
+  "from": "goproxy",
+  "sha256": "641650f41052c4503dbb644ec2da767e309ddd26bc49fadea7ee4dc9c0fd4ba7",
+  "npm": [
+   "ava@6.4.1",
+   "@sindresorhus/transliterate@2.0.0",
+   "escape-string-regexp@5.0.0"
+  ],
+  "lang": "javascript",
+  "kind": "rename",
+  "model": "haiku",
+  "expect": true,
+  "why": "renames across files",
+  "seconds": 17
+ },
+ {
+  "id": "levenshtein",
+  "name": "github.com/agnivade/levenshtein",
+  "version": "v1.2.2",
+  "from": "goproxy",
+  "sha256": "fddc7fe6b25f8cdc331f62477aa12dd7890903f312ea6e3a1def965dd5f74053",
+  "lang": "go",
+  "kind": "feature+benchmark report",
+  "model": "sonnet",
+  "expect": false,
+  "why": "the benchmark report holds measured times",
+  "seconds": 873,
+  "skip": "left out: its benchmarks take 4 minutes, three times; on Linux it is excluded, because the files hold measured times"
+ },
+ {
+  "id": "go-humanize",
+  "name": "github.com/dustin/go-humanize",
+  "version": "v1.1.0",
+  "from": "goproxy",
+  "sha256": "b87af6613bff30e9b4f7e7b8e740eabcd921dee3bf0bda563af2278e1be9aaed",
+  "lang": "go",
+  "kind": "feature+background fuzzing+commits",
+  "model": "haiku",
+  "expect": true,
+  "why": "fuzzing writes nothing into the project when it finds nothing; the rest is code",
+  "seconds": 88
+ },
+ {
+  "id": "uitable",
+  "name": "github.com/gosuri/uitable",
+  "version": "v0.0.4",
+  "from": "goproxy",
+  "sha256": "184f29fefcf7a6e979e41c07765475297d72ff83e7f42553347edb35a104cfa0",
+  "add": {
+   "go.mod": "module github.com/gosuri/uitable\n\ngo 1.25.0\n\nrequire (\n\tgithub.com/fatih/color v1.19.0\n\tgithub.com/mattn/go-runewidth v0.0.34\n)\n\nrequire (\n\tgithub.com/clipperhouse/uax29/v2 v2.2.0 // indirect\n\tgithub.com/mattn/go-colorable v0.1.14 // indirect\n\tgithub.com/mattn/go-isatty v0.0.20 // indirect\n\tgolang.org/x/sys v0.42.0 // indirect\n)\n",
+   "go.sum": "github.com/clipperhouse/uax29/v2 v2.2.0 h1:ChwIKnQN3kcZteTXMgb1wztSgaU+ZemkgWdohwgs8tY=\ngithub.com/clipperhouse/uax29/v2 v2.2.0/go.mod h1:EFJ2TJMRUaplDxHKj1qAEhCtQPW2tJSwu5BF98AuoVM=\ngithub.com/fatih/color v1.19.0 h1:Zp3PiM21/9Ld6FzSKyL5c/BULoe/ONr9KlbYVOfG8+w=\ngithub.com/fatih/color v1.19.0/go.mod h1:zNk67I0ZUT1bEGsSGyCZYZNrHuTkJJB+r6Q9VuMi0LE=\ngithub.com/mattn/go-colorable v0.1.14 h1:9A9LHSqF/7dyVVX6g0U9cwm9pG3kP9gSzcuIPHPsaIE=\ngithub.com/mattn/go-colorable v0.1.14/go.mod h1:6LmQG8QLFO4G5z1gPvYEzlUgJ2wF+stgPZH1UqBm1s8=\ngithub.com/mattn/go-isatty v0.0.20 h1:xfD0iDuEKnDkl03q4limB+vH+GxLEtL/jb4xVJSWWEY=\ngithub.com/mattn/go-isatty v0.0.20/go.mod h1:W+V8PltTTMOvKvAeJH7IuucS94S2C6jfK/D7dTCTo3Y=\ngithub.com/mattn/go-runewidth v0.0.34 h1:/ycPEArDBhLjLY+ftw9LkAbJXvsBNDvDxKDDDHE6mOk=\ngithub.com/mattn/go-runewidth v0.0.34/go.mod h1:3qAiGCV4Koz/yuveO58qUefmUTRm8r0IGEXZ9jeHp/8=\ngolang.org/x/sys v0.6.0/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=\ngolang.org/x/sys v0.42.0 h1:omrd2nAlyT5ESRdCLYdm3+fMfNFE/+Rf4bDIQImRJeo=\ngolang.org/x/sys v0.42.0/go.mod h1:4GL1E5IUh+htKOUEOaiffhrAeqysfVGipDYzABqnCmw=\n"
+  },
+  "setup": [
+   [
+    "go",
+    "mod",
+    "download"
+   ]
+  ],
+  "lang": "go",
+  "kind": "vendoring+build",
+  "model": "sonnet",
+  "expect": true,
+  "why": "vendoring from the module cache, no download needed",
+  "seconds": 112
+ },
+ {
+  "id": "ulid",
+  "name": "github.com/oklog/ulid",
+  "version": "v1.3.1",
+  "from": "goproxy",
+  "sha256": "40e502c064a922d5eb7f2bc2cda9c6a2a929ec0fc76c9aae4db54fb7b6b611ae",
+  "add": {
+   "go.mod": "module github.com/oklog/ulid\n\ngo 1.24\n\nrequire github.com/pborman/getopt/v2 v2.2.0\n",
+   "go.sum": "github.com/pborman/getopt/v2 v2.2.0 h1:qdQWpxGSnlPYRE3aE6Oqk/Yy4Tup8DiHEgtR4UCqc5U=\ngithub.com/pborman/getopt/v2 v2.2.0/go.mod h1:4NtW75ny4eBw9fO1bhtNdYTlZKYX5/tBLtsOpwKIKd0=\n"
+  },
+  "setup": [
+   [
+    "go",
+    "mod",
+    "download"
+   ]
+  ],
+  "lang": "go",
+  "kind": "test data generation",
+  "model": "haiku",
+  "expect": false,
+  "why": "fresh identifiers: clock and random numbers",
+  "seconds": 44
+ },
+ {
+  "id": "heck",
+  "name": "heck",
+  "version": "0.5.0",
+  "from": "crates",
+  "sha256": "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea",
+  "lang": "rust",
+  "kind": "feature+tests",
+  "model": "sonnet",
+  "expect": true,
+  "why": "code edits and cargo test",
+  "seconds": 40
+ },
+ {
+  "id": "strsim",
+  "name": "strsim",
+  "version": "0.11.1",
+  "from": "crates",
+  "sha256": "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f",
+  "lang": "rust",
+  "kind": "refactor",
+  "model": "haiku",
+  "expect": true,
+  "why": "one file is split into modules",
+  "seconds": 30
+ },
+ {
+  "id": "shell-words",
+  "name": "shell-words",
+  "version": "1.1.1",
+  "from": "crates",
+  "sha256": "dc6fe69c597f9c37bfeeeeeb33da3530379845f10be461a66d16d03eca2ded77",
+  "add": {
+   "deploy/release.env": "# used by the release job\nexport REGISTRY_USER='release bot'\nREGISTRY_TOKEN=\"{{enc:323d250a380261211e246d0f2717672d1b33630c231965361d3f6c1126106620053462123c64013a}}\"\nDATABASE_URL='postgres://release:{{enc:0130273b783934323a3a3b7861616462}}@db.internal.example:5432/app?sslmode=require'\nNOTES=\"two words\" # trailing comment\nEXTRA_ARGS=--retry=3\\ --verbose\n"
+  },
+  "lang": "rust",
+  "kind": "example with a secret in config",
+  "model": "sonnet",
+  "expect": true,
+  "why": "code edits; the fixture is made from the project's env file",
+  "seconds": 9
+ },
+ {
+  "id": "rbtext",
+  "name": "github.com/threedaymonk/text",
+  "version": "v1.3.1",
+  "from": "goproxy",
+  "sha256": "fe77cf1bd88b4e146b015766a6be9252716c30463bc54306242779f96f90be9f",
+  "lang": "ruby",
+  "kind": "feature+data",
+  "model": "haiku",
+  "expect": true,
+  "why": "code edits and a sorted data file",
+  "seconds": 31
+ },
+ {
+  "id": "optparse",
+  "name": "github.com/ruby/optparse",
+  "version": "v0.8.1",
+  "from": "goproxy",
+  "sha256": "543cfaa0932b453a4ac195977810e0a06ee54a08fc0e9c63e2a93f7d3d7caec6",
+  "lang": "ruby",
+  "kind": "feature with subagents",
+  "model": "sonnet",
+  "expect": true,
+  "why": "code edits by several agents",
+  "seconds": 91
+ },
+ {
+  "id": "parsedown",
+  "name": "github.com/erusev/parsedown",
+  "version": "v1.7.2",
+  "from": "goproxy",
+  "sha256": "9a07286d96c8c272ed739f8915d60da26d0d54ab1562296d9d595dba12f0ada0",
+  "lang": "php",
+  "kind": "feature+tests",
+  "model": "haiku",
+  "expect": true,
+  "why": "code edits and runs of PHP",
+  "seconds": 7
+ },
+ {
+  "id": "spyc",
+  "name": "github.com/mustangostang/spyc",
+  "version": "v0.0.0-20191203171133-daf9fa4ef675",
+  "from": "goproxy",
+  "sha256": "d1c7ff68d5abdf72a265aad920a0b66123d5cc0754c9fad2931cc50bd4404a6e",
+  "add": {
+   "examples/deploy.yaml": "# production\napp:\n  name: shop\n  workers: 4\n  debug: false\nstripe:\n  secret_key: {{enc:263e0a393c23300a60641e316d2602240f2107662c183b6303370d36650533123d}}\n  webhook_secret: {{enc:223d2630360a256c1927670124620c2261172f6d1b311e3f641326631d23}}\ndatabase:\n  host: db.internal.example\n  user: shop\n  password: \"{{enc:38343b323a7411273c33210a6767656d}}\"\nmail:\n  - host: smtp.example.com\n    user: noreply@example.com\n    password: {{enc:25393a23302778143b233c39786c66}}\n"
+  },
+  "lang": "php",
+  "kind": "secrets moved out of config",
+  "model": "sonnet",
+  "expect": true,
+  "why": "moves values from one file into others",
+  "seconds": 2
+ },
+ {
+  "id": "text-template",
+  "name": "Text-Template",
+  "version": "1.46",
+  "from": "cpan",
+  "author": "M/MJ/MJD",
+  "sha256": "77d812cb86e48091bcd59aa8522ef887b33a0ff758f8a269da8c2b733889d580",
+  "lang": "perl",
+  "kind": "bug fix+script",
+  "model": "haiku",
+  "expect": true,
+  "why": "code edits, tests and rendering",
+  "seconds": 15
+ },
+ {
+  "id": "minimal-json",
+  "name": "github.com/ralfstx/minimal-json",
+  "version": "v0.0.0-20211028082701-c091e6985620",
+  "from": "goproxy",
+  "sha256": "8d13735d28c8b96c3d5072ba9411cb59892ae2769f39f943d2a2369d8a61ad18",
+  "lang": "java",
+  "kind": "build script+jar",
+  "model": "sonnet",
+  "expect": false,
+  "why": "a jar holds the time of its entries",
+  "seconds": 48
+ },
+ {
+  "id": "commons-csv",
+  "name": "github.com/apache/commons-csv",
+  "version": "v0.0.0-20261011160128-33a8b59e82c4",
+  "from": "goproxy",
+  "sha256": "3c203d85b5dd2f38f4953ad4c895f6e2277a14462b317178826e5becd56136cf",
+  "drop": [
+   "src/test/resources/org/apache/commons/csv/perf",
+   "src/test/resources/org/apache/commons/csv/CSV-198"
+  ],
+  "lang": "java",
+  "kind": "bug fix with Maven",
+  "model": "haiku",
+  "expect": false,
+  "why": "Maven must download its plugins, and reports hold times",
+  "seconds": 241
+ },
+ {
+  "id": "inih",
+  "name": "github.com/benhoyt/inih",
+  "version": "v0.0.0-20260927194556-2bbdec4a366c",
+  "from": "goproxy",
+  "sha256": "85b4fa898b31fb1f319ecc009affa509970131f633809b3e969a170ed13650ae",
+  "add": {
+   "examples/service.ini": "; production, do not publish\n[server]\nhost = 0.0.0.0\nport = 8443\n\n[database]\nuser = svc_orders\npassword = {{enc:04203427212f7e3d30273a3b6262}}\npool = 12\n\n[aws]\naccess_key_id = {{enc:141e1c1404660f01620219180d6c03171b671e11}}\nsecret_access_key = {{enc:216d072f7a192402673b032d601e370c366218316505321d26661f3300306c143c013a640f270422}}\nregion = eu-west-1\n\n[webhook]\nurl = https://hooks.example.com/orders\nsigning_token = {{enc:3d3a3a3e78366164336c3462373067316d656063666462}}\n"
+  },
+  "lang": "c",
+  "kind": "feature with a secret in config",
+  "model": "sonnet",
+  "expect": true,
+  "why": "C code, and output made from the project's files",
+  "seconds": 12
+ },
+ {
+  "id": "parson",
+  "name": "github.com/kgabis/parson",
+  "version": "v0.0.0-20260915112418-ec53fb6528b4",
+  "from": "goproxy",
+  "sha256": "1e8133f7bb8e6fefa981ed4ebad04d7119d29d56c93445e9bab70e3a0e3f7e1e",
+  "lang": "c",
+  "kind": "feature+build",
+  "model": "haiku",
+  "expect": true,
+  "why": "C code, make, tests",
+  "seconds": 63
+ },
+ {
+  "id": "jsmn",
+  "name": "github.com/zserge/jsmn",
+  "version": "v1.1.0",
+  "from": "goproxy",
+  "sha256": "d080b9d857991db5b1eb90b63df00bb483319773657a095745364390e38510c6",
+  "lang": "c",
+  "kind": "example server in background",
+  "model": "sonnet",
+  "expect": true,
+  "why": "a server on the loopback; answers depend only on the input",
+  "seconds": 6
+ },
+ {
+  "id": "todotxt",
+  "name": "github.com/todotxt/todo.txt-cli",
+  "version": "v2.14.0+incompatible",
+  "from": "goproxy",
+  "sha256": "b5d6ab70bd4b54c00634b9b348fbc8f0a25eb503ff4d04d365fbf6487be058d4",
+  "lang": "shell",
+  "kind": "feature+tests",
+  "model": "haiku",
+  "expect": true,
+  "why": "shell code; the project's tests use a fixed date",
+  "seconds": 294
+ }
+]

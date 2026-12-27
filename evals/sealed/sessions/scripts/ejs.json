@@ -1,0 +1,485 @@
+{
+"id": "ejs",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status && git log --oneline | head -5 && ls -la && cat package.json && ls bin test examples 2>/dev/null && cat bin/cli.js && cat bin/usage.txt",
+"description": "Inspect repo layout, package.json, and CLI source"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Read",
+"toolu_s0001",
+{
+"file_path": "{{P}}/bin/cli.js"
+}
+],
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "cat usage.txt && echo ---- && cat test/mocha.opts && echo ---- && grep -n \"cli\\|CLI\\|test\" jakefile.js | head -60 && echo ---- && ls -R examples/express examples/slot && ls test/fixtures && ls .github/workflows 2>/dev/null; cat .gitignore; cat .npmignore",
+"description": "Read usage, mocha config, jakefile test tasks, and fixtures"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "sed -n 60,130p jakefile.js && echo ---- && cat test/cli.js | head -150 && echo ---- && wc -l test/cli.js && grep -n \"describe\\|it(\" test/cli.js | tail -80",
+"description": "Read jakefile test tasks and CLI test file"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "sed -n 150,297p test/cli.js && echo ---- && grep -n -i \"cli\\|command\" README.md | head -40 && echo ---- && node --version && ls node_modules/.bin | grep -E \"^(mocha|jake|eslint)$\"; ls lib; ls lib/cjs 2>/dev/null | head",
+"description": "Read rest of CLI tests and README CLI section"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0005",
+{
+"command": "sed -n 325,420p README.md && echo ---- && cat lib/cjs/parseargs.js | head -80 && echo ---- && ls lib/cjs && (timeout 300 npx jake testOnly 2>&1 | tail -30)",
+"description": "Read README CLI section, parser, and run existing tests"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0006",
+{
+"command": "(timeout 600 npx jake test 2>&1 | tail -40); echo \"exit=$?\"; git status --short",
+"description": "Run the project's full jake test command"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0007",
+{
+"command": "sed -n 1,58p jakefile.js | grep -n \"task(\\|exec(\" ; (timeout 300 npx jake build 2>&1 | tail -15); ls lib/cjs | head; ls node_modules/.bin | grep -c .",
+"description": "Rebuild lib/cjs via jake build"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0008",
+{
+"command": "ls node_modules/.bin && (node_modules/.bin/tsc 2>&1 | tail -5); ls lib/cjs && (node_modules/.bin/mocha --ui tdd --reporter dot test/cli.js test/parseargs.js 2>&1 | tail -30)",
+"description": "Compile TypeScript and run CLI mocha tests directly"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0009",
+{
+"command": "sed -n 1,45p test/parseargs.js; git status --short; git check-ignore -v lib/cjs/parseargs.js; ls lib/esm",
+"description": "Inspect parseargs test harness and build outputs"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0010",
+{
+"command": "tail -5 lib/cjs/parseargs.js; echo ----; tail -5 lib/esm/parseargs.js; echo ----; grep -n \"parseargs\" tsconfig.json | head; grep -n \"outDir\\|rootDir\\|\\\"module\\\"\\|allowJs\\|include\" tsconfig.json | head",
+"description": "Compare compiled parseargs exports with source"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0011",
+{
+"command": "sed -n 18,45p lib/esm/parseargs.js; echo ----; node bin/cli.js -m '$' test/fixtures/user.ejs name=foo; echo \"exit=$?\"; git log --stat -1 | head -30; git show --stat HEAD -- lib/esm/parseargs.js | tail -2",
+"description": "Check parseargs source exports and CLI behavior"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0012",
+{
+"command": "grep -n \"Parser\\|export\\|parseargs\\b\" lib/esm/parseargs.js | head -20; grep -rn \"parseargs\" lib/esm/ejs.js lib/esm/utils.js | head; git log --oneline -- lib/esm/parseargs.js test/parseargs.js",
+"description": "Locate Parser export in parseargs source"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0013",
+{
+"replace_all": false,
+"file_path": "{{P}}/lib/esm/parseargs.js",
+"old_string": "export default parseargs;",
+"new_string": "export const Parser = parseargs.Parser;\nexport default parseargs;"
+}
+],
+[
+"Edit",
+"toolu_s0014",
+{
+"replace_all": false,
+"file_path": "{{P}}/bin/cli.js",
+"old_string": "  { full: 'locals-name',    abbr: 'l', expectValue: true },\n  { full: 'strict',         abbr: 's' },",
+"new_string": "  { full: 'locals-name',    abbr: 'l', expectValue: true },\n  { full: 'out-dir',         expectValue: true },\n  { full: 'ext',             expectValue: true },\n  { full: 'strict',         abbr: 's' },"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0015",
+{
+"replace_all": false,
+"file_path": "{{P}}/bin/cli.js",
+"old_string": "// Read all of stdin, unless it is a TTY (interactive) — then there is nothing",
+"new_string": "// ---- batch mode (--out-dir) ------------------------------------------------\n\n// Output extension for batch mode: '.html' unless --ext says otherwise. Returns\n// null for a value that is not a plain extension (empty, or contains a slash).\nlet normalizeExt = function (value) {\n  let ext = value.replace(/^\\.+/, '');\n  if (ext === '' || /[\\/\\\\]/.test(ext)) { return null; }\n  return '.' + ext;\n};\n\nlet outputExt = function (opts) {\n  return hasOwn(opts, 'ext') ? normalizeExt(opts['ext']) : '.html';\n};\n\nlet GLOB_MAGIC = /[*?[]/;\n\n// Translate one path segment of a glob (`*`, `?`, `[...]`, `[!...]`) into an\n// anchored RegExp. `**` is handled by the walker, not here.\nlet segmentRegex = function (seg) {\n  let re = '';\n  for (let k = 0; k < seg.length; k++) {\n    let c = seg.charAt(k);\n    let close = c === '[' ? seg.indexOf(']', k + 1) : -1;\n    if (c === '*') { re += '[^/]*'; }\n    else if (c === '?') { re += '[^/]'; }\n    else if (close > k + 1) {\n      let body = seg.slice(k + 1, close);\n      if (body.charAt(0) === '!') { body = '^' + body.slice(1); }\n      re += '[' + body + ']';\n      k = close;\n    }\n    else { re += c.replace(/[.+^${}()|[\\]\\\\]/g, '\\\\$&'); }\n  }\n  return new RegExp('^' + re + '$');\n};\n\n// Directory listing that treats an unreadable or missing directory as empty,\n// the way a shell glob skips it.\nlet readDirEntries = function (dir) {\n  try { return fs.readdirSync(dir, { withFileTypes: true }); }\n  catch (err) { return []; }\n};\n\nlet statOf = function (p) {\n  try { return fs.statSync(p); }\n  catch (err) { return null; }\n};\n\n// Collect files under `dir` that match segs[idx..]. `parts` is the list of\n// names walked so far below the pattern's fixed directory. `**` matches zero or\n// more directories, skips dot-directories, and never follows symlinked dirs.\nlet walkGlob = function (dir, segs, idx, parts, out) {\n  let seg = segs[idx];\n  let last = idx === segs.length - 1;\n  if (seg === '**') {\n    if (!last) { walkGlob(dir, segs, idx + 1, parts, out); }\n    readDirEntries(dir).forEach(function (ent) {\n      if (ent.isDirectory() && ent.name.charAt(0) !== '.') {\n        walkGlob(path.join(dir, ent.name), segs, idx, parts.concat(ent.name), out);\n      }\n    });\n    return;\n  }\n  let re = segmentRegex(seg);\n  readDirEntries(dir).forEach(function (ent) {\n    let name = ent.name;\n    // Like a shell, `*` does not match a leading dot unless the pattern has one.\n    if (!re.test(name) || (name.charAt(0) === '.' && seg.charAt(0) !== '.')) { return; }\n    let full = path.join(dir, name);\n    let st = statOf(full);\n    if (last) {\n      if (st && st.isFile()) { out.push({ input: full, parts: parts.concat(name) }); }\n    }\n    else if (st && st.isDirectory()) {\n      walkGlob(full, segs, idx + 1, parts.concat(name), out);\n    }\n  });\n};\n\n// Expand one template argument into [{input, parts}]. `parts` is the path below\n// the pattern's fixed (non-glob) directory and becomes the output path. A plain\n// file with no glob characters has just its basename as `parts`.\nlet expandPattern = function (pattern) {\n  let p = process.platform === 'win32' ? pattern.replace(/\\\\/g, '/') : pattern;\n  let segs = p.split('/');\n  let i = 0;\n  while (i < segs.length && !GLOB_MAGIC.test(segs[i])) { i++; }\n  if (i === segs.length) {\n    let st = statOf(pattern);\n    return (st && st.isFile()) ? [{ input: pattern, parts: [path.basename(pattern)] }] : [];\n  }\n  let base = i === 0 ? '.' : (segs.slice(0, i).join('/') || '/');\n  let out = [];\n  walkGlob(base, segs, i, [], out);\n  return out.sort(function (a, b) {\n    return a.input < b.input ? -1 : (a.input > b.input ? 1 : 0);\n  });\n};\n\n// Expand every template argument, de-duplicated by absolute path. Throws if a\n// pattern matches nothing, so a typo is an error rather than silently empty.\nlet collectTemplates = function (patterns) {\n  let seen = Object.create(null);\n  let found = [];\n  patterns.forEach(function (pattern) {\n    let matches = expandPattern(pattern);\n    if (matches.length === 0) {\n      throw new Error(\"no templates matched '\" + pattern + \"'\");\n    }\n    matches.forEach(function (m) {\n      let key = path.resolve(m.input);\n      if (!hasOwn(seen, key)) {\n        seen[key] = true;\n        found.push(m);\n      }\n    });\n  });\n  return found;\n};\n\n// Output path: the parts below the fixed directory, under outDir, with the final\n// `.ejs` (if any) replaced by ext.\nlet outputPath = function (outDir, parts, ext) {\n  let dirs = parts.slice(0, -1);\n  let name = parts[parts.length - 1].replace(/\\.ejs$/, '') + ext;\n  return path.join.apply(path, [outDir].concat(dirs, [name]));\n};\n\n// Render every template, then write. Nothing is written unless every template\n// rendered and no two templates would share an output file.\nlet renderBatch = function (opts, patterns, vals) {\n  let outDir = path.resolve(process.cwd(), opts['out-dir']);\n  let ext = outputExt(opts);\n\n  let templates;\n  try {\n    templates = collectTemplates(patterns);\n  }\n  catch (err) {\n    runtimeError(err.message);\n    return;\n  }\n\n  let problems = [];\n  let inputs = Object.create(null);\n  templates.forEach(function (t) { inputs[path.resolve(t.input)] = true; });\n\n  let claimed = Object.create(null);\n  let jobs = templates.map(function (t) {\n    let dest = outputPath(outDir, t.parts, ext);\n    let key = path.resolve(dest);\n    if (hasOwn(inputs, key)) {\n      problems.push(\"output '\" + dest + \"' would overwrite template '\" + t.input + \"'\");\n    }\n    else if (hasOwn(claimed, key)) {\n      problems.push(\"'\" + t.input + \"' and '\" + claimed[key] + \"' both write to '\" + dest + \"'\");\n    }\n    else { claimed[key] = t.input; }\n    return { input: t.input, dest: dest, output: '' };\n  });\n\n  jobs.forEach(function (job) {\n    try {\n      let tpl = fs.readFileSync(path.resolve(process.cwd(), job.input), 'utf8');\n      job.output = ejs.render(tpl, vals, renderOpts(opts, job.input));\n    }\n    catch (err) {\n      problems.push(err.message);\n    }\n  });\n\n  if (problems.length) {\n    problems.forEach(function (p) { runtimeError(p); });\n    return;\n  }\n\n  try {\n    jobs.forEach(function (job) {\n      fs.mkdirSync(path.dirname(job.dest), { recursive: true });\n      fs.writeFileSync(job.dest, job.output);\n    });\n  }\n  catch (err) {\n    runtimeError(err.message);\n  }\n};\n\n// Read all of stdin, unless it is a TTY (interactive) — then there is nothing"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0016",
+{
+"replace_all": false,
+"file_path": "{{P}}/bin/cli.js",
+"old_string": "  // The template is always the first operand; the rest are name=value data.\n  let template = parsed.operands[0];\n  if (template === undefined) {\n    usageError('please provide a template path');\n    return;\n  }\n\n  let dataArgs = parsed.operands.slice(1);\n  let bare = dataArgs.filter(function (o) { return o.indexOf('=') === -1; });\n  if (bare.length) {\n    // A bare (no '=') operand after the template is not data. If the template\n    // itself looks like name=value, the args are almost certainly reversed.\n    if (template.indexOf('=') !== -1) {\n      usageError(\"the template path must come first, before data values (got '\" +\n        template + \"')\");\n    }\n    else {\n      usageError(\"unexpected argument '\" + bare[0] + \"' (data must be name=value)\");\n    }\n    return;\n  }\n  let positional = classifyData(dataArgs);",
+"new_string": "  let batch = hasOwn(opts, 'out-dir');\n  if (batch) {\n    if (hasOwn(opts, 'output-file')) {\n      usageError('--out-dir and --output-file cannot be used together');\n      return;\n    }\n    if (opts['out-dir'] === '') {\n      usageError('--out-dir requires a directory');\n      return;\n    }\n    if (hasOwn(opts, 'ext') && normalizeExt(opts['ext']) === null) {\n      usageError(\"--ext must be a plain extension such as 'html'\");\n      return;\n    }\n  }\n  else if (hasOwn(opts, 'ext')) {\n    usageError('--ext requires --out-dir');\n    return;\n  }\n\n  let templates;\n  let dataArgs;\n  if (batch) {\n    // Batch mode: every operand without '=' is a template path or glob, and\n    // every operand with '=' is data. Quote globs so the shell leaves them alone.\n    templates = parsed.operands.filter(function (o) { return o.indexOf('=') === -1; });\n    dataArgs = parsed.operands.filter(function (o) { return o.indexOf('=') !== -1; });\n    if (templates.length === 0) {\n      usageError('please provide a template path or glob');\n      return;\n    }\n  }\n  else {\n    // The template is always the first operand; the rest are name=value data.\n    let template = parsed.operands[0];\n    if (template === undefined) {\n      usageError('please provide a template path');\n      return;\n    }\n\n    dataArgs = parsed.operands.slice(1);\n    let bare = dataArgs.filter(function (o) { return o.indexOf('=') === -1; });\n    if (bare.length) {\n      // A bare (no '=') operand after the template is not data. If the template\n      // itself looks like name=value, the args are almost certainly reversed.\n      if (template.indexOf('=') !== -1) {\n        usageError(\"the template path must come first, before data values (got '\" +\n          template + \"')\");\n      }\n      else if (bare.length === 1 && parsed.operands.length > 1) {\n        usageError(\"unexpected argument '\" + bare[0] + \"' (data must be name=value; \" +\n          \"use --out-dir to render several templates)\");\n      }\n      else {\n        usageError(\"unexpected argument '\" + bare[0] + \"' (data must be name=value)\");\n      }\n      return;\n    }\n    templates = [template];\n  }\n  let positional = classifyData(dataArgs);"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0017",
+{
+"replace_all": false,
+"file_path": "{{P}}/bin/cli.js",
+"old_string": "      else if (bare.length === 1 && parsed.operands.length > 1) {\n        usageError(\"unexpected argument '\" + bare[0] + \"' (data must be name=value; \" +\n          \"use --out-dir to render several templates)\");\n      }\n      else {\n        usageError(\"unexpected argument '\" + bare[0] + \"' (data must be name=value)\");\n      }",
+"new_string": "      else {\n        usageError(\"unexpected argument '\" + bare[0] + \"' (data must be name=value; \" +\n          'use --out-dir to render several templates)');\n      }"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0018",
+{
+"replace_all": false,
+"file_path": "{{P}}/bin/cli.js",
+"old_string": "  if (!needStdin) {\n    finish(opts, template, positional, '');\n    return;\n  }\n  readStdin(function (streamErr, stdinStr) {\n    if (streamErr) {\n      runtimeError('could not read stdin: ' + streamErr.message);\n      return;\n    }\n    finish(opts, template, positional, stdinStr);\n  });\n}\n\nfunction finish(opts, template, positional, stdinStr) {\n  // Exactly one JSON base source can be present here (main() gates the rest):\n  // stdin only when nothing else was given, and -i/-f are mutually exclusive.\n  let hasStdin = stdinStr.length > 0;\n  let hasInput = hasOwn(opts, 'data-input');\n  let hasFile = hasOwn(opts, 'data-file');\n\n  let raw;\n  try {\n    if (hasStdin) { raw = stdinStr; }\n    else if (hasInput) { raw = decodeURIComponent(opts['data-input']); }\n    else if (hasFile) { raw = fs.readFileSync(opts['data-file'], 'utf8'); }\n  }\n  catch (err) {\n    runtimeError(err.message);\n    return;\n  }\n\n  let vals = Object.create(null);\n  if (raw !== undefined && raw !== '') {\n    let parsedData;\n    try {\n      parsedData = JSON.parse(raw);\n    }\n    catch (err) {\n      runtimeError('could not parse data as JSON: ' + err.message);\n      return;\n    }\n    // Ignore JSON null / primitives — there are no locals to spread from them.\n    if (parsedData !== null && typeof parsedData === 'object') {\n      Object.keys(parsedData).forEach(function (k) {\n        safeAssign(vals, k, parsedData[k]);\n      });\n    }\n  }\n\n  // name=value operands override data-source values.\n  Object.keys(positional).forEach(function (k) {\n    safeAssign(vals, k, positional[k]);\n  });\n\n  let output;\n  try {\n    let tpl = fs.readFileSync(path.resolve(process.cwd(), template), 'utf8');\n    output = ejs.render(tpl, vals, renderOpts(opts, template));\n  }\n  catch (err) {\n    runtimeError(err.message);\n    return;\n  }\n\n  if (hasOwn(opts, 'output-file')) {",
+"new_string": "  if (!needStdin) {\n    finish(opts, templates, positional, '');\n    return;\n  }\n  readStdin(function (streamErr, stdinStr) {\n    if (streamErr) {\n      runtimeError('could not read stdin: ' + streamErr.message);\n      return;\n    }\n    finish(opts, templates, positional, stdinStr);\n  });\n}\n\n// Build the locals shared by every template: JSON base, then name=value overrides.\n// Returns null (after reporting the error) if the data cannot be loaded.\nfunction loadLocals(opts, positional, stdinStr) {\n  // Exactly one JSON base source can be present here (main() gates the rest):\n  // stdin only when nothing else was given, and -i/-f are mutually exclusive.\n  let hasStdin = stdinStr.length > 0;\n  let hasInput = hasOwn(opts, 'data-input');\n  let hasFile = hasOwn(opts, 'data-file');\n\n  let raw;\n  try {\n    if (hasStdin) { raw = stdinStr; }\n    else if (hasInput) { raw = decodeURIComponent(opts['data-input']); }\n    else if (hasFile) { raw = fs.readFileSync(opts['data-file'], 'utf8'); }\n  }\n  catch (err) {\n    runtimeError(err.message);\n    return null;\n  }\n\n  let vals = Object.create(null);\n  if (raw !== undefined && raw !== '') {\n    let parsedData;\n    try {\n      parsedData = JSON.parse(raw);\n    }\n    catch (err) {\n      runtimeError('could not parse data as JSON: ' + err.message);\n      return null;\n    }\n    // Ignore JSON null / primitives — there are no locals to spread from them.\n    if (parsedData !== null && typeof parsedData === 'object') {\n      Object.keys(parsedData).forEach(function (k) {\n        safeAssign(vals, k, parsedData[k]);\n      });\n    }\n  }\n\n  // name=value operands override data-source values.\n  Object.keys(positional).forEach(function (k) {\n    safeAssign(vals, k, positional[k]);\n  });\n  return vals;\n}\n\nfunction finish(opts, templates, positional, stdinStr) {\n  let vals = loadLocals(opts, positional, stdinStr);\n  if (vals === null) { return; }\n\n  if (hasOwn(opts, 'out-dir')) {\n    renderBatch(opts, templates, vals);\n    return;\n  }\n\n  let output;\n  try {\n    let tpl = fs.readFileSync(path.resolve(process.cwd(), templates[0]), 'utf8');\n    output = ejs.render(tpl, vals, renderOpts(opts, templates[0]));\n  }\n  catch (err) {\n    runtimeError(err.message);\n    return;\n  }\n\n  if (hasOwn(opts, 'output-file')) {"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0019",
+{
+"command": "python3 - <<'EOF'\nimport re\np='usage.txt'\ns=open(p).read()\ns=s.replace(\"\"\"{Usage}: ejs [options ...] template-file [data variables ...]\n\"\"\",\"\"\"{Usage}: ejs [options ...] template-file [data variables ...]\n       ejs --out-dir DIR [options ...] template-glob [template-glob ...] [data variables ...]\n\"\"\",1)\ns=s.replace(\"\"\"  -l      --locals-name                 Name to use for the object storing local variables when not using `with`.\n\"\"\",\"\"\"  -l      --locals-name                 Name to use for the object storing local variables when not using `with`.\n          --out-dir DIR                 Batch mode: render every template the globs match into DIR, keeping each\n                                        file's path below the glob's fixed directory. Quote globs so the shell\n                                        does not expand them. Nothing is written if any template fails.\n          --ext EXT                     Batch mode only: extension for output files, replacing .ejs (default html).\n\"\"\",1)\ns=s.replace(\"\"\"  ejs -w ./template_with_whitspace.ejs -o ./output_file.html\n\"\"\",\"\"\"  ejs -w ./template_with_whitspace.ejs -o ./output_file.html\n  ejs --out-dir build --data-file data.json 'templates/**/*.ejs'\n  ejs --out-dir build --ext htm -f data.json 'pages/*.ejs' 'partials/*.ejs'\n\"\"\",1)\nopen(p,'w').write(s)\nEOF\nnode bin/cli.js -h | tail -12",
+"description": "Add batch options and examples to usage text"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0020",
+{
+"command": "node_modules/.bin/tsc && grep -n \"exports.Parser\" lib/cjs/parseargs.js && node bin/cli.js -h | tail -12 && node bin/cli.js -m '$' test/fixtures/user.ejs name=foo && node_modules/.bin/mocha --ui tdd --reporter dot test/cli.js test/parseargs.js 2>&1 | tail -15",
+"description": "Recompile lib and check help and existing CLI tests"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0021",
+{
+"command": "grep -n \"require(\" test/ejs.js test/utils.js | head; grep -n \"^exports\\.\\|exports.render\\|exports.default\\|module.exports\" lib/cjs/ejs.js | head -30; grep -n \"^export\" lib/esm/ejs.js | head -30",
+"description": "Inspect CJS exports of the compiled ejs module"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0022",
+{
+"command": "sed -n 26,62p jakefile.js; cat lib/cjs/package.json 2>/dev/null; git show HEAD:lib/esm/ejs.js | tail -3",
+"description": "Read the compile task in the jakefile"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0023",
+{
+"command": "git checkout -- lib/esm/parseargs.js && (npx jake compile 2>&1 | tail -3) && node bin/cli.js -m '$' test/fixtures/user.ejs name=foo && node_modules/.bin/mocha --ui tdd --reporter dot test/cli.js test/parseargs.js 2>&1 | tail -15; git status --short",
+"description": "Revert parser change and run jake compile step"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0024",
+{
+"command": "mkdir -p examples/batch/templates/blog examples/batch/partials && cat > examples/batch/data.json <<'EOF'\n{\n  \"site\": \"Acme Docs\",\n  \"year\": 2026,\n  \"tagline\": \"Guides for building with Acme\",\n  \"posts\": [\n    { \"title\": \"Getting started\", \"summary\": \"Install the toolkit and render your first page.\" },\n    { \"title\": \"Shared partials\", \"summary\": \"Reuse headers and footers across every page.\" }\n  ]\n}\nEOF\ncat > examples/batch/partials/footer.ejs <<'EOF'\n<footer>\n  <p><%= site %> &middot; &copy; <%= year %></p>\n</footer>\nEOF\ncat > examples/batch/templates/index.ejs <<'EOF'\n<!DOCTYPE html>\n<html>\n<head><title><%= site %></title></head>\n<body>\n  <h1><%= site %></h1>\n  <p><%= tagline %></p>\n  <ul>\n<% posts.forEach(function (post) { -%>\n    <li><a href=\"blog/<%= post.title.toLowerCase().replace(/ /g, '-') %>.html\"><%= post.title %></a></li>\n<% }); -%>\n  </ul>\n  <%- include('../partials/footer', { site: site, year: year }) %>\n</body>\n</html>\nEOF\ncat > examples/batch/templates/about.ejs <<'EOF'\n<!DOCTYPE html>\n<html>\n<head><title>About - <%= site %></title></head>\n<body>\n  <h1>About <%= site %></h1>\n  <p>This page was rendered by <code>ejs --out-dir</code> from a shared data file.</p>\n  <%- include('../partials/footer', { site: site, year: year }) %>\n</body>\n</html>\nEOF\ncat > examples/batch/templates/blog/post.ejs <<'EOF'\n<!DOCTYPE html>\n<html>\n<head><title><%= site %> blog</title></head>\n<body>\n  <h1>Blog</h1>\n<% posts.forEach(function (post) { -%>\n  <article>\n    <h2><%= post.title %></h2>\n    <p><%= post.summary %></p>\n  </article>\n<% }); -%>\n  <%- include('../../partials/footer', { site: site, year: year }) %>\n</body>\n</html>\nEOF\nnode bin/cli.js --out-dir examples/batch/out --data-file examples/batch/data.json 'examples/batch/templates/**/*.ejs'; echo \"exit=$?\"; find examples/batch/out -type f | sort; cat examples/batch/out/blog/post.html",
+"description": "Create batch example and render it into out"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0025",
+{
+"command": "sed -i \"s#<li><a href=\\\"blog/<%= post.title.toLowerCase().replace(/ /g, '-') %>.html\\\"><%= post.title %></a></li>#<li><a href=\\\"blog/post.html\\\"><%= post.title %></a></li>#\" examples/batch/templates/index.ejs && grep -n \"li><a\" examples/batch/templates/index.ejs && node bin/cli.js --out-dir examples/batch/out --data-file examples/batch/data.json 'examples/batch/templates/**/*.ejs' && git check-ignore -v examples/batch/out/index.html",
+"description": "Fix index links and check gitignore on output"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0026",
+{
+"command": "printf '\\n# Keep the committed batch-rendering example output\\n!examples/batch/out/\\n' >> .gitignore && git check-ignore -v examples/batch/out/index.html; echo \"check-ignore exit=$?\"; git status --short --untracked-files=all",
+"description": "Re-include batch example output in gitignore"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0027",
+{
+"replace_all": false,
+"file_path": "{{P}}/test/cli.js",
+"old_string": "  let r = spawnSync(process.execPath, ['./bin/cli.js'].concat(args), {\n    encoding: 'utf8',\n    timeout: 10000,\n    killSignal: 'SIGKILL',\n    input: Object.prototype.hasOwnProperty.call(opts, 'input') ? opts.input : '',\n  });",
+"new_string": "  let r = spawnSync(process.execPath, [path.resolve('./bin/cli.js')].concat(args), {\n    cwd: opts.cwd,   // undefined: inherit the test runner's directory\n    encoding: 'utf8',\n    timeout: 10000,\n    killSignal: 'SIGKILL',\n    input: Object.prototype.hasOwnProperty.call(opts, 'input') ? opts.input : '',\n  });"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0028",
+{
+"command": "cat >> test/cli.js <<'EOF'\n\n// ---- batch mode: --out-dir renders many templates into one tree ------------\n// Each test gets its own temp workspace so nothing leaks into the repo.\nsuite('cli batch', function () {\n\n  let root;\n  setup(function () {\n    root = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ejs-batch-'));\n  });\n  teardown(function () {\n    fs.rmSync(root, { recursive: true, force: true });\n  });\n\n  function write(rel, text) {\n    let p = path.join(root, rel);\n    fs.mkdirSync(path.dirname(p), { recursive: true });\n    fs.writeFileSync(p, text);\n  }\n  function read(rel) {\n    return fs.readFileSync(path.join(root, rel), 'utf8');\n  }\n  function exists(rel) {\n    return fs.existsSync(path.join(root, rel));\n  }\n  // Sorted relative paths of every file under dir (recursive).\n  function listFiles(dir) {\n    let out = [];\n    (function walk(d, prefix) {\n      fs.readdirSync(d, { withFileTypes: true }).forEach(function (ent) {\n        let rel = prefix ? prefix + '/' + ent.name : ent.name;\n        if (ent.isDirectory()) { walk(path.join(d, ent.name), rel); }\n        else { out.push(rel); }\n      });\n    })(dir, '');\n    return out.sort();\n  }\n  function glob(rel) {\n    return path.join(root, rel);\n  }\n\n  test('renders every matched template, keeping paths below the glob directory', function () {\n    write('templates/index.ejs', '<h1><%= title %></h1>');\n    write('templates/blog/post.ejs', '<p><%= title %></p>');\n    write('templates/notes.txt', 'not a template');\n    write('data.json', '{\"title\":\"Hi\"}');\n    let r = cli(['--out-dir', glob('build'), '-f', glob('data.json'),\n      glob('templates/**/*.ejs')]);\n    assert.equal(r.status, 0);\n    assert.equal(r.stdout, '');\n    assert.equal(r.stderr, '');\n    assert.deepEqual(listFiles(glob('build')), ['blog/post.html', 'index.html']);\n    assert.equal(read('build/index.html'), '<h1>Hi</h1>');\n    assert.equal(read('build/blog/post.html'), '<p>Hi</p>');\n  });\n\n  test('relative globs resolve from the cwd; --ext sets the output extension', function () {\n    write('templates/a.ejs', 'A');\n    write('templates/b.ejs', 'B');\n    let r = cli(['--out-dir', 'build', '--ext', 'htm', 'templates/*.ejs'], { cwd: root });\n    assert.equal(r.status, 0);\n    assert.equal(r.stderr, '');\n    assert.deepEqual(listFiles(glob('build')), ['a.htm', 'b.htm']);\n    assert.equal(read('build/a.htm'), 'A');\n  });\n\n  test('--ext accepts a leading dot and --ext .ejs is refused as overwriting', function () {\n    write('templates/a.ejs', 'A');\n    let r = cli(['--out-dir', glob('build'), '--ext', '.txt', glob('templates/*.ejs')]);\n    assert.equal(r.status, 0);\n    assert.deepEqual(listFiles(glob('build')), ['a.txt']);\n    // Outputs would land on the templates themselves: refuse, write nothing.\n    let s = cli(['--out-dir', glob('templates'), '--ext', 'ejs', glob('templates/*.ejs')]);\n    assert.equal(s.status, 1);\n    assert.match(s.stderr, /overwrite template/);\n    assert.equal(read('templates/a.ejs'), 'A');\n  });\n\n  test('name=value operands and stdin both feed every template', function () {\n    write('templates/a.ejs', '<%= title %>');\n    write('templates/sub/b.ejs', '<%= title %>');\n    let named = cli(['--out-dir', glob('named'), glob('templates/**/*.ejs'), 'title=Named']);\n    assert.equal(named.status, 0);\n    assert.equal(read('named/a.html'), 'Named');\n    assert.equal(read('named/sub/b.html'), 'Named');\n\n    let piped = cli(['--out-dir', glob('piped'), glob('templates/**/*.ejs')],\n      { input: '{\"title\":\"Piped\"}' });\n    assert.equal(piped.status, 0);\n    assert.equal(read('piped/a.html'), 'Piped');\n  });\n\n  test('a plain file path (no glob) writes its basename', function () {\n    write('templates/page.ejs', 'plain');\n    let r = cli(['--out-dir', glob('build'), glob('templates/page.ejs')]);\n    assert.equal(r.status, 0);\n    assert.deepEqual(listFiles(glob('build')), ['page.html']);\n  });\n\n  test('several patterns, each relative to its own fixed directory', function () {\n    write('templates/index.ejs', 'home');\n    write('templates/blog/post.ejs', 'post');\n    write('extra/a.ejs', 'extra');\n    let r = cli(['--out-dir', glob('build'), glob('templates/**/*.ejs'), glob('extra/a.ejs')]);\n    assert.equal(r.status, 0);\n    assert.deepEqual(listFiles(glob('build')), ['a.html', 'blog/post.html', 'index.html']);\n  });\n\n  test('glob * does not match dot-files unless the pattern names one', function () {\n    write('templates/.hidden.ejs', 'secret');\n    write('templates/shown.ejs', 'shown');\n    let r = cli(['--out-dir', glob('build'), glob('templates/*.ejs')]);\n    assert.equal(r.status, 0);\n    assert.deepEqual(listFiles(glob('build')), ['shown.html']);\n  });\n\n  test('a pattern that matches nothing -> exit 1, nothing written', function () {\n    write('templates/a.ejs', 'A');\n    let r = cli(['--out-dir', glob('build'), glob('templates/**/*.nope')]);\n    assert.equal(r.status, 1);\n    assert.match(r.stderr, /no templates matched/);\n    assertNoStackTrace(r.stderr);\n    assert.ok(!exists('build'));\n  });\n\n  test('one template that fails to render -> exit 1, nothing written', function () {\n    write('templates/good.ejs', 'ok');\n    write('templates/bad.ejs', '<%= missing.thing %>');\n    let r = cli(['--out-dir', glob('build'), glob('templates/*.ejs')]);\n    assert.equal(r.status, 1);\n    assert.match(r.stderr, /bad\\.ejs/);\n    assertNoStackTrace(r.stderr);\n    assert.equal(r.stdout, '');\n    assert.ok(!exists('build'));\n  });\n\n  test('two templates mapping to the same output -> exit 1, nothing written', function () {\n    write('a/page.ejs', 'A');\n    write('b/page.ejs', 'B');\n    let r = cli(['--out-dir', glob('build'), glob('a/*.ejs'), glob('b/*.ejs')]);\n    assert.equal(r.status, 1);\n    assert.match(r.stderr, /both write to/);\n    assert.ok(!exists('build'));\n  });\n\n  test('usage: --out-dir with -o -> exit 2', function () {\n    write('templates/a.ejs', 'A');\n    let r = cli(['--out-dir', glob('build'), '-o', glob('x.html'), glob('templates/*.ejs')]);\n    assert.equal(r.status, 2);\n    assert.match(r.stderr, /cannot be used together/);\n  });\n\n  test('usage: --ext without --out-dir -> exit 2', function () {\n    let r = cli(['--ext', 'htm', USER, 'name=foo']);\n    assert.equal(r.status, 2);\n    assert.match(r.stderr, /--ext requires --out-dir/);\n  });\n\n  test('usage: --ext that is not a plain extension -> exit 2', function () {\n    let r = cli(['--out-dir', glob('build'), '--ext', 'a/b', glob('templates/*.ejs')]);\n    assert.equal(r.status, 2);\n    assert.match(r.stderr, /--ext must be/);\n  });\n\n  test('usage: --out-dir with no template -> exit 2', function () {\n    let r = cli(['--out-dir', glob('build')]);\n    assert.equal(r.status, 2);\n    assert.match(r.stderr, /template path or glob/);\n  });\n\n  test('usage: several templates without --out-dir -> exit 2 with a hint', function () {\n    let r = cli(['-m$', USER, USER]);\n    assert.equal(r.status, 2);\n    assert.match(r.stderr, /--out-dir/);\n    assert.equal(r.stdout, '');\n  });\n\n  // The committed examples/batch/out must be what the documented command makes.\n  test('examples/batch/out matches a fresh render of examples/batch', function () {\n    let fresh = path.join(root, 'fresh');\n    let r = cli(['--out-dir', fresh, '--data-file', 'examples/batch/data.json',\n      'examples/batch/templates/**/*.ejs']);\n    assert.equal(r.status, 0);\n    let committed = listFiles('examples/batch/out');\n    assert.deepEqual(listFiles(fresh), committed);\n    committed.forEach(function (f) {\n      assert.equal(fs.readFileSync(path.join(fresh, f), 'utf8'),\n        fs.readFileSync(path.join('examples/batch/out', f), 'utf8'), f);\n    });\n  });\n\n});\nEOF\nnode_modules/.bin/mocha --ui tdd --reporter spec test/cli.js 2>&1 | tail -80",
+"description": "Append batch CLI tests and run CLI test file"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0029",
+{
+"command": "python3 - <<'EOF'\np='README.md'\ns=open(p).read()\nold_opt=\"\"\"  - `-l / --locals-name`                 Name to use for the object storing local variables when not using `with`.\n\"\"\"\nnew_opt=old_opt+\"\"\"  - `--out-dir DIR`                      Batch mode: render every template the globs match into DIR. See [Batch rendering](#batch-rendering).\n  - `--ext EXT`                          Batch mode only: extension for output files, replacing `.ejs` (default `html`).\n\"\"\"\nassert s.count(old_opt)==1\ns=s.replace(old_opt,new_opt)\nold_ex=\"\"\"$ ejs -n -l _ ./some_template.ejs -f ./data_file.json\n```\n\"\"\"\nnew_ex=\"\"\"$ ejs -n -l _ ./some_template.ejs -f ./data_file.json\n$ ejs --out-dir build --data-file data.json 'templates/**/*.ejs'\n```\n\"\"\"\nassert s.count(old_ex)==1\ns=s.replace(old_ex,new_ex)\nold_out=\"\"\"The CLI by default send output to stdout, but you can use the `-o` or `--output-file`\nflag to specify a target file to send the output to.\n\"\"\"\nnew_out=old_out+\"\"\"\n### Batch rendering\n\nPass `--out-dir` to render many templates in one invocation. Each template is\nwritten under the output directory, at the same relative path it has below the\nfixed (non-glob) part of its pattern, with `.ejs` replaced by `.html`:\n\n```shell\n$ ejs --out-dir build --data-file data.json 'templates/**/*.ejs'\n```\n\nWith that command, `templates/index.ejs` becomes `build/index.html`, and\n`templates/blog/post.ejs` becomes `build/blog/post.html`. Use `--ext` to choose\na different extension, for example `--ext htm`. A template name without `.ejs`\ngets the extension appended (`notes.txt` becomes `notes.txt.html`).\n\n- Quote the glob so the shell passes it through. EJS expands `*`, `?`, `[...]`,\n  and `**` itself, and `**` matches any depth. Dot-files are skipped unless the\n  pattern names a dot.\n- You can pass several patterns, and a pattern with no glob characters names a\n  single file. Patterns that match nothing are an error.\n- Data is loaded once and shared by every template, from `-f`, `-i`, stdin, or\n  `name=value` operands, the same as in single-template mode. In batch mode, an\n  operand without `=` is always a template path or glob.\n- Each template keeps its own filename, so `include()` resolves relative to the\n  template that calls it.\n- Every template is rendered before anything is written. If one template fails,\n  or two templates would write the same output file, the CLI reports each\n  problem, exits with status 1, and writes nothing.\n- `--out-dir` cannot be combined with `-o`.\n\nA complete example, with a shared partial and a data file, is in\n[`examples/batch`](https://github.com/mde/ejs/tree/master/examples/batch):\n\n```shell\n$ ejs --out-dir examples/batch/out --data-file examples/batch/data.json 'examples/batch/templates/**/*.ejs'\n```\n\"\"\"\nassert s.count(old_out)==1\ns=s.replace(old_out,new_out)\nopen(p,'w').write(s)\nEOF\ngit diff --stat",
+"description": "Document batch mode in README CLI section"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0030",
+{
+"command": "mkdir -p /tmp/ejs-check/t && printf 'x' > /tmp/ejs-check/t/notes.txt && node bin/cli.js --out-dir /tmp/ejs-check/out --data-file examples/batch/data.json '/tmp/ejs-check/t/*.txt'; find /tmp/ejs-check/out -type f; rm -rf /tmp/ejs-check; (npx jake browserify minify 2>&1 | tail -3); node_modules/.bin/mocha --ui tdd --reporter dot 2>&1 | tail -40",
+"description": "Verify extension rule, build bundles, run full mocha suite"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0031",
+{
+"command": "(npx jake browserify 2>&1 | head -12); ls node_modules/.bin/ | grep -i browserify; ls node_modules | grep -i \"^browserify\\|uglify\" ",
+"description": "Diagnose browserify task failure"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0032",
+{
+"command": "ls -la ejs.js ejs.min.js 2>&1; rm -f ejs.js; node --check bin/cli.js && node --check test/cli.js && echo SYNTAX_OK; node bin/cli.js -h | head -3; node bin/cli.js --out-dir x -o y t.ejs; echo \"exit=$?\"; node bin/cli.js --out-dir examples/batch/out --data-file examples/batch/data.json 'examples/batch/templates/**/*.ejs'; echo \"rerun exit=$?\"; git status --short --untracked-files=all",
+"description": "Syntax check, clean stray bundle, and re-verify batch output"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0033",
+{
+"command": "cat examples/batch/out/index.html && node_modules/.bin/mocha --ui tdd --reporter dot test/cli.js test/parseargs.js 2>&1 | tail -3",
+"description": "Review rendered index page and rerun CLI tests"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

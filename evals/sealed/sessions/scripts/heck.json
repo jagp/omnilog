@@ -1,0 +1,73 @@
+{
+"id": "heck",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status --short && git log --oneline | head -5 && ls -a . src examples 2>&1; cat Cargo.toml src/lib.rs src/kebab.rs src/shouty_kebab.rs README.md; head -40 CHANGELOG.md"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "sed -n 30,200p Cargo.toml; cat Cargo.toml.orig; ls -R .claude; cargo --version; cargo test 2>&1 | tail -30"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "cat > /tmp/gen.py <<'EOF'\nimport re\nkebab = open('src/kebab.rs', encoding='utf-8').read()\n\ndef make(mod, Name, sep, word, style, extra):\n    s = kebab.replace('KebabCase', Name + 'Case').replace('to_kebab_case', 'to_%s_case' % mod)\n    s = s.replace('kebab case', word + ' case')\n    s = s.replace('In kebab-case, word boundaries are indicated by hyphens.',\n                  'In %s, word boundaries are indicated by %s and all\\n/// words are in lowercase.' % (style, {'.': 'periods', '/': 'forward slashes'}[sep]))\n    s = s.replace('write!(f, \"-\")', 'write!(f, \"%s\")' % sep)\n    # expected values in doc examples and tests\n    s = s.replace('\"we-are-going-to-inherit-the-earth\"', '\"%s\"' % sep.join('we are going to inherit the earth'.split()))\n    s = re.sub(r'(=> \")([^\"]*)(\")', lambda m: m[1] + m[2].replace('-', sep) + m[3], s)\n    head, tail = s.rsplit('\\n}', 1)\n    s = head + '\\n' + ''.join('    t!(test%d: \"%s\" => \"%s\");\\n' % (14 + i, a, b) for i, (a, b) in enumerate(extra)) + '}' + tail\n    open('src/%s.rs' % mod, 'w', encoding='utf-8').write(s)\n\nmake('dot', 'Dot', '.', 'dot', 'dot.case', [('dot.case', 'dot.case'), ('..Leading.and..trailing..', 'leading.and.trailing'), ('path/case', 'path.case')])\nmake('path', 'Path', '/', 'path', 'path/case', [('path/case', 'path/case'), ('//Leading/and//trailing//', 'leading/and/trailing'), ('dot.case', 'dot/case')])\n\ndef sub(path, old, new):\n    s = open(path, encoding='utf-8').read()\n    assert s.count(old) == 1, (path, old)\n    open(path, 'w', encoding='utf-8').write(s.replace(old, new))\n\nsub('src/lib.rs', 'mod kebab;\\n', 'mod dot;\\nmod kebab;\\n')\nsub('src/lib.rs', 'mod lower_camel;\\n', 'mod lower_camel;\\nmod path;\\n')\nsub('src/lib.rs', 'pub use kebab::', 'pub use dot::{AsDotCase, ToDotCase};\\npub use kebab::')\nsub('src/lib.rs', 'pub use shouty_kebab::', 'pub use path::{AsPathCase, ToPathCase};\\npub use shouty_kebab::')\nsub('src/lib.rs', '//! 8. Train-Case\\n', '//! 8. Train-Case\\n//! 9. dot.case\\n//! 10. path/case\\n')\nsub('README.md', '8. Train-Case\\n', '8. Train-Case\\n9. dot.case\\n10. path/case\\n')\nsub('CHANGELOG.md', '# unreleased\\n', '# unreleased\\n\\n- Add dot.case support (`ToDotCase`, `AsDotCase`).\\n- Add path/case support (`ToPathCase`, `AsPathCase`).\\n- Add a `convert` example that converts command line arguments or stdin.\\n')\nEOF\npython3 -I /tmp/gen.py && mkdir examples && cat > examples/convert.rs <<'EOF'\n//! Converts words to the named case.\n//!\n//! ```text\n//! cargo run --example convert -- <case> [words...]\n//! ```\n//!\n//! Without any words, each line of standard input is converted.\n\nuse std::io::{self, BufRead, Write};\nuse std::{env, process};\n\nuse heck::{\n    ToDotCase, ToKebabCase, ToLowerCamelCase, ToPathCase, ToShoutyKebabCase, ToShoutySnakeCase,\n    ToSnakeCase, ToTitleCase, ToTrainCase, ToUpperCamelCase,\n};\n\ntype Convert = fn(&str) -> String;\n\nconst CASES: &[(&str, Convert)] = &[\n    (\"upper-camel\", |s| s.to_upper_camel_case()),\n    (\"lower-camel\", |s| s.to_lower_camel_case()),\n    (\"snake\", |s| s.to_snake_case()),\n    (\"kebab\", |s| s.to_kebab_case()),\n    (\"shouty-snake\", |s| s.to_shouty_snake_case()),\n    (\"title\", |s| s.to_title_case()),\n    (\"shouty-kebab\", |s| s.to_shouty_kebab_case()),\n    (\"train\", |s| s.to_train_case()),\n    (\"dot\", |s| s.to_dot_case()),\n    (\"path\", |s| s.to_path_case()),\n];\n\nfn usage() -> ! {\n    let names: Vec<&str> = CASES.iter().map(|&(name, _)| name).collect();\n    eprintln!(\"usage: convert <case> [words...]\");\n    eprintln!(\"cases: {}\", names.join(\", \"));\n    process::exit(2);\n}\n\nfn main() -> io::Result<()> {\n    let mut args = env::args().skip(1);\n    let name = args.next().unwrap_or_else(|| usage());\n    let convert = match CASES.iter().find(|&&(case, _)| case == name) {\n        Some(&(_, convert)) => convert,\n        None => usage(),\n    };\n\n    let words: Vec<String> = args.collect();\n    let stdout = io::stdout();\n    let mut out = stdout.lock();\n\n    if words.is_empty() {\n        for line in io::stdin().lock().lines() {\n            writeln!(out, \"{}\", convert(&line?))?;\n        }\n    } else {\n        writeln!(out, \"{}\", convert(&words.join(\" \")))?;\n    }\n\n    Ok(())\n}\nEOF\ncat > /tmp/run.sh <<'EOF'\nfor case in upper-camel lower-camel snake kebab shouty-snake title shouty-kebab train dot path; do\n    echo \"== $case\"\n    printf '%s\\n' 'We are going to inherit the earth.' 'XMLHttpRequest' 'mixed_up SHOUTY-and/dotted.input' |\n        cargo run -q --example convert -- \"$case\"\ndone\nEOF\nbash /tmp/run.sh | tee /tmp/out.txt\npython3 -I - <<'EOF'\nscript = open('/tmp/run.sh').read()\nout = open('/tmp/out.txt', encoding='utf-8').read()\ns = open('README.md', encoding='utf-8').read()\nblock = \"\"\"## Example\n\nThe `convert` example takes a case name, followed by the words to convert. Without\nany words, it converts each line of standard input:\n\n```console\n$ cargo run -q --example convert -- path We are going to inherit the earth.\nwe/are/going/to/inherit/the/earth\n```\n\nRunning it for every case on a few inputs:\n\n```sh\n\"\"\" + script + \"\"\"```\n\nprints:\n\n```text\n\"\"\" + out + \"\"\"```\n\n## MSRV\n\"\"\"\nassert s.count('## MSRV\\n') == 1\nopen('README.md', 'w', encoding='utf-8').write(s.replace('## MSRV\\n', block))\nEOF\ncargo run -q --example convert -- path We are going to inherit the earth.\ncargo run -q --example convert -- nope; echo \"exit $?\"\ncargo test 2>&1 | grep -Ei 'warning|error|test result|Running|fail'; echo \"exit ${PIPESTATUS[0]}\"\nRUSTFLAGS=\"-D warnings\" cargo test -q 2>&1 | tail -4; cargo doc --no-deps 2>&1 | tail -3; rustfmt --check --edition 2021 src/lib.rs examples/convert.rs; rustup toolchain list; git status --short; cat src/path.rs"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "touch src/lib.rs && cargo test --no-run 2>&1 | grep -B3 -A15 '^warning'; grep -rn 'unicode' src/*.rs Cargo.toml.orig"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "sed -i '70{/cfg(feature = \"unicode\")/d}' src/train.rs && git diff src/train.rs && cargo test 2>&1 | grep -E 'warning|error|test result|train::|panicked|left|right'; RUSTFLAGS=\"-D warnings\" cargo test -q 2>&1 | grep -E 'warning|error|test result'; bash /tmp/run.sh | diff - /tmp/out.txt && echo \"README output matches\"; rm -rf target Cargo.lock; git status --short"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

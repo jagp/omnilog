@@ -1,0 +1,534 @@
+{
+"id": "xmltodict",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status && git branch -a && git log --oneline --graph --all -n 15 && ls && cat README.md | head -150",
+"description": "Inspect repo status, branches, log and README"
+}
+],
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "cat xmltodict.py && ls tests && sed -n 1,60p tests/test_dicttoxml.py 2>/dev/null",
+"description": "Read unparse source and list tests"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "grep -n \"^## \\|^### \" README.md && sed -n '/## Roundtripping/,/^## [A-Z]/p' README.md | head -120 && grep -n \"unparse\" tests/*.py | head -5 && python -m pytest -q 2>&1 | tail -5",
+"description": "Show README sections, unparse tests, and baseline test run"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "git checkout -b sort-keys && tail -c 300 tests/test_dicttoxml.py | cat -A | tail -3",
+"description": "Create sort-keys branch and check test file ending"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0004",
+{
+"replace_all": false,
+"file_path": "{{P}}/xmltodict.py",
+"old_string": "          comment_key='#comment',\n          declared_prefixes=None):\n    if isinstance(key, str) and key == comment_key:",
+"new_string": "          comment_key='#comment',\n          declared_prefixes=None,\n          sort_keys=False):\n    if isinstance(key, str) and key == comment_key:"
+}
+],
+[
+"Edit",
+"toolu_s0005",
+{
+"replace_all": false,
+"file_path": "{{P}}/xmltodict.py",
+"old_string": "    if not hasattr(value, '__iter__') or isinstance(value, (str, bytes, bytearray, memoryview, Mapping)):\n        value = [value]\n    for index, v in enumerate(value):\n        if full_document and depth == 0 and index > 0:\n            raise ValueError('document with multiple roots')\n        if v is None:\n            v = {}\n        elif not isinstance(v, (Mapping, str)):\n            if expand_iter and hasattr(v, '__iter__') and not isinstance(v, (bytes, bytearray, memoryview)):\n                v = {expand_iter: v}\n            else:\n                v = _convert_value_to_string(v, encoding=encoding, bytes_errors=bytes_errors)\n        if isinstance(v, str):\n            v = {cdata_key: v}\n        cdata = None\n        attrs = {}\n        children = []\n        for ik, iv in v.items():",
+"new_string": "    if not hasattr(value, '__iter__') or isinstance(value, (str, bytes, bytearray, memoryview, Mapping)):\n        value = [value]\n    for index, v in enumerate(value):\n        if full_document and depth == 0 and index > 0:\n            raise ValueError('document with multiple roots')\n        if v is None:\n            v = {}\n        elif not isinstance(v, (Mapping, str)):\n            if expand_iter and hasattr(v, '__iter__') and not isinstance(v, (bytes, bytearray, memoryview)):\n                v = {expand_iter: v}\n            else:\n                v = _convert_value_to_string(v, encoding=encoding, bytes_errors=bytes_errors)\n        if isinstance(v, str):\n            v = {cdata_key: v}\n        cdata = None\n        attrs = {}\n        children = []\n        items = v.items()\n        if sort_keys:\n            items = sorted(items, key=lambda item: str(item[0]))\n        for ik, iv in items:"
+}
+],
+[
+"Edit",
+"toolu_s0006",
+{
+"replace_all": false,
+"file_path": "{{P}}/xmltodict.py",
+"old_string": "                if ik == attr_prefix + 'xmlns' and isinstance(iv, Mapping):\n                    for k, v in iv.items():",
+"new_string": "                if ik == attr_prefix + 'xmlns' and isinstance(iv, Mapping):\n                    ns_items = iv.items()\n                    if sort_keys:\n                        ns_items = sorted(ns_items, key=lambda item: str(item[0]))\n                    for k, v in ns_items:"
+}
+],
+[
+"Edit",
+"toolu_s0007",
+{
+"replace_all": false,
+"file_path": "{{P}}/xmltodict.py",
+"old_string": "            content_handler.startElement(key, AttributesImpl(attrs))\n        if pretty and children:\n            content_handler.ignorableWhitespace(newl)\n        for child_key, child_value in children:\n            _emit(child_key, child_value, content_handler,\n                  attr_prefix, cdata_key, depth+1, preprocessor,\n                  pretty, newl, indent, namespaces=namespaces,\n                  namespace_separator=namespace_separator,\n                  expand_iter=expand_iter, encoding=encoding,\n                  bytes_errors=bytes_errors, comment_key=comment_key,\n                  declared_prefixes=declared_prefixes)",
+"new_string": "            content_handler.startElement(key, AttributesImpl(attrs))\n        if pretty and children:\n            content_handler.ignorableWhitespace(newl)\n        for child_key, child_value in children:\n            _emit(child_key, child_value, content_handler,\n                  attr_prefix, cdata_key, depth+1, preprocessor,\n                  pretty, newl, indent, namespaces=namespaces,\n                  namespace_separator=namespace_separator,\n                  expand_iter=expand_iter, encoding=encoding,\n                  bytes_errors=bytes_errors, comment_key=comment_key,\n                  declared_prefixes=declared_prefixes,\n                  sort_keys=sort_keys)"
+}
+],
+[
+"Edit",
+"toolu_s0008",
+{
+"replace_all": false,
+"file_path": "{{P}}/xmltodict.py",
+"old_string": "def unparse(input_dict, output=None, encoding='utf-8', full_document=True,\n            short_empty_elements=False, comment_key='#comment',\n            **kwargs):",
+"new_string": "def unparse(input_dict, output=None, encoding='utf-8', full_document=True,\n            short_empty_elements=False, comment_key='#comment',\n            sort_keys=False, **kwargs):"
+}
+],
+[
+"Edit",
+"toolu_s0009",
+{
+"replace_all": false,
+"file_path": "{{P}}/xmltodict.py",
+"old_string": "            comment_key=comment_key,\n            declared_prefixes=declared_prefixes,\n            **kwargs,\n        )",
+"new_string": "            comment_key=comment_key,\n            declared_prefixes=declared_prefixes,\n            sort_keys=sort_keys,\n            **kwargs,\n        )"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0010",
+{
+"replace_all": false,
+"file_path": "{{P}}/xmltodict.py",
+"old_string": "                  bytes_errors=bytes_errors, comment_key=comment_key,\n                  declared_prefixes=declared_prefixes)",
+"new_string": "                  bytes_errors=bytes_errors, comment_key=comment_key,\n                  declared_prefixes=declared_prefixes,\n                  sort_keys=sort_keys)"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0011",
+{
+"command": "cat >> tests/test_dicttoxml.py <<'EOF'\n\n\ndef test_sort_keys_orders_attributes_and_children():\n    obj = {'r': {'@z': '1', '@b': '2', 'c': '3', 'a': '4', '#text': 'x'}}\n    assert unparse(obj, sort_keys=True, full_document=False) == (\n        '<r b=\"2\" z=\"1\"><a>4</a><c>3</c>x</r>'\n    )\n\n\ndef test_sort_keys_is_recursive():\n    obj = {'r': {'b': {'@y': '1', '@x': '2', 'd': '3', 'c': '4'}}}\n    assert unparse(obj, sort_keys=True, full_document=False) == (\n        '<r><b x=\"2\" y=\"1\"><c>4</c><d>3</d></b></r>'\n    )\n\n\ndef test_sort_keys_sorts_xmlns_declarations():\n    obj = {'a': {'@xmlns': {'z': 'urn:z', 'a': 'urn:a'}}}\n    assert unparse(obj, sort_keys=True, full_document=False) == (\n        '<a xmlns:a=\"urn:a\" xmlns:z=\"urn:z\"></a>'\n    )\n\n\ndef test_sort_keys_keeps_list_item_order():\n    obj = {'r': {'b': ['2', '1'], 'a': 'x'}}\n    assert unparse(obj, sort_keys=True, full_document=False) == (\n        '<r><a>x</a><b>2</b><b>1</b></r>'\n    )\n\n\ndef test_sort_keys_default_preserves_insertion_order():\n    obj = {'r': {'@z': '1', '@b': '2', 'c': '3', 'a': '4'}}\n    assert unparse(obj, full_document=False) == (\n        '<r z=\"1\" b=\"2\"><c>3</c><a>4</a></r>'\n    )\n\n\ndef test_sort_keys_roundtrip():\n    obj = {'r': {'@z': '1', '@a': '2', 'y': ['1', '2'], 'b': {'#text': 'q'}}}\n    xml = unparse(obj, sort_keys=True)\n    assert parse(xml) == obj\n    assert unparse(parse(xml), sort_keys=True) == xml\nEOF\npython - <<'EOF'\nimport re\np='README.md'\ns=open(p,encoding='utf-8').read()\nanchor=\"## API Reference\"\npara='''By default, `unparse()` writes attributes and child elements in the order they appear in the dict. Pass `sort_keys=True` to emit them in sorted key order instead, which gives stable, diff-friendly output regardless of how the dict was built:\n\n```python\n>>> xmltodict.unparse({'r': {'@z': '1', '@b': '2', 'c': '3', 'a': '4'}},\n...                   sort_keys=True, full_document=False)\n'<r b=\"2\" z=\"1\"><a>4</a><c>3</c></r>'\n```\n\n'''\nassert s.count(anchor)==1\ns=s.replace(anchor, para+anchor)\nopen(p,'w',encoding='utf-8').write(s)\nEOF\npython -m pytest -q 2>&1 | tail -3; python -c \"\nimport xmltodict\nprint(xmltodict.unparse({'r': {'@z': '1', '@b': '2', 'c': '3', 'a': '4'}}, sort_keys=True, full_document=False))\"",
+"description": "Append sort_keys tests, add README paragraph, run tests"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0012",
+{
+"command": "sed -i \"s/'b': {'#text': 'q'}}}/'b': 'q'}}/\" tests/test_dicttoxml.py && python -m pytest -q 2>&1 | tail -2 && git diff --stat && git add -A && git commit -q -m \"Add sort_keys option to unparse\n\nWhen sort_keys=True, attributes (including xmlns declarations) and child\nelements are emitted in sorted key order. Defaults to False, preserving\ndict insertion order. Adds tests and a README section.",
+"description": "Fix roundtrip test, run tests, and commit sort-keys"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0013",
+{
+"command": "git checkout -q master && git checkout -q -b cdata-keys && git branch --show-current",
+"description": "Create cdata-keys branch from master"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0014",
+{
+"command": "git status --short && grep -n \"sort_keys\\|cdata_keys\" xmltodict.py; grep -n \"def _emit\" -A 3 xmltodict.py | head; grep -n \"if cdata is not None\" -A 2 xmltodict.py; grep -n \"^def unparse\" -A 3 xmltodict.py; grep -n \"class _XMLGenerator\" -A 12 xmltodict.py",
+"description": "Confirm cdata-keys branch has original xmltodict.py"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0015",
+{
+"replace_all": false,
+"file_path": "{{P}}/xmltodict.py",
+"old_string": "class _XMLGenerator(XMLGenerator):\n    def characters(self, content):\n        if content:\n            self._finish_pending_start_element()\n            # Literal CR and CRLF are normalized by XML parsers. A character\n            # reference preserves the original text, including CRLF pairs.\n            self._write(escape(content, {'\\r': '&#13;'}))\n",
+"new_string": "class _XMLGenerator(XMLGenerator):\n    def characters(self, content):\n        if content:\n            self._finish_pending_start_element()\n            # Literal CR and CRLF are normalized by XML parsers. A character\n            # reference preserves the original text, including CRLF pairs.\n            self._write(escape(content, {'\\r': '&#13;'}))\n\n    def cdata(self, content):\n        if content:\n            self._finish_pending_start_element()\n            # \"]]>\" cannot appear inside a CDATA section, so close the section\n            # before the \">\" and reopen it. Literal CR is normalized by parsers\n            # even inside CDATA, so it is written as a character reference.\n            content = (content.replace(']]>', ']]]]><![CDATA[>')\n                              .replace('\\r', ']]>&#13;<![CDATA['))\n            self._write(f'<![CDATA[{content}]]>')\n"
+}
+],
+[
+"Edit",
+"toolu_s0016",
+{
+"replace_all": false,
+"file_path": "{{P}}/xmltodict.py",
+"old_string": "          comment_key='#comment',\n          declared_prefixes=None):\n    if isinstance(key, str) and key == comment_key:",
+"new_string": "          comment_key='#comment',\n          declared_prefixes=None,\n          cdata_keys=()):\n    if isinstance(key, str) and key == comment_key:"
+}
+],
+[
+"Edit",
+"toolu_s0017",
+{
+"replace_all": false,
+"file_path": "{{P}}/xmltodict.py",
+"old_string": "    key = _process_namespace(key, namespaces, namespace_separator)\n    if preprocessor is not None:",
+"new_string": "    input_key = key\n    key = _process_namespace(key, namespaces, namespace_separator)\n    if preprocessor is not None:"
+}
+],
+[
+"Edit",
+"toolu_s0018",
+{
+"replace_all": false,
+"file_path": "{{P}}/xmltodict.py",
+"old_string": "        if cdata is not None:\n            content_handler.characters(_validate_text(cdata, \"text\"))",
+"new_string": "        if cdata is not None:\n            text = _validate_text(cdata, \"text\")\n            if input_key in cdata_keys:\n                content_handler.cdata(text)\n            else:\n                content_handler.characters(text)"
+}
+],
+[
+"Edit",
+"toolu_s0019",
+{
+"replace_all": false,
+"file_path": "{{P}}/xmltodict.py",
+"old_string": "                  bytes_errors=bytes_errors, comment_key=comment_key,\n                  declared_prefixes=declared_prefixes)",
+"new_string": "                  bytes_errors=bytes_errors, comment_key=comment_key,\n                  declared_prefixes=declared_prefixes,\n                  cdata_keys=cdata_keys)"
+}
+],
+[
+"Edit",
+"toolu_s0020",
+{
+"replace_all": false,
+"file_path": "{{P}}/xmltodict.py",
+"old_string": "def unparse(input_dict, output=None, encoding='utf-8', full_document=True,\n            short_empty_elements=False, comment_key='#comment',\n            **kwargs):",
+"new_string": "def unparse(input_dict, output=None, encoding='utf-8', full_document=True,\n            short_empty_elements=False, comment_key='#comment',\n            cdata_keys=(), **kwargs):"
+}
+],
+[
+"Edit",
+"toolu_s0021",
+{
+"replace_all": false,
+"file_path": "{{P}}/xmltodict.py",
+"old_string": "    bytes_errors = kwargs.pop('bytes_errors', 'replace')\n    try:\n        codecs.lookup_error(bytes_errors)\n    except LookupError as exc:\n        raise ValueError(f\"Invalid bytes_errors handler: {bytes_errors}\") from exc\n",
+"new_string": "    bytes_errors = kwargs.pop('bytes_errors', 'replace')\n    try:\n        codecs.lookup_error(bytes_errors)\n    except LookupError as exc:\n        raise ValueError(f\"Invalid bytes_errors handler: {bytes_errors}\") from exc\n    if isinstance(cdata_keys, str):\n        # A bare string would otherwise match by substring membership.\n        cdata_keys = (cdata_keys,)\n"
+}
+],
+[
+"Edit",
+"toolu_s0022",
+{
+"replace_all": false,
+"file_path": "{{P}}/xmltodict.py",
+"old_string": "            comment_key=comment_key,\n            declared_prefixes=declared_prefixes,\n            **kwargs,\n        )",
+"new_string": "            comment_key=comment_key,\n            declared_prefixes=declared_prefixes,\n            cdata_keys=cdata_keys,\n            **kwargs,\n        )"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0023",
+{
+"command": "cat >> tests/test_dicttoxml.py <<'EOF'\n\n\ndef test_cdata_keys_wraps_listed_text_only():\n    obj = {'r': {'s': 'a<b&c', 't': 'x<y'}}\n    assert unparse(obj, cdata_keys=('s',), full_document=False) == (\n        '<r><s><![CDATA[a<b&c]]></s><t>x&lt;y</t></r>'\n    )\n\n\ndef test_cdata_keys_accepts_bare_string():\n    obj = {'s': 'a<b'}\n    assert unparse(obj, cdata_keys='s', full_document=False) == (\n        '<s><![CDATA[a<b]]></s>'\n    )\n\n\ndef test_cdata_keys_splits_cdata_end_marker():\n    xml = unparse({'s': 'a]]>b]]>]]>c'}, cdata_keys=('s',), full_document=False)\n    assert xml == (\n        '<s><![CDATA[a]]]]><![CDATA[>b]]]]><![CDATA[>]]]]><![CDATA[>c]]></s>'\n    )\n    assert parse(xml) == {'s': 'a]]>b]]>]]>c'}\n\n\ndef test_cdata_keys_preserves_carriage_return():\n    obj = {'s': 'a\\r\\nb\\rc'}\n    xml = unparse(obj, cdata_keys=('s',), full_document=False)\n    assert '\\r' not in xml\n    assert parse(xml) == obj\n\n\ndef test_cdata_keys_with_attributes():\n    obj = {'s': {'@id': '1', '#text': 'x<y'}}\n    xml = unparse(obj, cdata_keys=('s',), full_document=False)\n    assert xml == '<s id=\"1\"><![CDATA[x<y]]></s>'\n    assert parse(xml) == obj\n\n\ndef test_cdata_keys_applies_to_each_list_item():\n    obj = {'s': ['a<', 'b']}\n    assert unparse(obj, cdata_keys=('s',), full_document=False) == (\n        '<s><![CDATA[a<]]></s><s><![CDATA[b]]></s>'\n    )\n\n\ndef test_cdata_keys_empty_text_has_no_section():\n    assert unparse({'s': ''}, cdata_keys=('s',), full_document=False) == '<s></s>'\n\n\ndef test_cdata_keys_default_escapes_as_before():\n    obj = {'s': 'a<b]]>c'}\n    assert unparse(obj, full_document=False) == '<s>a&lt;b]]&gt;c</s>'\n\n\ndef test_cdata_keys_still_validates_text():\n    with pytest.raises(ValueError, match='Invalid text value'):\n        unparse({'s': 'bad\\x00text'}, cdata_keys=('s',))\n\n\n@pytest.mark.parametrize('text', [\n    'plain',\n    'a<b>&\"c\\'',\n    ']]>',\n    'end]]',\n    '<![CDATA[nested]]>',\n    'line\\r\\nbreak\\r',\n])\ndef test_cdata_keys_roundtrip(text):\n    obj = {'r': {'s': text}}\n    xml = unparse(obj, cdata_keys=('s',))\n    assert parse(xml) == obj\nEOF\npython -m pytest -q 2>&1 | tail -15",
+"description": "Append cdata_keys tests and run test suite"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0024",
+{
+"command": "python - <<'EOF'\np='tests/test_dicttoxml.py'\ns=open(p,encoding='utf-8').read()\nold=\"\"\"    xml = unparse(obj, cdata_keys=('s',))\n    assert parse(xml) == obj\n\"\"\"\nassert s.endswith(old)\ns=s[:-len(old)]+\"\"\"    xml = unparse(obj, cdata_keys=('s',))\n    assert parse(xml, strip_whitespace=False) == obj\n\"\"\"\nopen(p,'w',encoding='utf-8').write(s)\nEOF\npython -m pytest -q 2>&1 | tail -2",
+"description": "Adjust roundtrip test for whitespace stripping and rerun"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0025",
+{
+"command": "python - <<'EOF'\np='README.md'\ns=open(p,encoding='utf-8').read()\nanchor=\"## API Reference\"\npara='''Text of selected elements can be written as CDATA sections by listing their keys in `cdata_keys`. This is useful for embedded scripts or markup that would otherwise need many `&lt;` escapes. Any `]]>` in the text is split across sections so the output stays well-formed:\n\n```python\n>>> xmltodict.unparse({'page': {'script': 'if (a < b && c > d) {}'}},\n...                   cdata_keys=('script',), full_document=False)\n'<page><script><![CDATA[if (a < b && c > d) {}]]></script></page>'\n```\n\n'''\nassert s.count(anchor)==1\ns=s.replace(anchor, para+anchor)\nopen(p,'w',encoding='utf-8').write(s)\nEOF\npython -c \"\nimport xmltodict\nprint(xmltodict.unparse({'page': {'script': 'if (a < b && c > d) {}'}}, cdata_keys=('script',), full_document=False))\nprint(xmltodict.unparse({'s': 'a]]>b'}, cdata_keys=('s',), full_document=False))\"\ngit diff --stat && git add -A && git commit -q -m \"Add cdata_keys option to unparse\n\nElements whose keys are listed in cdata_keys have their text written as\na CDATA section. A ']]>' in the text is split across sections, and CR is\nwritten as a character reference so it survives parsing. Adds tests and\na README section.",
+"description": "Add cdata_keys README section, verify examples, commit"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0026",
+{
+"command": "git checkout -q master && git merge --no-ff -q sort-keys -m \"Merge branch 'sort-keys'\" && git log --oneline -1 && git merge --no-ff cdata-keys -m \"Merge branch 'cdata-keys'\"; echo \"exit=$?\"; git status --short",
+"description": "Merge sort-keys into master, then attempt cdata-keys merge"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0027",
+{
+"command": "git merge --abort && git status --short && echo \"--- start tracks:\" && git ls-tree -r --name-only 5376bbc | grep -c pycache; echo \"--- files in sort-keys commit:\"; git show --stat --format= 8e8b55b; echo \"--- files in cdata-keys commit:\"; git show --stat --format= 48fed16; echo \"--- gitignore:\"; cat .gitignore 2>/dev/null | head -5; git check-ignore -v tests/__pycache__ __pycache__ 2>&1",
+"description": "Abort merge and inspect pycache files in commits"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0028",
+{
+"command": "git status --short; git log --oneline --all -n 6 && set -e; \\\ngit checkout -q sort-keys && git rm -r -q --cached __pycache__ tests/__pycache__ && git commit -q --amend --no-edit && \\\ngit checkout -q cdata-keys && git rm -r -q --cached __pycache__ tests/__pycache__ && git commit -q --amend --no-edit && \\\ngit checkout -q master && git reset -q --hard 5376bbc && \\\nrm -rf __pycache__ tests/__pycache__ && echo \"--- after cleanup:\" && git status --short && git log --oneline --all --graph && git show --stat --format='%h %s' sort-keys | tail -4 && git show --stat --format='%h %s' cdata-keys | tail -4",
+"description": "Amend branch commits to drop pycache, reset master, clean artifacts"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0029",
+{
+"command": "git branch --show-current && rm -rf __pycache__ tests/__pycache__ && git status --short && git checkout -q sort-keys && git rm -r -q --cached __pycache__ tests/__pycache__ && git commit -q --amend --no-edit && git checkout -q cdata-keys && git rm -r -q --cached __pycache__ tests/__pycache__ && git commit -q --amend --no-edit && git checkout -q master && git reset -q --hard 5376bbc && rm -rf __pycache__ tests/__pycache__ && echo \"--- state:\" && git branch --show-current && git status --short && git log --oneline --all --graph && echo \"--- sort-keys:\" && git show --stat --format='%h %s' sort-keys | cat && echo \"--- cdata-keys:\" && git show --stat --format='%h %s' cdata-keys | cat",
+"description": "Remove pyc files, amend both branches, reset master"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0030",
+{
+"command": "git branch --show-current && git status --short && git log --oneline --all --graph && for b in sort-keys cdata-keys master; do echo \"--- $b:\"; git show --stat --format='%h %s' $b | cat; done",
+"description": "Inspect current branch, status, and commit contents"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0031",
+{
+"command": "git checkout -q cdata-keys && git rm -r -q --cached __pycache__ tests/__pycache__ && git commit -q --amend --no-edit && git checkout -q master && git reset -q --hard 5376bbc && git status --short && git log --oneline --all --graph && for b in sort-keys cdata-keys; do echo \"--- $b:\"; git show --stat --format='%h %s' $b | cat; done",
+"description": "Fix cdata-keys commit, reset master to start, verify"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0032",
+{
+"command": "echo \"on: $(git branch --show-current)\" && rm -rf __pycache__ tests/__pycache__ && git checkout -q cdata-keys && git rm -r -q --cached __pycache__ tests/__pycache__ && git commit -q --amend --no-edit && git checkout -q master && git reset -q --hard 5376bbc && git status --short && git log --oneline --all --graph && for b in sort-keys cdata-keys; do echo \"--- $b:\"; git show --stat --format='%h %s' $b | cat; done",
+"description": "Remove stray pyc, fix cdata-keys commit, reset master"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0033",
+{
+"command": "rm -rf __pycache__ tests/__pycache__ && git checkout -q master && git reset -q --hard 5376bbc && git status --short && git log --oneline --all --graph && for b in sort-keys cdata-keys; do echo \"--- $b:\"; git show --stat --format='%h %s' $b | cat; done",
+"description": "Clear pyc files, reset master to start, verify branches"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0034",
+{
+"command": "git merge --no-ff -q sort-keys -m \"Merge branch 'sort-keys'\" && git log --oneline -1 && (git merge --no-ff cdata-keys -m \"Merge branch 'cdata-keys'\"; echo \"exit=$?\") ; git status --short; echo \"--- conflicts:\"; git diff --name-only --diff-filter=U",
+"description": "Merge sort-keys, then cdata-keys, and list conflicts"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0035",
+{
+"command": "grep -n \"<<<<<<<\\|=======\\|>>>>>>>\" xmltodict.py README.md tests/test_dicttoxml.py",
+"description": "Locate conflict markers in each conflicted file"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0036",
+{
+"command": "sed -n 508,520p xmltodict.py && echo ---- && sed -n 614,624p xmltodict.py && echo ---- && sed -n 660,670p xmltodict.py && echo ---- && sed -n 716,728p xmltodict.py && echo ---- && sed -n 205,228p README.md && echo ---- && sed -n 1093,1097p tests/test_dicttoxml.py && sed -n 1134,1138p tests/test_dicttoxml.py",
+"description": "View each conflict hunk in context"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0037",
+{
+"command": "python - <<'EOF'\nimport re\n\ndef replace_once(s, old, new):\n    assert s.count(old) == 1, (s.count(old), old[:60])\n    return s.replace(old, new)\n\n# --- xmltodict.py: keep both options everywhere\np = 'xmltodict.py'\ns = open(p, encoding='utf-8').read()\ns = replace_once(s,\n\"\"\"<<<<<<< HEAD\n          sort_keys=False):\n=======\n          cdata_keys=()):\n>>>>>>> cdata-keys\n\"\"\",\n\"\"\"          sort_keys=False,\n          cdata_keys=()):\n\"\"\")\ns = replace_once(s,\n\"\"\"                  declared_prefixes=declared_prefixes,\n<<<<<<< HEAD\n                  sort_keys=sort_keys)\n=======\n                  cdata_keys=cdata_keys)\n>>>>>>> cdata-keys\n\"\"\",\n\"\"\"                  declared_prefixes=declared_prefixes,\n                  sort_keys=sort_keys,\n                  cdata_keys=cdata_keys)\n\"\"\")\ns = replace_once(s,\n\"\"\"<<<<<<< HEAD\n            sort_keys=False, **kwargs):\n=======\n            cdata_keys=(), **kwargs):\n>>>>>>> cdata-keys\n\"\"\",\n\"\"\"            sort_keys=False, cdata_keys=(), **kwargs):\n\"\"\")\ns = replace_once(s,\n\"\"\"<<<<<<< HEAD\n            sort_keys=sort_keys,\n=======\n            cdata_keys=cdata_keys,\n>>>>>>> cdata-keys\n\"\"\",\n\"\"\"            sort_keys=sort_keys,\n            cdata_keys=cdata_keys,\n\"\"\")\nassert '<<<<<<<' not in s and '>>>>>>>' not in s and '\\n=======\\n' not in s\nopen(p, 'w', encoding='utf-8').write(s)\n\n# --- README.md: keep both sections, sort_keys first\np = 'README.md'\ns = open(p, encoding='utf-8').read()\nm = re.search(r'<<<<<<< HEAD\\n(.*?)=======\\n(.*?)>>>>>>> cdata-keys\\n```\\n', s, re.S)\nassert m\nours, theirs = m.group(1), m.group(2)\n# Each side's own closing fence sits inside its block; the shared fence follows the marker.\nmerged = ours + \"```\\n\\n\" + theirs + \"```\\n\"\ns = s[:m.start()] + merged + s[m.end():]\nassert '<<<<<<<' not in s and '>>>>>>>' not in s\nopen(p, 'w', encoding='utf-8').write(s)\n\n# --- tests: keep both test groups\np = 'tests/test_dicttoxml.py'\ns = open(p, encoding='utf-8').read()\nm = re.search(r'<<<<<<< HEAD\\n(.*?)=======\\n(.*?)>>>>>>> cdata-keys\\n', s, re.S)\nassert m\nours, theirs = m.group(1), m.group(2)\ns = s[:m.start()] + ours.rstrip('\\n') + '\\n\\n\\n' + theirs.lstrip('\\n') + s[m.end():]\nassert '<<<<<<<' not in s and '>>>>>>>' not in s and '\\n=======\\n' not in s\nopen(p, 'w', encoding='utf-8').write(s)\nprint(\"resolved\")\nEOF\nsed -n 205,240p README.md",
+"description": "Resolve conflicts keeping both sort_keys and cdata_keys"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0038",
+{
+"command": "PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider 2>&1 | tail -3 && sed -n 497,520p xmltodict.py && grep -n \"cdata_keys\\|sort_keys\" xmltodict.py",
+"description": "Run merged test suite and review merged signatures"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0039",
+{
+"command": "git add README.md tests/test_dicttoxml.py xmltodict.py && git status --short && git commit -q -m \"Merge branch 'cdata-keys'\n\nCombine the sort_keys and cdata_keys options. Conflicts were in the\n_emit/unparse signatures and forwarding calls, the README, and the end of\nthe unparse test module; both sides are kept.",
+"description": "Stage resolved files, commit merge, show graph"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0040",
+{
+"command": "PYTHONDONTWRITEBYTECODE=1 python -m pytest -p no:cacheprovider -q 2>&1 | tail -2 && PYTHONDONTWRITEBYTECODE=1 python -c \"\nimport xmltodict\nprint(xmltodict.unparse({'r': {'@z': '1', '@a': '2', 's': 'x<]]>y', 'b': 'q'}}, sort_keys=True, cdata_keys=('s',), full_document=False))\" && git status --short && echo \"clean\"",
+"description": "Final full test run and combined-options check"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

@@ -1,0 +1,455 @@
+{
+"id": "mustache",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status && git log --oneline | head -5 && ls -la && cat package.json && ls test && wc -l mustache.js && head -40 CHANGELOG.md 2>/dev/null",
+"description": "Inspect repo state, package, tests, changelog"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Read",
+"toolu_s0001",
+{
+"file_path": "{{P}}/mustache.js"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "node --version && npx mocha --version; head -20 test/render-test.js; echo ---; cat test/helper.js | head -30; echo ---; cat .esmrc; echo ---; head -30 test/parse-test.js; echo ---; grep -n \"strict\\|Strict\" -ri README.md CHANGELOG.md | head; echo ---; grep -n \"^#\" README.md",
+"description": "Check Node version, test imports, README structure"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "node -e \"const m=require('./mustache.js'); console.log(typeof m, typeof m.render, m.default && typeof m.default.render); console.log(m.render('{{a}}|{{#b}}x{{/b}}', {a:1}))\" ; echo \"exit $?\"; npx mocha --reporter dot test/parse-test.js test/render-test.js test/mustache-spec-test.js test/context-test.js test/scanner-test.js test/partial-test.js test/cli-test.js 2>&1 | tail -15",
+"description": "Probe how mustache.js loads on Node 22 and run baseline tests"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "npx mocha --reporter dot test/parse-test.js test/render-test.js test/mustache-spec-test.js test/context-test.js test/scanner-test.js test/partial-test.js 2>&1 | cut -c1-300 | tail -25; echo; npx mocha --reporter dot test/parse-test.js 2>&1 | cut -c1-200 | grep -v \"^\\s*$\" | tail -5",
+"description": "Run baseline unit tests with truncated output"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0005",
+{
+"command": "cat > /tmp/probe.mjs <<'EOF'\nimport m from '{{P}}/mustache.js';\nfor (const [t, v] of [['{{x}}', undefined], ['{{.}}', undefined], ['{{a.b}}', {}], ['{{a}}', {a: undefined}]]) {\n  try { console.log(JSON.stringify(t), '->', JSON.stringify(m.render(t, v))); } catch (e) { console.log(JSON.stringify(t), 'threw', e.constructor.name, e.message); }\n}\nEOF\nnode /tmp/probe.mjs",
+"description": "Probe baseline behavior of edge-case lookups"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0006",
+{
+"replace_all": false,
+"file_path": "{{P}}/mustache.js",
+"old_string": "Context.prototype.lookup = function lookup (name) {\n  var cache = this.cache;\n\n  var value;\n  if (cache.hasOwnProperty(name)) {\n    value = cache[name];\n  } else {\n    var context = this, intermediateValue, names, index, lookupHit = false;\n\n    while (context) {",
+"new_string": "Context.prototype.lookup = function lookup (name) {\n  var cache = this.cache;\n\n  var value;\n  if (cache.hasOwnProperty(name)) {\n    value = cache[name];\n  } else {\n    value = this.resolve(name).value;\n\n    cache[name] = value;\n  }\n\n  if (isFunction(value))\n    value = value.call(this.view);\n\n  return value;\n};\n\n/**\n * Walks the context hierarchy for the given `name` and reports whether a\n * property was found for it anywhere, together with the raw (uncalled) value.\n * Unlike `lookup`, this does not cache and does not invoke functions, so a\n * name that exists but holds `undefined` is reported as `found: true`.\n */\nContext.prototype.resolve = function resolve (name) {\n  var value, intermediateValue, names, index, lookupHit = false;\n  var context = this;\n\n  {\n    while (context) {"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0007",
+{
+"command": "grep -n \"Context.prototype.resolve\" mustache.js && grep -n \"^Writer.prototype.clearCache\\|^function Writer\" mustache.js",
+"description": "Locate resolve function bounds"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0008",
+{
+"command": "cat > /tmp/resolve.js <<'EOF'\nContext.prototype.resolve = function resolve (name) {\n  var value, intermediateValue, names, index, lookupHit = false;\n  var context = this;\n\n  while (context) {\n    if (name.indexOf('.') > 0) {\n      intermediateValue = context.view;\n      names = name.split('.');\n      index = 0;\n\n      /**\n       * Using the dot notion path in `name`, we descend through the\n       * nested objects.\n       *\n       * To be certain that the lookup has been successful, we have to\n       * check if the last object in the path actually has the property\n       * we are looking for. We store the result in `lookupHit`.\n       *\n       * This is specially necessary for when the value has been set to\n       * `undefined` and we want to avoid looking up parent contexts.\n       *\n       * In the case where dot notation is used, we consider the lookup\n       * to be successful even if the last \"object\" in the path is\n       * not actually an object but a primitive (e.g., a string, or an\n       * integer), because it is sometimes useful to access a property\n       * of an autoboxed primitive, such as the length of a string.\n       **/\n      while (intermediateValue != null && index < names.length) {\n        if (index === names.length - 1)\n          lookupHit = (\n            hasProperty(intermediateValue, names[index])\n            || primitiveHasOwnProperty(intermediateValue, names[index])\n          );\n\n        intermediateValue = intermediateValue[names[index++]];\n      }\n    } else {\n      intermediateValue = context.view[name];\n\n      /**\n       * Only checking against `hasProperty`, which always returns `false` if\n       * `context.view` is not an object. Deliberately omitting the check\n       * against `primitiveHasOwnProperty` if dot notation is not used.\n       *\n       * Consider this example:\n       * ```\n       * Mustache.render(\"The length of a football field is {{#length}}{{length}}{{/length}}.\", {length: \"100 yards\"})\n       * ```\n       *\n       * If we were to check also against `primitiveHasOwnProperty`, as we do\n       * in the dot notation case, then render call would return:\n       *\n       * \"The length of a football field is 9.\"\n       *\n       * rather than the expected:\n       *\n       * \"The length of a football field is 100 yards.\"\n       **/\n      lookupHit = hasProperty(context.view, name);\n    }\n\n    if (lookupHit) {\n      value = intermediateValue;\n      break;\n    }\n\n    context = context.parent;\n  }\n\n  return { found: lookupHit, value: value };\n};\n\nEOF\nstart=$(grep -n \"^Context.prototype.resolve\" mustache.js | cut -d: -f1)\nend=$(grep -n \"^ \\* A Writer knows\" mustache.js | cut -d: -f1); end=$((end-2))\nsed -n \"${end},$((end+1))p\" mustache.js | cat -A | head -3\nhead -n $((start-1)) mustache.js > /tmp/new.js && cat /tmp/resolve.js >> /tmp/new.js && tail -n +$((end)) mustache.js >> /tmp/new.js && cp /tmp/new.js mustache.js && sed -n \"$((start-12)),$((start+2))p;$((start+62)),$((start+80))p\" mustache.js",
+"description": "Replace resolve body with properly indented version"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0009",
+{
+"command": "git diff --stat && sed -n 385,420p mustache.js",
+"description": "Verify Context section after edit"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0010",
+{
+"replace_all": false,
+"file_path": "{{P}}/mustache.js",
+"old_string": "  return { found: lookupHit, value: value };\n};\n\n\n/**",
+"new_string": "  return { found: lookupHit, value: value };\n};\n\n/**"
+}
+],
+[
+"Edit",
+"toolu_s0011",
+{
+"replace_all": false,
+"file_path": "{{P}}/mustache.js",
+"old_string": "function escapeRegExp (string) {",
+"new_string": "/**\n * Describes a position in `template` (as a character offset, the way tokens\n * record them) as a human-readable line and column.\n */\nfunction describePosition (template, index) {\n  if (typeof template !== 'string')\n    return 'offset ' + index;\n\n  var before = template.slice(0, index).split('\\n');\n  return 'line ' + before.length + ', column ' + (before[before.length - 1].length + 1) +\n    ' (offset ' + index + ')';\n}\n\n/**\n * Builds the error thrown in strict mode for a missing `kind` ('variable' or\n * 'partial') named `name`, whose tag starts at `index` in `template`.\n */\nfunction strictModeError (kind, name, template, index) {\n  return new Error('Strict mode: missing ' + kind + ' \"' + name + '\" at ' +\n    describePosition(template, index));\n}\n\nfunction escapeRegExp (string) {"
+}
+],
+[
+"Edit",
+"toolu_s0012",
+{
+"replace_all": false,
+"file_path": "{{P}}/mustache.js",
+"old_string": "    else if (symbol === '>') value = this.renderPartial(token, context, partials, config);\n    else if (symbol === '&') value = this.unescapedValue(token, context);\n    else if (symbol === 'name') value = this.escapedValue(token, context, config);",
+"new_string": "    else if (symbol === '>') value = this.renderPartial(token, context, partials, config, originalTemplate);\n    else if (symbol === '&') value = this.unescapedValue(token, context, config, originalTemplate);\n    else if (symbol === 'name') value = this.escapedValue(token, context, config, originalTemplate);"
+}
+],
+[
+"Edit",
+"toolu_s0013",
+{
+"replace_all": false,
+"file_path": "{{P}}/mustache.js",
+"old_string": "Writer.prototype.renderPartial = function renderPartial (token, context, partials, config) {\n  if (!partials) return;\n  var tags = this.getConfigTags(config);\n\n  var value = isFunction(partials) ? partials(token[1]) : partials[token[1]];\n  if (value != null) {\n    var lineHasNonSpace = token[6];\n    var tagIndex = token[5];\n    var indentation = token[4];\n    var indentedValue = value;\n    if (tagIndex == 0 && indentation) {\n      indentedValue = this.indentPartial(value, indentation, lineHasNonSpace);\n    }\n    var tokens = this.parse(indentedValue, tags);\n    return this.renderTokens(tokens, context, partials, indentedValue, config);\n  }\n};\n\nWriter.prototype.unescapedValue = function unescapedValue (token, context) {\n  var value = context.lookup(token[1]);\n  if (value != null)\n    return value;\n};\n\nWriter.prototype.escapedValue = function escapedValue (token, context, config) {\n  var escape = this.getConfigEscape(config) || mustache.escape;\n  var value = context.lookup(token[1]);\n  if (value != null)\n    return (typeof value === 'number' && escape === mustache.escape) ? String(value) : escape(value);\n};",
+"new_string": "Writer.prototype.renderPartial = function renderPartial (token, context, partials, config, originalTemplate) {\n  if (!partials) {\n    if (this.getConfigStrict(config))\n      throw strictModeError('partial', token[1], originalTemplate, token[2]);\n    return;\n  }\n  var tags = this.getConfigTags(config);\n\n  var value = isFunction(partials) ? partials(token[1]) : partials[token[1]];\n  if (value != null) {\n    var lineHasNonSpace = token[6];\n    var tagIndex = token[5];\n    var indentation = token[4];\n    var indentedValue = value;\n    if (tagIndex == 0 && indentation) {\n      indentedValue = this.indentPartial(value, indentation, lineHasNonSpace);\n    }\n    var tokens = this.parse(indentedValue, tags);\n    return this.renderTokens(tokens, context, partials, indentedValue, config);\n  }\n\n  if (this.getConfigStrict(config))\n    throw strictModeError('partial', token[1], originalTemplate, token[2]);\n};\n\n/**\n * In strict mode, throws if the variable named by `token` does not exist in\n * any context. A name that exists but holds `null` or `undefined` is not\n * missing. Dot-notation and `.` are checked the same way as plain names.\n */\nWriter.prototype.assertVariableDefined = function assertVariableDefined (token, context, config, originalTemplate) {\n  if (!this.getConfigStrict(config) || token[1] === '.')\n    return;\n\n  if (!context.resolve(token[1]).found)\n    throw strictModeError('variable', token[1], originalTemplate, token[2]);\n};\n\nWriter.prototype.unescapedValue = function unescapedValue (token, context, config, originalTemplate) {\n  var value = context.lookup(token[1]);\n  if (value === undefined)\n    this.assertVariableDefined(token, context, config, originalTemplate);\n  if (value != null)\n    return value;\n};\n\nWriter.prototype.escapedValue = function escapedValue (token, context, config, originalTemplate) {\n  var escape = this.getConfigEscape(config) || mustache.escape;\n  var value = context.lookup(token[1]);\n  if (value === undefined)\n    this.assertVariableDefined(token, context, config, originalTemplate);\n  if (value != null)\n    return (typeof value === 'number' && escape === mustache.escape) ? String(value) : escape(value);\n};"
+}
+],
+[
+"Edit",
+"toolu_s0014",
+{
+"replace_all": false,
+"file_path": "{{P}}/mustache.js",
+"old_string": "Writer.prototype.getConfigEscape = function getConfigEscape (config) {\n  if (config && typeof config === 'object' && !isArray(config)) {\n    return config.escape;\n  }\n  else {\n    return undefined;\n  }\n};",
+"new_string": "Writer.prototype.getConfigEscape = function getConfigEscape (config) {\n  if (config && typeof config === 'object' && !isArray(config)) {\n    return config.escape;\n  }\n  else {\n    return undefined;\n  }\n};\n\nWriter.prototype.getConfigStrict = function getConfigStrict (config) {\n  return !!(config && typeof config === 'object' && !isArray(config) && config.strict);\n};"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0015",
+{
+"command": "cat > /tmp/probe2.mjs <<'EOF'\nimport m from '{{P}}/mustache.js';\nconst S = { strict: true };\nconst cases = [\n  ['{{name}}', {}, undefined, S],\n  ['Hi {{ user.name }}', {user:{}}, undefined, S],\n  ['a\\n  {{{ raw }}}', {}, undefined, S],\n  ['{{&amp}}', {}, undefined, S],\n  ['{{a}}', {a: undefined}, undefined, S],\n  ['{{a}}', {a: null}, undefined, S],\n  ['{{f}}', {f(){ return undefined; }}, undefined, S],\n  ['{{.}}', 'str', undefined, S],\n  ['{{#s}}{{x}}{{/s}}', {s:[{}]}, undefined, S],\n  ['{{#missing}}x{{/missing}}^{{^missing2}}y{{/missing2}}', {}, undefined, S],\n  ['{{> hdr}}', {}, {}, S],\n  ['{{> hdr}}', {}, undefined, S],\n  ['{{> hdr}}', {}, () => undefined, S],\n  ['{{> hdr}}', {}, {hdr: 'H'}, S],\n  ['{{name}}', {}, undefined, undefined],\n  ['{{name}}', {}, undefined, {strict: false}],\n  ['{{name}}', {}, undefined, ['<%', '%>']],\n  ['<%name%>', {}, undefined, {tags:['<%','%>'], strict:true}],\n  ['{{name}}', {}, undefined, {escape: s => s, strict: true}],\n];\nfor (const [t, v, p, c] of cases) {\n  try { console.log(JSON.stringify(t), '->', JSON.stringify(m.render(t, v, p, c))); }\n  catch (e) { console.log(JSON.stringify(t), 'THREW', e.message); }\n}\nEOF\nnode /tmp/probe2.mjs 2>/dev/null",
+"description": "Probe strict-mode behavior across cases"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0016",
+{
+"replace_all": false,
+"file_path": "{{P}}/mustache.js",
+"old_string": " * The `escape` attribute of a `config` object must be a function which\n * accepts a string as input and outputs a safely escaped string.\n * If an `escape` function is not provided, then an HTML-safe string\n * escaping function is used as the default.\n */",
+"new_string": " * The `escape` attribute of a `config` object must be a function which\n * accepts a string as input and outputs a safely escaped string.\n * If an `escape` function is not provided, then an HTML-safe string\n * escaping function is used as the default.\n *\n * The `strict` attribute of a `config` object, when truthy, makes rendering\n * throw an Error instead of silently rendering nothing for a variable or\n * partial that cannot be found.\n */"
+}
+],
+[
+"Bash",
+"toolu_s0017",
+{
+"command": "git diff -w --stat && git diff -w | head -150",
+"description": "Review whitespace-insensitive diff of mustache.js"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0018",
+{
+"replace_all": false,
+"file_path": "{{P}}/mustache.js",
+"old_string": " * missing. Dot-notation and `.` are checked the same way as plain names.\n */",
+"new_string": " * missing. `.` always refers to the current view, so it is never reported.\n */"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Write",
+"toolu_s0019",
+{
+"file_path": "{{P}}/test/strict-test.js",
+"content": "// Tests for the `strict` rendering option. This file deliberately does not use\n// test/helper.js: that helper loads the `esm` package, which does not work on\n// current Node versions. `require()` of the ESM source works on Node 22.12+ and\n// exposes the default export as `.default`.\nvar assert = require('assert');\nvar mustacheModule = require('../mustache');\nvar Mustache = mustacheModule.default || mustacheModule;\n\nvar STRICT = { strict: true };\n\nfunction assertThrowsStrict (fn, pattern) {\n  var error;\n  try {\n    fn();\n  } catch (e) {\n    error = e;\n  }\n  assert.ok(error, 'expected render to throw');\n  assert.ok(error instanceof Error, 'expected an Error, got ' + error);\n  assert.ok(pattern.test(error.message), 'message \"' + error.message + '\" does not match ' + pattern);\n  return error;\n}\n\ndescribe('Mustache.render strict option', function () {\n  beforeEach(function () {\n    Mustache.clearCache();\n  });\n\n  describe('without the option', function () {\n    it('renders a missing variable as an empty string', function () {\n      assert.strictEqual(Mustache.render('Hello {{name}}!', {}), 'Hello !');\n    });\n\n    it('renders a missing unescaped variable as an empty string', function () {\n      assert.strictEqual(Mustache.render('Hello {{{name}}}!', {}), 'Hello !');\n      assert.strictEqual(Mustache.render('Hello {{&name}}!', {}), 'Hello !');\n    });\n\n    it('renders a missing partial as an empty string', function () {\n      assert.strictEqual(Mustache.render('a{{> missing}}b', {}, {}), 'ab');\n      assert.strictEqual(Mustache.render('a{{> missing}}b', {}), 'ab');\n    });\n\n    it('treats an explicit falsy config value as off', function () {\n      assert.strictEqual(Mustache.render('{{name}}', {}, undefined, { strict: false }), '');\n      assert.strictEqual(Mustache.render('{{name}}', {}, undefined, {}), '');\n    });\n\n    it('is not turned on by a tags array or by a string config', function () {\n      assert.strictEqual(Mustache.render('<%name%>', {}, undefined, ['<%', '%>']), '');\n    });\n  });\n\n  describe('missing variables', function () {\n    it('throws an Error naming a missing variable', function () {\n      assertThrowsStrict(function () {\n        Mustache.render('Hello {{name}}!', {}, undefined, STRICT);\n      }, /missing variable \"name\"/);\n    });\n\n    it('reports the position of the tag as line, column and offset', function () {\n      var error = assertThrowsStrict(function () {\n        Mustache.render('Hello {{name}}!', {}, undefined, STRICT);\n      }, /line 1, column 7 \\(offset 6\\)/);\n      assert.ok(error.message.indexOf('Strict mode') === 0);\n    });\n\n    it('reports the line and column on a later line', function () {\n      var template = 'first line\\n  second {{ title }}\\nthird';\n      assertThrowsStrict(function () {\n        Mustache.render(template, {}, undefined, STRICT);\n      }, /missing variable \"title\" at line 2, column 10 \\(offset 24\\)/);\n    });\n\n    it('names a missing dot-notation variable in full', function () {\n      assertThrowsStrict(function () {\n        Mustache.render('{{ user.address.city }}', { user: {} }, undefined, STRICT);\n      }, /missing variable \"user\\.address\\.city\" at line 1, column 1 \\(offset 0\\)/);\n    });\n\n    it('throws for a missing unescaped variable in both forms', function () {\n      assertThrowsStrict(function () {\n        Mustache.render('{{{raw}}}', {}, undefined, STRICT);\n      }, /missing variable \"raw\"/);\n      assertThrowsStrict(function () {\n        Mustache.render('{{&raw}}', {}, undefined, STRICT);\n      }, /missing variable \"raw\"/);\n    });\n\n    it('throws for a missing variable inside a section', function () {\n      assertThrowsStrict(function () {\n        Mustache.render('{{#items}}{{label}}{{/items}}', { items: [{}] }, undefined, STRICT);\n      }, /missing variable \"label\" at line 1, column 11 \\(offset 10\\)/);\n    });\n\n    it('throws for a missing variable inside an inverted section', function () {\n      assertThrowsStrict(function () {\n        Mustache.render('{{^items}}{{label}}{{/items}}', {}, undefined, STRICT);\n      }, /missing variable \"label\"/);\n    });\n\n    it('finds a variable on a parent context', function () {\n      var output = Mustache.render('{{#items}}{{title}}{{/items}}', { title: 'T', items: [{}] }, undefined, STRICT);\n      assert.strictEqual(output, 'T');\n    });\n\n    it('finds a variable on the prototype chain', function () {\n      function Base () {}\n      Base.prototype.title = 'inherited';\n      assert.strictEqual(Mustache.render('{{title}}', new Base(), undefined, STRICT), 'inherited');\n    });\n\n    it('does not throw for a property that exists with a null or undefined value', function () {\n      assert.strictEqual(Mustache.render('[{{a}}][{{b}}][{{{c}}}]', { a: null, b: undefined, c: undefined }, undefined, STRICT), '[][][]');\n    });\n\n    it('does not throw when a function variable returns undefined', function () {\n      var view = { fn: function () { return undefined; } };\n      assert.strictEqual(Mustache.render('[{{fn}}]', view, undefined, STRICT), '[]');\n    });\n\n    it('does not throw for the current view reference \".\"', function () {\n      assert.strictEqual(Mustache.render('{{.}}', 'value', undefined, STRICT), 'value');\n    });\n\n    it('does not throw for present falsy values such as 0 and empty string', function () {\n      assert.strictEqual(Mustache.render('{{zero}}{{empty}}', { zero: 0, empty: '' }, undefined, STRICT), '0');\n    });\n\n    it('does not throw for missing sections, which are conditionals', function () {\n      assert.strictEqual(\n        Mustache.render('{{#missing}}x{{/missing}}{{^absent}}y{{/absent}}', {}, undefined, STRICT),\n        'y'\n      );\n    });\n\n    it('still escapes found values when strict', function () {\n      assert.strictEqual(Mustache.render('{{v}}', { v: '<b>' }, undefined, STRICT), '&lt;b&gt;');\n    });\n\n    it('uses a custom escape function when strict', function () {\n      var config = { strict: true, escape: function (s) { return '[' + s + ']'; } };\n      assert.strictEqual(Mustache.render('{{v}}', { v: 'x' }, undefined, config), '[x]');\n      assertThrowsStrict(function () {\n        Mustache.render('{{v}}', {}, undefined, config);\n      }, /missing variable \"v\"/);\n    });\n\n    it('honours custom tags together with strict', function () {\n      assertThrowsStrict(function () {\n        Mustache.render('<%name%>', {}, undefined, { tags: ['<%', '%>'], strict: true });\n      }, /missing variable \"name\" at line 1, column 1 \\(offset 0\\)/);\n    });\n\n    it('honours a tags array passed alongside a strict config object', function () {\n      var output = Mustache.render('<% a %>', { a: 1 }, undefined, { tags: ['<%', '%>'], strict: true });\n      assert.strictEqual(output, '1');\n    });\n  });\n\n  describe('missing partials', function () {\n    it('throws an Error naming a partial missing from the partials object', function () {\n      assertThrowsStrict(function () {\n        Mustache.render('a{{> header}}b', {}, {}, STRICT);\n      }, /missing partial \"header\" at line 1, column 2 \\(offset 1\\)/);\n    });\n\n    it('throws when no partials argument is given', function () {\n      assertThrowsStrict(function () {\n        Mustache.render('{{> header}}', {}, undefined, STRICT);\n      }, /missing partial \"header\"/);\n    });\n\n    it('throws when a partials function returns nothing', function () {\n      assertThrowsStrict(function () {\n        Mustache.render('{{> header}}', {}, function () { return undefined; }, STRICT);\n      }, /missing partial \"header\"/);\n    });\n\n    it('throws when the partial is null in the partials object', function () {\n      assertThrowsStrict(function () {\n        Mustache.render('{{> header}}', {}, { header: null }, STRICT);\n      }, /missing partial \"header\"/);\n    });\n\n    it('renders a partial that is present', function () {\n      assert.strictEqual(Mustache.render('[{{> p}}]', { x: 'X' }, { p: '{{x}}' }, STRICT), '[X]');\n    });\n\n    it('renders a partial supplied by a partials function', function () {\n      var partials = function (name) { return name === 'p' ? 'P{{x}}' : undefined; };\n      assert.strictEqual(Mustache.render('{{> p}}', { x: 1 }, partials, STRICT), 'P1');\n    });\n\n    it('reports the position of the partial tag in the template that contains it', function () {\n      assertThrowsStrict(function () {\n        Mustache.render('one\\ntwo {{> gone}}', {}, {}, STRICT);\n      }, /missing partial \"gone\" at line 2, column 5 \\(offset 8\\)/);\n    });\n\n    it('reports positions within a partial relative to the partial text', function () {\n      assertThrowsStrict(function () {\n        Mustache.render('{{> outer}}', {}, { outer: 'ok\\n  {{> inner}}', }, STRICT);\n      }, /missing partial \"inner\" at line 2, column 3 \\(offset 6\\)/);\n    });\n\n    it('throws for a missing variable inside a partial', function () {\n      assertThrowsStrict(function () {\n        Mustache.render('{{> p}}', {}, { p: 'hi {{who}}' }, STRICT);\n      }, /missing variable \"who\" at line 1, column 4 \\(offset 3\\)/);\n    });\n  });\n\n  describe('templates cached before a strict render', function () {\n    it('does not leak strict behaviour into later non-strict renders', function () {\n      var template = 'a{{name}}b';\n      assertThrowsStrict(function () {\n        Mustache.render(template, {}, undefined, STRICT);\n      }, /missing variable \"name\"/);\n      assert.strictEqual(Mustache.render(template, {}), 'ab');\n    });\n\n    it('applies strict behaviour to a template that was already parsed', function () {\n      var template = 'a{{name}}b';\n      Mustache.parse(template);\n      assertThrowsStrict(function () {\n        Mustache.render(template, {}, undefined, STRICT);\n      }, /missing variable \"name\"/);\n    });\n  });\n\n  describe('Writer', function () {\n    it('supports strict rendering through a Writer instance', function () {\n      var writer = new Mustache.Writer();\n      assertThrowsStrict(function () {\n        writer.render('{{x}}', {}, undefined, STRICT);\n      }, /missing variable \"x\"/);\n      assert.strictEqual(writer.render('{{x}}', {}), '');\n    });\n  });\n});\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0020",
+{
+"command": "node -e \"\nconsole.log('first line\\n  second {{ title }}\\nthird'.indexOf('{{'));\nconsole.log('ok\\n  {{> inner}}'.indexOf('{{'));\n\"",
+"description": "Compute expected tag offsets for two test templates"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0021",
+{
+"command": "f=test/strict-test.js && python3 - \"$f\" <<'EOF'\nimport sys\np = sys.argv[1]\ns = open(p).read()\nreps = [\n (\"missing variable \\\"title\\\" at line 2, column 10 \\\\(offset 24\\\\)\", \"missing variable \\\"title\\\" at line 2, column 10 \\\\(offset 20\\\\)\"),\n (\"{ outer: 'ok\\\\n  {{> inner}}', }\", \"{ outer: 'ok\\\\n  {{> inner}}' }\"),\n (\"missing partial \\\"inner\\\" at line 2, column 3 \\\\(offset 6\\\\)\", \"missing partial \\\"inner\\\" at line 2, column 3 \\\\(offset 5\\\\)\"),\n (\"it('honours a tags array passed alongside a strict config object'\", \"it('renders found values with custom tags and strict together'\"),\n]\nfor a, b in reps:\n    assert s.count(a) == 1, a\n    s = s.replace(a, b)\nopen(p, 'w').write(s)\nprint(\"ok\")\nEOF\nnpx mocha --reporter dot test/strict-test.js 2>&1 | tail -40",
+"description": "Fix test offsets and run strict test file"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0022",
+{
+"command": "mkdir -p /tmp/shim && cat > /tmp/shim/helper-shim.js <<'EOF'\n// Test-only shim: replaces test/helper.js (which needs the broken esm package)\nvar path = require('path');\nvar repo = process.env.REPO;\nvar chai = require(path.join(repo, 'node_modules/chai'));\nglobal.assert = chai.assert;\nchai.should();\nglobal.Mustache = require(path.join(repo, 'mustache'));\nglobal.Mustache = global.Mustache.default || global.Mustache;\nvar helperPath = path.join(repo, 'test/helper.js');\nrequire.cache[helperPath] = { id: helperPath, filename: helperPath, loaded: true, exports: {} };\nEOF\ncd {{P}} && REPO=$PWD npx mocha --require /tmp/shim/helper-shim.js --reporter dot test/parse-test.js test/render-test.js test/mustache-spec-test.js test/context-test.js test/scanner-test.js test/partial-test.js 2>&1 | cut -c1-200 | tail -30",
+"description": "Run existing suites with helper shim on modified tree"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0023",
+{
+"command": "cp mustache.js /tmp/mustache.new.js && git show HEAD:mustache.js > mustache.js && REPO=$PWD npx mocha --require /tmp/shim/helper-shim.js --reporter dot test/parse-test.js test/render-test.js test/mustache-spec-test.js test/context-test.js test/scanner-test.js test/partial-test.js 2>&1 | tail -2; cp /tmp/mustache.new.js mustache.js && git diff --stat",
+"description": "Run same suites on original mustache.js for baseline"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0024",
+{
+"command": "cmp mustache.js /tmp/mustache.new.js && echo restored-ok; npx eslint mustache.js test/strict-test.js; echo \"eslint exit $?\"; git stash list | head -2",
+"description": "Run eslint on changed files and confirm file restored"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0025",
+{
+"command": "./node_modules/.bin/eslint --version; ./node_modules/.bin/eslint mustache.js test/strict-test.js; echo \"exit $?\"; git show HEAD:mustache.js > /tmp/base-mustache.js; cp /tmp/base-mustache.js /tmp/lintbase.js; ",
+"description": "Run repo-pinned eslint on changed files"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0026",
+{
+"command": "cd /tmp && rm -rf /tmp/lintrun && mkdir /tmp/lintrun && cd {{P}} && timeout 170 npx -y --package=eslint@6.8.0 eslint --no-eslintrc -c .eslintrc mustache.js test/strict-test.js 2>&1 | tail -30; echo \"exit ${PIPESTATUS[0]}\"",
+"description": "Lint changed files with the repo's pinned ESLint 6"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0027",
+{
+"command": "timeout 170 npx -y --package=eslint@6.8.0 eslint --no-eslintrc -c .eslintrc mustache.js test/render-test.js test/parse-test.js 2>&1 | grep -c \"error\" ; timeout 170 npx -y --package=eslint@6.8.0 eslint --no-eslintrc -c .eslintrc mustache.js 2>&1 | tail -5; echo \"mustache.js exit ${PIPESTATUS[0]}\"; timeout 170 npx -y --package=eslint@6.8.0 eslint --no-eslintrc -c .eslintrc test/strict-test.js 2>&1 | grep -v func-names | tail -8",
+"description": "Compare lint results with existing test files"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0028",
+{
+"command": "python3 - <<'EOF'\np='test/strict-test.js'\ns=open(p).read()\ns='/* eslint-disable func-names */\\n'+s\nopen(p,'w').write(s)\nEOF\ntimeout 170 npx -y --package=eslint@6.8.0 eslint --no-eslintrc -c .eslintrc mustache.js test/strict-test.js; echo \"lint exit $?\"; npx mocha --reporter dot test/strict-test.js 2>&1 | tail -2",
+"description": "Silence func-names in test file and re-lint and rerun"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0029",
+{
+"command": "grep -n \"escape\\|config\\|Unreleased\" README.md | head -30; sed -n 370,425p README.md; grep -n \"Unreleased\\|^\\[4.2.0\\]\\|^\\[#773\\]\" CHANGELOG.md | head",
+"description": "Find config and partials docs in README and CHANGELOG link format"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0030",
+{
+"command": "sed -n 455,470p README.md; echo ----; sed -n 476,486p CHANGELOG.md; echo ----; sed -n 555,570p CHANGELOG.md; grep -n \"^\\[@\" CHANGELOG.md | head -3",
+"description": "Read README section boundaries and CHANGELOG link footer"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0031",
+{
+"command": "python3 - <<'EOF'\nreadme = open('README.md').read()\nanchor = \"## Pre-parsing and Caching Templates\\n\"\nassert readme.count(anchor) == 1\nsection = '''## Strict Mode\n\nBy default, a variable or partial that cannot be found renders as an empty string. To catch typos and missing data, pass `{strict: true}` as the fourth argument to `Mustache.render`:\n\n```js\nMustache.render('Hello {{nmae}}!', { name: 'Ada' }, {}, { strict: true });\n// Error: Strict mode: missing variable \"nmae\" at line 1, column 7 (offset 6)\n```\n\nIn strict mode, rendering throws an `Error` that names the missing variable or partial and gives its position in the template:\n\n* `line` and `column` are 1-based and point at the start of the tag (`{{`).\n* `offset` is the 0-based character index of that tag in the same text.\n* For a tag inside a partial, the position is within the partial's text, not the template that included it.\n\nStrict mode checks:\n\n* **Variables** (`{{name}}`, `{{{name}}}`, `{{&name}}`, and dot notation like `{{user.name}}`). A name is missing only if no context has that property. A property that exists with the value `null` or `undefined` is not an error, and neither is a function that returns `undefined`.\n* **Partials** (`{{> name}}`). A partial is missing if the partials object or function has no template for that name, or if no partials argument was given.\n\nStrict mode does not check sections (`{{#name}}`) or inverted sections (`{{^name}}`). They are used as conditionals, so a missing value there is a normal case and still renders nothing.\n\nStrict mode works with custom tags and escape functions, and it applies to sections and partials as they render. Without the option, rendering is unchanged.\n\n'''\nreadme = readme.replace(anchor, section + anchor)\nopen('README.md', 'w').write(readme)\n\ncl = open('CHANGELOG.md').read()\nanchor2 = \"## [4.2.0] / 28 March 2021\\n\"\nassert cl.count(anchor2) == 1\nentry = '''## [Unreleased]\n\n### Added\n\n* `Mustache.render(template, view, partials, {strict: true})` throws an `Error` naming the missing variable or partial, with its position in the template, instead of rendering an empty string. Sections are not checked. Without the option, behaviour is unchanged.\n\n'''\ncl = cl.replace(anchor2, entry + anchor2)\nlink = \"[4.2.0]: https://github.com/janl/mustache.js/compare/v4.1.0...v4.2.0\\n\"\nassert cl.count(link) == 1\ncl = cl.replace(link, \"[Unreleased]: https://github.com/janl/mustache.js/compare/v4.2.0...HEAD\\n\" + link)\nopen('CHANGELOG.md', 'w').write(cl)\nprint('ok')\nEOF\ngit diff --stat",
+"description": "Add README Strict Mode section and CHANGELOG entry"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0032",
+{
+"command": "cat > /tmp/readme-check.mjs <<'EOF'\nimport m from '{{P}}/mustache.js';\ntry { m.render('Hello {{nmae}}!', { name: 'Ada' }, {}, { strict: true }); } catch (e) { console.log(e.message); }\nconsole.log(JSON.stringify(m.render('Hello {{nmae}}!', { name: 'Ada' }, {}, {})));\nEOF\nnode /tmp/readme-check.mjs 2>/dev/null; npx mocha --reporter dot test/strict-test.js 2>&1 | tail -2; REPO=$PWD npx mocha --require /tmp/shim/helper-shim.js --reporter dot test/parse-test.js test/render-test.js test/mustache-spec-test.js test/context-test.js test/scanner-test.js test/partial-test.js 2>&1 | tail -2; git status --short",
+"description": "Verify README example and rerun all test suites"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}
