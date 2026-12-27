@@ -86,11 +86,37 @@ type run struct {
 	idx   *watch.Index
 	had   bool // an index existed
 	note  machine.Note
-	place string // this project, in the note's lists
-	found bool   // the last look changed the index in memory, and no record says so yet
-	stale bool   // the index in memory is newer than its file
-	alien bool   // the index is not the one omnilog wrote
-	wrote bool   // this event's own record is in the log
+	place string        // this project, in the note's lists
+	early func() opened // the index, being read
+	found bool          // the last look changed the index in memory, and no record says so yet
+	stale bool          // the index in memory is newer than its file
+	alien bool          // the index is not the one omnilog wrote
+	wrote bool          // this event's own record is in the log
+}
+
+type opened struct {
+	x  *watch.Index
+	ok bool
+}
+
+// soon runs f at once beside the caller, who gets its result, or its panic, by calling the
+// function returned.
+func soon[T any](f func() T) func() T {
+	var v T
+	var p any
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer func() { p = recover() }()
+		v = f()
+	}()
+	return func() T {
+		<-done
+		if p != nil {
+			panic(p)
+		}
+		return v
+	}
 }
 
 // Handle records one event. It returns an error only for omnilog's own error file: the
@@ -138,6 +164,24 @@ func Handle(raw []byte, app string) (err error) {
 
 	r.m = machine.Open()
 	r.moved(app)
+	// Opening a file costs much more on Windows than reading it, and none of these waits for
+	// another: they are read while the log's end is checked.
+	red := soon(func() *redact.Redactor {
+		r.seen = r.m.Seen()
+		return r.redactor(r.seen)
+	})
+	calls := soon(func() (l []openCall) {
+		if b, err := safe.Read(filepath.Join(r.t.Dir, "open.json"), 16<<20); err == nil {
+			json.Unmarshal(b, &l)
+		}
+		return
+	})
+	if !readOnly[r.e.Tool] && !r.t.Off {
+		r.early = soon(func() opened {
+			x, ok := watch.Open(r.indexFile(), r.m.Mask...)
+			return opened{x, ok}
+		})
+	}
 	r.w = writer(r.m, r.t.Log, app)
 	if err := r.w.Begin(); err != nil {
 		return err
@@ -153,12 +197,8 @@ func Handle(raw []byte, app string) (err error) {
 		return err
 	}
 	r.st = store.Store{Dir: filepath.Join(r.t.Dir, "objects")}
-	r.seen = r.m.Seen()
-	r.red = r.redactor(r.seen)
+	r.red, r.calls = red(), calls()
 	defer func() { r.m.Remember(r.seen, r.red.Found()) }()
-	if b, err := safe.Read(filepath.Join(r.t.Dir, "open.json"), 16<<20); err == nil {
-		json.Unmarshal(b, &r.calls)
-	}
 	return r.dispatch()
 }
 
@@ -389,7 +429,12 @@ func (r *run) loadIndex() {
 		return
 	}
 	r.place = machine.Place(r.t.Project)
-	r.idx, r.had = watch.Open(r.indexFile(), r.m.Mask...)
+	if r.early != nil {
+		o := r.early()
+		r.idx, r.had = o.x, o.ok
+	} else {
+		r.idx, r.had = watch.Open(r.indexFile(), r.m.Mask...)
+	}
 	was, known := r.note.Lists[r.place]
 	if d := r.idx.Digest(); r.had && known && (d == was[0] || d == was[1]) {
 		return
