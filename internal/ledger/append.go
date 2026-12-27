@@ -225,8 +225,10 @@ func (w *Writer) start(after map[string]any) error {
 	if after != nil {
 		r.Info["after"] = after
 	}
-	if w.Head != nil && (after == nil || after["log"] != w.Head.Log) {
-		r.Info["gone"] = w.gone()["gone"]
+	if w.Head != nil && (after == nil || after["copied"] != true || after["log"] != w.Head.Log) {
+		// This holds for a log of the same name too: what was put aside is signed by another
+		// key, so it is not the one that this machine had left here.
+		r.Info["gone"] = map[string]any{"log": w.Head.Log, "seq": w.Head.Seq, "hash": w.Head.Hash}
 	}
 	w.name()
 	return w.Append(r)

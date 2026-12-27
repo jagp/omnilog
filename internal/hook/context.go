@@ -53,7 +53,7 @@ func secretName(k string) bool {
 			return !strings.Contains(k, "TOKENS") && !strings.HasSuffix(k, "_ID") && !strings.HasSuffix(k, "KEYS_ENABLED")
 		}
 	}
-	return false
+	return redact.NamesSecret(k)
 }
 
 // gitHead reads the commit, branch and origin straight from .git, starting no process.

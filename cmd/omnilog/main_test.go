@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/ed25519"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -782,4 +784,55 @@ func TestNoChangeIsLostToAFailure(t *testing.T) {
 		t.Errorf("%s", out)
 	}
 	p.cmd(nil, "verify")
+}
+
+// Found by the sealed check: a forger without this machine's key re-signs the whole log with
+// another, and the next hook puts the forgery aside as if it were just an older log.
+func TestForgeryIsNotPutAsideQuietly(t *testing.T) {
+	p := newProject(t)
+	p.hook("SessionStart", map[string]any{"source": "startup"})
+	p.bash("exit 1", nil)
+	p.bash("echo 1 > a", nil)
+	_, k, _ := ed25519.GenerateKey(nil)
+	pub := base64.RawURLEncoding.EncodeToString(k.Public().(ed25519.PublicKey))
+	prev, out := ledger.Zero, []byte(nil)
+	yes := true
+	for _, r := range p.records() {
+		if r.Event == "log.open" {
+			r.Info["pub"] = pub
+		}
+		if r.OK != nil {
+			r.OK, r.Result = &yes, nil
+		}
+		r.Prev = prev
+		line, _ := ledger.Encode(r, k)
+		prev = r.Hash
+		out = append(append(out, line...), '\n')
+	}
+	os.WriteFile(p.logFile(), out, 0o600)
+	for _, when := range []string{"at once", "after more work"} {
+		if out, code := p.cmd(nil, "verify"); code != 1 {
+			t.Errorf("%s: exit %d\n%s", when, code, out)
+		}
+		p.bash("echo 2 > a", nil)
+	}
+}
+
+// The outside place knows of a log that is not there any more.
+func TestLogGoneButFingerprinted(t *testing.T) {
+	p := newProject(t)
+	base := filepath.Dir(p.dir)
+	outside := filepath.Join(base, "outside")
+	p.env = append(p.env, "OMNILOG_ANCHOR=dir:"+outside)
+	p.bash("echo 1 > a", nil)
+	p.cmd(nil, "anchor")
+	os.RemoveAll(filepath.Dir(p.logFile()))
+	os.RemoveAll(filepath.Join(base, "config"))
+	if out, code := p.cmd(nil, "verify"); code != 1 || !strings.Contains(out, "which this log does not") {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+	fs, _ := filepath.Glob(filepath.Join(outside, "*.jsonl"))
+	if out, code := p.cmd(nil, "verify", "--anchors", fs[0]); code != 1 {
+		t.Errorf("--anchors: exit %d\n%s", code, out)
+	}
 }

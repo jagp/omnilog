@@ -6,7 +6,7 @@ import "strings"
 // text as a whole, which would be too slow and too eager for files.
 
 // hotWords announce that a text deals with a secret.
-var hotWords = [...]string{"pass", "secret", "token", "credential", "login", "log in", "api key", "apikey", "auth", "crypt", "vault", "kinit", "-key", "env add", "wifi", "wi-fi"}
+var hotWords = [...]string{"pass", "secret", "token", "credential", "login", "log in", "api key", "apikey", "auth", "crypt", "vault", "kinit", "-key", "env add", "wifi", "wi-fi", "unseal"}
 
 func hot(s string) bool {
 	var buf [512]byte
@@ -66,11 +66,14 @@ func (sc *scanner) short() {
 		sc.revealed()
 	case fieldSecrets:
 		sc.listed()
+	case fieldEnv:
+		sc.settings()
 	case fieldCommand, fieldProse:
 		sc.quoted()
 	case fieldPattern:
 		sc.pattern(0, len(s))
 	}
+	sc.meaning()
 	sc.commands()
 	sc.feeding()
 	sc.stored()
@@ -115,10 +118,12 @@ func (sc *scanner) short() {
 			sc.addArg(w[0], 0, clsPassword, "password")
 		}
 	}
+	if len(s) <= 1<<12 && (sc.hot() || strings.Contains(sc.low, "unlock") || strings.Contains(sc.low, "| base64")) {
+		sc.fed()
+	}
 	if len(s) > 1<<12 || !sc.hot() {
 		return
 	}
-	sc.fed()
 	if sc.isCode() {
 		return
 	}
@@ -162,16 +167,32 @@ func (sc *scanner) fed() {
 				end++
 			}
 			sub := k > 1 && s[k-1] == '(' && s[k-2] == '<'
-			if end >= len(s) || !(s[end] == '|' && hot(s[end:min(lineBreak(s, end), end+200)]) || sub) {
+			if end >= len(s) || !(s[end] == '|' && (strings.HasPrefix(strings.TrimLeft(s[end:], "| "), "base64") && strings.IndexByte(s[at:end], ':') > 0 || hot(s[end:min(lineBreak(s, end), end+200)]) || unlocks(s[end:min(lineBreak(s, end), end+60)])) || sub) {
 				continue
 			}
 			for _, x := range w {
+				if c := strings.IndexByte(x.val, ':'); c > 1 && strings.Count(x.val, ":") == 1 && len(x.val)-c > 5 && strings.IndexAny(x.val, " /$%{") < 0 && strings.HasPrefix(strings.TrimLeft(s[end:], "| "), "base64") {
+					sc.addArg(x, c+1, clsPassword, "password") // echo bob:x | base64
+				}
+				if n := strings.Count(x.val, " "); n > 0 && n < 8 && s[end] == '|' && unlocks(s[end:min(lineBreak(s, end), end+60)]) && lettersOnly(strings.ReplaceAll(x.val, " ", "")) && !trouble(x.val) {
+					sc.pipedValue(x) // echo "a few words" | box unseal
+				}
 				if len(x.val) >= 6 && x.val[0] != '-' && strings.IndexAny(x.val, " %") < 0 && classesIn(x.val)&cDigit != 0 {
 					sc.pipedValue(x)
 				}
 			}
 		}
 	}
+}
+
+// unlocks reports whether a command opens something.
+func unlocks(c string) bool {
+	for _, w := range [...]string{"unlock", "unseal", "decrypt", "login", "luksOpen", "auth"} {
+		if strings.Contains(c, w) {
+			return true
+		}
+	}
+	return false
 }
 
 // commandLine returns the text before k on its line.

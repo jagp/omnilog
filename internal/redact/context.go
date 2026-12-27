@@ -84,7 +84,7 @@ func isOther(w string) bool {
 		"err", "message", "msg", "placeholder", "hint", "enabled", "disabled", "required", "format", "ref", "refs",
 		"arn", "algorithm", "alg", "method", "mode", "provider", "manager", "service", "store", "reset", "age",
 		"max", "min", "limit", "index", "idx", "param", "params", "validator", "valid", "verified", "invalid",
-		"handler", "callback", "fn", "func", "function", "class", "group", "kind", "scope", "scopes", "endpoint",
+		"hasher", "hashers", "validators", "policies", "handler", "callback", "fn", "func", "function", "class", "group", "kind", "scope", "scopes", "endpoint",
 		"host", "port", "username", "state", "status", "strength", "rotation", "version", "bucket", "usage", "stdin",
 		"list", "map", "parser", "stream", "pos", "info", "only", "form", "page", "button", "view", "request",
 		"response", "link", "position", "offset", "start", "end", "line", "span", "budget", "used", "window", "rate",
@@ -100,6 +100,16 @@ const nonSecretPass = " bypass compass trespass surpass encompass overpass under
 
 // classify judges a name such as DB_PASSWORD, clientSecret or --api-key.
 func classify(name string) int {
+	cls := classifyName(name)
+	if (cls <= clsWeak || cls == clsPin) && len(name) >= 5 && len(name) <= 100 {
+		if x := senseClass(name); x > 0 {
+			return x
+		}
+	}
+	return cls
+}
+
+func classifyName(name string) int {
 	if len(name) < 2 || len(name) > 100 {
 		return 0
 	}
@@ -164,11 +174,14 @@ func classify(name string) int {
 	switch last {
 	case "pass", "pw", "psw", "pswd", "pwd", "mdp", "pword", "passw", "senha", "parola", "passwords", "passwds", "passe", "psk":
 		return clsPassword
-	case "pin", "otp", "cvv", "cvc", "totp", "mfa":
+	case "pin", "otp", "tan", "cvv", "cvc", "totp", "mfa":
 		return clsPin
 	case "token":
 		if name[0]|0x20 == 'x' && name[1] == '-' { // an HTTP header
 			return clsSecret
+		}
+		if f == "publickeytoken" {
+			return 0
 		}
 		if f == "token" || !has("api") && !has("auth") && !has("access") && !has("secret") && !has("bot") && !has("session") && !has("refresh") && !has("bearer") {
 			return clsToken
@@ -314,7 +327,7 @@ func isRef(v string, q byte) bool {
 			return q != '\'' || classesIn(v)&cLower == 0 || classesIn(v)&cDigit == 0
 		}
 		if v[k] == '$' && k+1 < len(v) && (v[k+1] == '{' || class[v[k+1]]&(cUpper|cLower) != 0) && q != '\'' && (len(v) < 9 || !strongPassword(v)) { // "$A$B"
-			return classesIn(v)&^(cAlnum|cIdent|cTok|cHex|cSym|cStop) == 0 && strings.Trim(v, "$_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789{}") == ""
+			return classesIn(v)&^(cAlnum|cIdent|cTok|cHex|cSym|cStop|cEnd) == 0 && strings.Trim(v, "$_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789{}") == ""
 		}
 		return class[v[k]]&cBreak != 0 || strings.IndexByte(v, '/') > 0
 	case '<':
@@ -380,7 +393,7 @@ func letters(v string) bool {
 // whether it is distinctive enough to replace everywhere.
 func acceptValue(cls int, v string, q byte, ctx context) (global, ok bool) {
 	n := len(v)
-	if n < 4 && !(n == 3 && cls == clsPin && classesIn(v)&^(cDigit|cHex|cTok|cIdent) == 0) || n > 8192 || isRef(v, q) || publicID(v) || strings.Contains(v, phOpen) {
+	if n < 4 && !(n == 3 && cls == clsPin && classesIn(v)&^(cDigit|cHex|cTok|cIdent) == 0) || n > 8192 || isRef(v, q) || publicID(v) || strings.Contains(v, phOpen) || strings.HasPrefix(v, "id=") {
 		return false, false
 	}
 	c := classesIn(v)
@@ -421,7 +434,7 @@ func acceptValue(cls int, v string, q byte, ctx context) (global, ok bool) {
 	}
 	if digits {
 		for i := 0; i < n; i++ { // 2024-01-02, 1.2.3, 12:30
-			if class[v[i]]&cDigit == 0 && v[i] != '-' {
+			if class[v[i]]&cDigit == 0 && v[i] != '-' && !(v[i] == ' ' && q != 0) {
 				return false, false
 			}
 		}
@@ -430,7 +443,7 @@ func acceptValue(cls int, v string, q byte, ctx context) (global, ok bool) {
 		}
 		return n >= 8, true
 	}
-	if isPath(v) {
+	if isPath(v) || n < 40 && isNoun(v) || digitsOf(v, "文字") || digitsOf(v, "位") {
 		return false, false
 	}
 	if k := strings.Index(v, "://"); k > 0 && k < 12 {
@@ -476,7 +489,7 @@ func acceptValue(cls int, v string, q byte, ctx context) (global, ok bool) {
 		}
 		return n >= 8, (ctx == ctxTight || ctx == ctxFlag) && n >= 6 && !strings.HasSuffix(v, "_KEY") && !strings.HasSuffix(v, "_TOKEN")
 	}
-	if q == 0 && codeish(v) && !(ctx == ctxFlag && cls == clsPassword && strings.IndexByte(v, '(') < 0 && !ordinary(v)) {
+	if q == 0 && codeish(v) && !(ctx == ctxFlag && cls >= clsSecret && strings.IndexByte(v, '(') < 0 && !ordinary(v)) {
 		return false, false
 	}
 	if ctx == ctxCode {
@@ -501,6 +514,34 @@ func acceptValue(cls int, v string, q byte, ctx context) (global, ok bool) {
 		return false, false
 	}
 	return true, true
+}
+
+// digitsOf reports whether v starts with a number and unit: 8文字以上.
+func digitsOf(v, unit string) bool {
+	k := 0
+	for k < len(v) && class[v[k]]&cDigit != 0 {
+		k++
+	}
+	return k > 0 && strings.HasPrefix(v[k:], unit)
+}
+
+// isNoun reports whether v is a word for password in another language, by itself or behind
+// one more word, as in the labels of a program: "Neues Passwort".
+func isNoun(v string) bool {
+	if k := strings.LastIndexByte(v, ' '); k >= 0 {
+		v = v[k+1:]
+	}
+	var b [44]byte
+	n := 0
+	for i := 0; i < len(v) && n < 40; {
+		m, k := fold(b[:], n, v, i)
+		if k == 0 {
+			return false
+		}
+		n, i = m, i+k
+	}
+	f, _ := lexWord(b[:n], true)
+	return f&lexP != 0 && f&lexF != 0 || f&lexX != 0 && n > 3
 }
 
 // bareRandom is weakRandom for a word of source code that is not in quotes.
@@ -565,6 +606,9 @@ func codeish(v string) bool {
 func phrase(cls int, v string, ctx context) bool {
 	if ctx == ctxCode && cls != clsPassword && (cls != clsSecret || ordinary(v)) {
 		return false
+	}
+	if k := strings.IndexByte(v, ' '); k > 0 && k < 4 && class[v[0]]&cDigit != 0 && classesIn(v[:k])&(cUpper|cLower) == 0 && ctx != ctxData && lettersOnly(v[k+1:]) {
+		return false // 12 participants
 	}
 	words, odd, stops, soft, lower, punct := 0, 0, 0, 0, 0, 0
 	for p := 0; p < len(v); {
@@ -937,6 +981,9 @@ func (sc *scanner) flag(a, b, cls int, name string) {
 func (sc *scanner) key(a, b, cls int, name string) {
 	s := sc.s
 	n := len(s)
+	if b >= n {
+		return
+	}
 	kind := kindOf(cls, name)
 	var before byte
 	if a > 0 {
@@ -1402,7 +1449,7 @@ func (sc *scanner) value(p, cls int, name string, ctx context, kind string) {
 	if v.q == 0 && (ctx == ctxLoose || ctx == ctxTight && cls == clsPassword && sc.ownSetting(p, v.e)) {
 		// A value may go on to the end of the line: passphrase: correct horse battery
 		e := v.e
-		for e < len(s) && e-v.e < 160 && s[e] != '\n' && s[e] != '\r' && class[s[e]] != 0 && !isQuote(s[e]) && s[e] != '\\' {
+		for e < len(s) && e-v.e < 160 && s[e] != '\n' && s[e] != '\r' && class[s[e]]&^cEnd != 0 && !isQuote(s[e]) && s[e] != '\\' {
 			e++
 		}
 		line := s[v.s:e]
@@ -2200,7 +2247,10 @@ func (sc *scanner) prose(a, q, cls int, kind, name string) {
 			return
 		}
 		if w[len(w)-1] == ':' {
-			// "password for admin: x"
+			// "password for admin: x", but not "Kennwort ändern: x"
+			if f, _, _ := senses(t); f&(lexX|lexP) == lexX {
+				return
+			}
 			if e < len(s) && s[e] == ' ' && !sc.isCode() {
 				sc.value(e+1, cls, name, ctxLoose, kind)
 			}
@@ -2239,7 +2289,7 @@ func (sc *scanner) prose(a, q, cls int, kind, name string) {
 				return
 			}
 			// "the password is swordfish." at the end of a sentence
-			if words > 0 && cls == clsPassword && !bare && linkedIs(s[q:p]) && name[len(name)-1] != 's' && (e == len(s) || s[e] == '\n' || w != t) && letters(t) && len(t) >= 5 && !sc.isCode() && !participle(t) {
+			if words > 0 && cls == clsPassword && !bare && prev && linkedIs(s[q:p]) && name[len(name)-1] != 's' && (e == len(s) || s[e] == '\n' || w != t) && letters(t) && len(t) >= 5 && !sc.isCode() && !participle(t) {
 				sc.add(p, p+len(t), kind, len(t) >= 7)
 				return
 			}

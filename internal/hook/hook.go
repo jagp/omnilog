@@ -411,7 +411,7 @@ func (r *run) look() []ledger.File {
 	}
 	b := r.st.Batch()
 	files, touched := watch.Compare(r.t.Project, skip, r.idx, func(raw []byte) { r.red.Learn(string(raw)) },
-		func(_ string, raw []byte) (string, error) { return b.Put(r.red.Bytes(raw)) })
+		func(p string, raw []byte) (string, error) { return b.Put(r.red.BytesNamed(p, raw)) })
 	if err := b.Close(); err != nil {
 		panic(err) // the event is kept for the next hook
 	}
@@ -420,7 +420,7 @@ func (r *run) look() []ledger.File {
 	return files
 }
 
-func (r *run) keep(_ string, raw []byte) (string, error) { return r.st.Put(r.red.Bytes(raw)) }
+func (r *run) keep(p string, raw []byte) (string, error) { return r.st.Put(r.red.BytesNamed(p, raw)) }
 
 func (r *run) manifest() (map[string]any, error) {
 	// Only the names are somebody else's text; the hashes are omnilog's own.

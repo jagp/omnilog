@@ -61,7 +61,8 @@ omnilog looks for known token formats, for values that their surroundings give a
 (`password=`, `-u name:value`, an `Authorization` header), for long random text, and for
 the values in your environment and `.env` files. **No such search is perfect.** An
 ordinary word used as a password, with nothing nearby that says so, looks like any other
-word. Treat the log as private: its folder is ignored by git.
+word. In trials by an agent told to defeat it, keys and tokens rarely got through, but
+between 2 and 10 in 100 made-up passwords did. Treat the log as private: its folder is ignored by git.
 
 ## Tampering
 
@@ -100,7 +101,10 @@ because a repository's author must not be able to run commands on your machine.
 network, runs the recorded commands again, and compares every file byte for byte. The
 image must hold the tools that the session used.
 
-Secrets are not needed: every place that held one gets the same stand-in value.
+Secrets are not needed: every place that held one gets the same stand-in value. A session
+that depends on the value itself, such as one that writes down a password's length, needs it
+back: `--secrets <file>`, such as the `.env` file. Each value is checked against its code in
+the log.
 
 A session that used the network, the clock or random numbers may end differently, and the
 report names those commands. Changes that no recorded command made, such as your own edits
@@ -131,6 +135,7 @@ its own. `path:`, for the global log's place, works only there.
 - A command's changes outside the project folder are not seen, unless a file tool named
   the file.
 - The contents of files over 16 MB are fingerprinted, not kept.
+- Folders are not recorded as such, only the empty ones at the start of a session.
 - When several calls run at once, a change is recorded with the first call that ends, and
   the record names the others.
 

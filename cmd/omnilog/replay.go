@@ -61,7 +61,13 @@ func replayCmd(args []string) int {
 			fs.Usage()
 			return 2
 		}
-		return inContainer(*image, t.Log, t.Dir, args)
+		var pass []string
+		fs.Visit(func(f *flag.Flag) {
+			if f.Name != "image" && f.Name != "secrets" && f.Name != "into" && f.Name != "over" {
+				pass = append(pass, "--"+f.Name+"="+f.Value.String())
+			}
+		})
+		return inContainer(*image, t.Log, t.Dir, *secrets, pass)
 	}
 	data, err := os.ReadFile(t.Log)
 	if err != nil {
@@ -139,22 +145,10 @@ func replayText(r *replay.Result) string {
 
 // inContainer starts this same program inside the image, with no network. It mounts the
 // log read-only and hands over the key for secret fingerprints, never the signing key.
-func inContainer(image, log, dir string, args []string) int {
+func inContainer(image, log, dir, secrets string, pass []string) int {
 	self, err := linuxSelf()
 	if err != nil {
 		return fail(err)
-	}
-	var pass []string
-	for i := 0; i < len(args); i++ {
-		a := strings.TrimLeft(args[i], "-")
-		if a == "image" {
-			i++
-			continue
-		}
-		if strings.HasPrefix(a, "image=") || !strings.HasPrefix(args[i], "-") && i == len(args)-1 && args[i] != "" && isLog(args[i]) {
-			continue
-		}
-		pass = append(pass, args[i])
 	}
 	data, err := os.ReadFile(log)
 	if err != nil {
@@ -181,6 +175,14 @@ func inContainer(image, log, dir string, args []string) int {
 		run = append(run, "-v", dir+":"+mount+":ro", "-v", log+":/omnilog/"+filepath.Base(log)+":ro")
 		mount = "/omnilog/" + filepath.Base(log)
 	}
+	if secrets != "" {
+		abs, err := filepath.Abs(secrets)
+		if err != nil {
+			return fail(err)
+		}
+		run = append(run, "-v", abs+":/omnilog/secrets:ro")
+		pass = append(pass, "--secrets=/omnilog/secrets")
+	}
 	run = append(run, "--entrypoint", "/omnilog/bin", image, "replay", "--here", "--over")
 	run = append(append(run, pass...), mount)
 	c := exec.Command("docker", run...)
@@ -194,11 +196,6 @@ func inContainer(image, log, dir string, args []string) int {
 		return fail(err)
 	}
 	return 0
-}
-
-func isLog(a string) bool {
-	_, err := os.Stat(a)
-	return err == nil
 }
 
 func linuxSelf() (string, error) {

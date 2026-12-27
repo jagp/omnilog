@@ -10,6 +10,7 @@ const (
 	fieldProse        // a description or a prompt
 	fieldSecrets      // the contents of a file that holds passwords
 	fieldReveal       // the output of a command whose purpose is to print a secret
+	fieldEnv          // the contents of a .env file
 )
 
 func fieldOf(key string, reveal bool) int8 {
@@ -258,10 +259,10 @@ func (sc *scanner) below(p, cls int, kind string) {
 		e++
 	}
 	v := s[q:e]
-	if len(v) < 6 || ordinary(v) || strings.IndexAny(v, " ()<>;/%") >= 0 && !weakRandom(v) || isPath(v) {
+	if len(v) < 6 || ordinary(v) && codeStrength(v) == 0 || strings.IndexAny(v, " ()<>;/%") >= 0 && !weakRandom(v) || isPath(v) {
 		return
 	}
-	if s[q-1] == '\r' || classesIn(v)&cDigit != 0 && weakRandom(v) && !strings.Contains(v, "_") || strongPassword(v) {
+	if s[q-1] == '\r' || cls >= clsPassword && codeStrength(v) > 0 && strings.IndexByte(v, '_') < 0 && classesIn(v)&(cUpper|cLower) != 0 || classesIn(v)&cDigit != 0 && weakRandom(v) && !strings.Contains(v, "_") || strongPassword(v) {
 		if _, ok := acceptValue(cls, v, '"', ctxData); ok {
 			sc.add(q, e, kind, true)
 		}
@@ -449,6 +450,21 @@ func (sc *scanner) lines() {
 	}
 }
 
+// fileField tells from the name of a file what its contents are.
+func fileField(p string) int8 {
+	if p == "" || len(p) > 1024 {
+		return fieldAny
+	}
+	base := lowerOf(p[strings.LastIndexAny(p, `/\\`)+1:])
+	if strings.HasPrefix(base, ".env") || strings.HasSuffix(base, ".env") || base == ".flaskenv" || base == ".dev.vars" || strings.HasPrefix(base, "env.") && strings.IndexByte(base[4:], '.') < 0 && !inList(" ts js go py rb rs mjs cjs md d php java kt h c ", base[4:]) || base == "environment" {
+		return fieldEnv
+	}
+	if secretsFile(p) {
+		return fieldSecrets
+	}
+	return fieldAny
+}
+
 // secretsFile reports whether the contents of the file named p are passwords.
 func secretsFile(p string) bool {
 	p = p[strings.LastIndexAny(p, `/\\`)+1:]
@@ -457,12 +473,99 @@ func secretsFile(p string) bool {
 		return false
 	}
 	l := lowerOf(p)
-	return secretFile(p) || strings.Contains(l, "psk") || strings.Contains(l, "login") || strings.Contains(l, "_pin")
+	if secretFile(p) || strings.Contains(l, "psk") || strings.Contains(l, "login") || strings.Contains(l, "_pin") {
+		return true
+	}
+	if k > 0 {
+		p = p[:k]
+	}
+	p = strings.TrimLeft(p, ".")
+	all, _, joined := senses(p)
+	return classify(p) >= clsSecret || all&lexD != 0 && !joined // unlock.txt
+}
+
+// alone takes the only line of a file whose name says that it is a secret, whatever it is.
+func (sc *scanner) alone() bool {
+	s := strings.TrimSpace(sc.s)
+	if len(s) < 4 || len(s) > 300 || strings.IndexAny(s, "\n<>{}") >= 0 || strings.Contains(s, phOpen) || s[0] == '#' || isRef(s, 0) || isPath(s) || commonWord(s) || strings.Contains(s, "://") || strings.Count(s, " ") > 11 || strings.IndexByte(s, ' ') > 0 && (trouble(s) || strings.HasSuffix(s, ".") || strings.HasSuffix(s, ":")) {
+		return false
+	}
+	a := strings.Index(sc.s, s)
+	if k := strings.IndexAny(s, "=:"); k > 0 && letters(s[:k]) && k < len(s)-1 { // name: value, user:value
+		if n := len(s) - len(strings.TrimLeft(s[k+1:], " \"'")); n < len(s) {
+			sc.add(a+n, a+len(strings.TrimRight(s, "\"'")), "password", true)
+		}
+		return true
+	}
+	sc.add(a, a+len(s), "password", true)
+	return true
+}
+
+// settings takes the values of a .env file but for those that are plainly harmless.
+func (sc *scanner) settings() {
+	s := sc.s
+	for p, n := 0, 0; p < len(s) && n < 600; n++ {
+		q := lineBreak(s, p)
+		l := s[p:q]
+		at := p
+		p = q + 1
+		k := strings.IndexByte(l, '=')
+		if k <= 0 || strings.TrimSpace(l)[0] == '#' {
+			continue
+		}
+		name := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l[:k]), "export "))
+		if strings.IndexAny(name, " ()\"'") >= 0 {
+			continue
+		}
+		a, b := k+1, len(l)
+		for a < b && l[a] <= ' ' {
+			a++
+		}
+		if a < b && isQuote(l[a]) {
+			e := closeQuote(l, a+1, l[a], 0)
+			if e < 0 {
+				continue
+			}
+			a, b = a+1, e
+		} else {
+			if x := strings.Index(l[a:b], " #"); x >= 0 {
+				b = a + x
+			}
+			for b > a && l[b-1] <= ' ' {
+				b--
+			}
+		}
+		v := l[a:b]
+		if len(v) < 4 || isRef(v, 0) || isPath(v) || strings.Contains(v, phOpen) || strings.Contains(v, "://") || commonWord(v) || allSame(v) {
+			continue
+		}
+		cls := classify(name)
+		if cls < clsSecret {
+			c := classesIn(v)
+			all, last, _ := senses(name)
+			if last&lexX != 0 || !(last&lexW != 0 && strings.IndexByte(name, '_') > 0 && lettersOnly(v) && !ordinary(v)) && all&lexP == 0 && (ordinary(v) || c&(cUpper|cLower) == 0 && (len(v) < 7 || strings.IndexAny(v, ".:") > 0) || strings.IndexByte(v, '@') > 0 && strings.IndexByte(v, '.') > 0) ||
+				!strongPassword(v) && !weakRandom(v) && (strings.IndexAny(v, "/,") >= 0 || strings.Count(v, ".") > 1 || strings.IndexByte(v, ' ') >= 0 || knownSetting(name) || letters(v)) {
+				continue
+			}
+		} else if trouble(v) || publicID(v) {
+			continue
+		}
+		sc.add(at+a, at+b, "password", true)
+	}
+}
+
+// knownSetting reports whether the last word of a name says that its value is no secret.
+func knownSetting(name string) bool {
+	l := lowerOf(name[strings.LastIndexAny(name, "_-.")+1:])
+	return isOther(l) || inList(" region zone domain server email mail from sender lang language locale tz timezone color colour theme level debug db database schema prefix suffix tag image arch platform os cluster namespace project app stage site origin origins branch driver engine dialect timeout interval retries workers threads concurrency memory cpu title topic queue table release build team ", l)
 }
 
 // listed takes the last word of each line of such a file.
 func (sc *scanner) listed() {
 	s := sc.s
+	if sc.alone() {
+		return
+	}
 	for p, n := 0, 0; p < len(s) && n < 400; n++ {
 		q := lineBreak(s, p)
 		b := q
@@ -477,7 +580,7 @@ func (sc *scanner) listed() {
 		single := a == p
 		p = q + 1
 		v := strings.Trim(s[a:b], "\"'")
-		if first || len(v) < 5 || strings.Contains(v, phOpen) || isRef(v, 0) || isPath(v) || ordinary(v) || strings.Contains(v, "://") || strings.IndexAny(v, "<>(){}") >= 0 || !single && letters(v) && strings.IndexByte(v, '-') < 0 && strings.Count(s[lineBefore(s, a):b], " ") > 3 {
+		if first || len(v) < 5 && !(len(v) == 4 && classesIn(v)&(cUpper|cLower) == 0 && classesIn(v)&cDigit != 0) || strings.Contains(v, phOpen) || isRef(v, 0) || isPath(v) || ordinary(v) && codeStrength(v) == 0 || strings.Contains(v, "://") || strings.IndexAny(v, "<>(){}") >= 0 || !single && letters(v) && strings.IndexByte(v, '-') < 0 && strings.Count(s[lineBefore(s, a):b], " ") > 3 {
 			continue
 		}
 		a += strings.Index(s[a:b], v)

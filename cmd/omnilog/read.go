@@ -124,7 +124,11 @@ func verify(args []string) int {
 		}
 	}
 	data, rerr := os.ReadFile(t.Log)
-	if rerr != nil && c.Head == nil {
+	known := *anchors != "" && len(c.Points) > 0
+	for _, p := range c.Points {
+		known = known || p.At == c.At
+	}
+	if rerr != nil && c.Head == nil && !known {
 		return fail(rerr)
 	}
 	first, _ := opening(data)
@@ -182,7 +186,11 @@ func verify(args []string) int {
 		rep.Problems = append(rep.Problems, ledger.Problem{Kind: "note", Text: "this machine signed the log, but its own note of where the log ended is gone"})
 	}
 	for i, o := range olderReps {
-		rep.Notes = append(rep.Notes, fmt.Sprintf("it follows %s, an older log that was put aside (%d records), checked too", older[i], o.Records))
+		if o.Pub == m.Pub() && o.Pub != "" {
+			rep.Notes = append(rep.Notes, fmt.Sprintf("it follows %s, a copy of an older log of this machine (%d records), checked too", older[i], o.Records))
+		} else {
+			rep.Notes = append(rep.Notes, fmt.Sprintf("it follows %s, an older log signed with another key (%d records): it is whole in itself, but nothing here vouches for that key", older[i], o.Records))
+		}
 		for _, p := range o.Problems {
 			p.Line, p.Text = 0, older[i]+": "+p.Text
 			rep.Problems = append(rep.Problems, p)

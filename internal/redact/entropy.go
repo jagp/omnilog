@@ -19,6 +19,7 @@ const (
 	cBreak                    // white space, quotes, control characters
 	cSym                      // punctuation people put in passwords
 	cShell                    // ends a shell word, or starts a new command
+	cEnd                      // ends a word in running text: white space, quotes, brackets, = , ;
 	cAlnum = cUpper | cLower | cDigit
 )
 
@@ -74,6 +75,11 @@ func buildTables() {
 	for i := 0; i < len(triggers); i += 4 {
 		k := tri(triggers[i], triggers[i+1], triggers[i+2])
 		trigram[k>>6] |= 1 << (k & 63)
+	}
+	for c := range class {
+		if class[c]&cBreak != 0 || strings.IndexByte("()[]{}<>|=,;", byte(c)) >= 0 {
+			class[c] |= cEnd
+		}
 	}
 	for _, c := range []byte(";|&()`{}<>\"'\\") {
 		class[c] |= cShell
@@ -829,6 +835,20 @@ func (sc *scanner) exempt(i, j int) bool {
 	}
 	if i < 3 {
 		return false
+	}
+	if len(r) == 40 && hexOnly(r) {
+		if s[i-1] == '@' { // uses: actions/checkout@<commit>
+			return true
+		}
+		if l := s[lineBefore(s, i):i]; s[i-1] == ' ' && len(l) < 120 && l[0] == ':' && (strings.HasPrefix(l, ":100") || strings.HasPrefix(l, ":000") || strings.HasPrefix(l, ":120") || strings.HasPrefix(l, ":160")) { // git diff --raw
+			return true
+		}
+	}
+	if len(r) >= 43 && len(r) <= 66 && (s[i-1] == ' ' || s[i-1] == '=' || s[i-1] == ':' || s[i-1] == '"') {
+		l := strings.TrimRight(s[max(0, i-24):i], " :=\"'")
+		if strings.HasSuffix(l, "ublicKey") || strings.HasSuffix(l, "ublic key") || strings.HasSuffix(l, "public_key") || r[0] == '0' && r[1] == 'x' && (strings.HasSuffix(l, "Hash") || strings.HasSuffix(l, "hash") || strings.HasSuffix(l, "txid")) {
+			return true
+		}
 	}
 	switch s[i-1] {
 	case ':', '=', '-':

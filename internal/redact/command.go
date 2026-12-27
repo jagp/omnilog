@@ -266,6 +266,9 @@ func (sc *scanner) oneCommand(w []shellWord) {
 			sc.addArg(rest[i+1], 0, clsPassword, "password")
 		}
 	}
+	if sc.field == fieldCommand && !notLogin(name) {
+		sc.anyTool(rest)
+	}
 	sc.told(name, w)
 	if name == "echo" {
 		sc.said(w)
@@ -333,6 +336,52 @@ func (sc *scanner) oneCommand(w []shellWord) {
 	for _, x := range rest { // redis: ACL SETUSER bob on >password
 		if strings.HasPrefix(x.val, ">") && len(x.val) > 4 && strings.Contains(name, "redis") {
 			sc.addArg(x, 1, clsPassword, "password")
+		}
+	}
+}
+
+// anyTool looks at the arguments of a tool that nobody listed: what comes after a word such
+// as unlock or activate, and short random words.
+func (sc *scanner) anyTool(rest []shellWord) {
+	after, since := false, 0 // unlock, login, create-user, and how many words ago
+	for i, x := range rest {
+		v := x.val
+		if v == "" || strings.IndexByte(v, ' ') >= 0 {
+			after = false
+			continue
+		}
+		if v[0] == '-' {
+			continue
+		}
+		t := codeStrength(v)
+		flag := ""
+		if i > 0 && len(rest[i-1].val) > 1 && rest[i-1].val[0] == '-' {
+			flag = rest[i-1].val
+		}
+		c := classesIn(v)
+		random := t == 2 && len(v) >= 10 && len(v) < 24 && c&(cUpper|cLower|cDigit) == cUpper|cLower|cDigit && strings.IndexAny(v, "-_./:@") < 0 && !hexOnly(v)
+		short := len(flag) == 2 && strings.IndexByte("tkpasTKPAS", flag[1]) >= 0 && c&(cUpper|cLower) != 0 && (t == 2 && strings.IndexAny(v, "./:") < 0 || t > 0 && (sc.hot() || strings.IndexByte("kKpP", flag[1]) >= 0 && !ordinary(v)))
+		if len(flag) > 3 && t > 0 && (classesIn(v)&(cUpper|cLower) != 0 || strings.IndexAny(v, "-#*") > 0) { // --bypass 90-14-22
+			all, last, _ := senses(flag)
+			short = short || all&lexM != 0 && last&lexM != 0 && !isUUID(v)
+		}
+		word := after && flag == "" && (t > 0 && c&(cUpper|cLower) != 0 || t > 0 && len(v) >= 6 || strings.HasPrefix(lowerOf(rest[max(0, i-1)].val), "unlock") && len(v) >= 8 && lettersOnly(v) && !ordinary(v))
+		if after && flag == "" && t == 0 && strings.HasPrefix(lowerOf(rest[max(0, i-1)].val), "unlock") && len(v) >= 6 && c&cDigit != 0 && c&(cUpper|cLower) != 0 && strings.IndexAny(v, "/.:=") < 0 && !isUUID(v) {
+			word = true // unlock badger_window42
+		}
+		if random || short || word {
+			sc.addArg(x, 0, clsPassword, "password")
+		}
+		if since++; flag == "" && t > 0 && after && len(v) == 4 && c&(cUpper|cLower) == 0 && (i+1 < len(rest) && len(rest[i+1].val) == 4 || since > 1 && len(rest[i-1].val) == 4) {
+			sc.addArg(x, 0, clsPassword, "password") // login 4412 8830 1975 6206
+		}
+		if flag == "" && t == 0 && lettersOnly(strings.ReplaceAll(v, "-", "")) || flag == "" && t == 0 && letters(v) {
+			all, _, _ := senses(v)
+			was := after && since < 2
+			if !was {
+				since = 0
+			}
+			after = was || strings.HasSuffix(v, "user") || strings.HasPrefix(v, "user") || strings.HasSuffix(v, "pass") || strings.HasSuffix(v, "passwd") || all&lexV != 0 && v != "try" && v != "use" || all&(lexM|lexP) != 0 || inList(" auth authenticate authorize activate join pair link connect redeem claim enroll provision adopt register unseal decrypt enable login ", lowerOf(v))
 		}
 	}
 }

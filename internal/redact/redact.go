@@ -17,7 +17,8 @@
 // shell.go), and from randomness measured against a small model of ordinary text
 // (entropy.go). Texts of up to 16 KB, which commands, descriptions and small files are, get
 // more: the words of each command (command.go), sentences (prose.go), arguments of
-// functions (calls.go), the output of commands that print secrets (reveal.go), and a
+// functions (calls.go), what the words of some 60 languages say about a credential (sense.go,
+// with the words in testdata/lexicon.txt), the output of commands that print secrets (reveal.go), and a
 // vocabulary (words.go) that tells ordinary words from made-up ones. Values that are distinctive enough are then looked for everywhere, also
 // in encoded forms (match.go).
 package redact
@@ -187,15 +188,26 @@ func (r *Redactor) learn(v, kind string) {
 	r.m.add(v, id)
 }
 
+// NamesSecret reports whether a variable of this name holds a secret: DB_PASSWORD, HASŁO.
+func NamesSecret(name string) bool {
+	initTables()
+	return classify(name) >= clsToken
+}
+
 // Learn finds the secrets in texts so that later calls replace them everywhere, also
 // where nothing around them gives them away.
-func (r *Redactor) Learn(texts ...string) {
+func (r *Redactor) Learn(texts ...string) { r.learnField(fieldAny, texts...) }
+
+// LearnNamed is Learn for the contents of the file called path.
+func (r *Redactor) LearnNamed(path, text string) { r.learnField(fileField(path), text) }
+
+func (r *Redactor) learnField(field int8, texts ...string) {
 	if failClosed {
 		defer func() { _ = recover() }() // Text will fail on it too, and closed
 	}
 	for _, s := range texts {
 		r.noteCommands(s)
-		sc := scanner{s: s, git: r.git.Load(), digest: r.digest.Load(), safe: r.safeIn(s)}
+		sc := scanner{s: s, field: field, git: r.git.Load(), digest: r.digest.Load(), safe: r.safeIn(s)}
 		sc.scan()
 		r.learnSpans(s, guard(s, sc.spans, sc.safe))
 		if r.hashes != nil {
@@ -542,7 +554,12 @@ func (r *Redactor) placeholderText(s string, x span) string {
 
 // Bytes returns file contents with every secret replaced and every other byte as it was.
 // It returns b itself when there is nothing to replace.
-func (r *Redactor) Bytes(b []byte) (res []byte) {
+func (r *Redactor) Bytes(b []byte) (res []byte) { return r.BytesNamed("", b) }
+
+// BytesNamed is Bytes for the contents of the file called path, whose name can tell what
+// is in it: every line of vault_pass.txt is a secret, and most values of a .env file are.
+func (r *Redactor) BytesNamed(path string, b []byte) (res []byte) {
+	field := fileField(path)
 	if failClosed {
 		defer func() {
 			if recover() != nil {
@@ -553,7 +570,7 @@ func (r *Redactor) Bytes(b []byte) (res []byte) {
 	if len(b) < 4 {
 		return b
 	}
-	if out, ok := r.utf16(b); ok {
+	if out, ok := r.utf16(b, field); ok {
 		return out
 	}
 	s := unsafe.String(&b[0], len(b))
@@ -564,16 +581,16 @@ func (r *Redactor) Bytes(b []byte) (res []byte) {
 	// Machine code and images: only formats, key blocks and known values, so that
 	// chance runs of letters do not corrupt them.
 	lite := strings.IndexByte(head, 0) >= 0
-	sp := r.spans(s, lite)
+	sp := r.spansIn(s, lite, 0, field)
 	if len(sp) == 0 {
 		return b
 	}
-	return []byte(r.settle(s, sp, lite, fieldAny))
+	return []byte(r.settle(s, sp, lite, field))
 }
 
 // utf16 handles the files Windows PowerShell writes: secrets there have a zero byte
 // after every character.
-func (r *Redactor) utf16(b []byte) ([]byte, bool) {
+func (r *Redactor) utf16(b []byte, field int8) ([]byte, bool) {
 	hi := 0
 	switch {
 	case b[0] == 0xff && b[1] == 0xfe:
@@ -612,7 +629,7 @@ func (r *Redactor) utf16(b []byte) ([]byte, bool) {
 			}
 		}
 		s := string(narrow)
-		sp := r.spans(s, false)
+		sp := r.spansIn(s, false, 0, field)
 		if len(sp) == 0 {
 			return b, true
 		}
@@ -671,10 +688,10 @@ func (r *Redactor) learnValue(v any, key string, depth int) {
 			r.learn(x, k)
 		}
 	case map[string]any:
-		held := holdsSecrets(x)
+		held := heldBy(x)
 		for k, e := range x {
-			if t, ok := e.(string); ok && held && (k == "content" || k == "new_string") {
-				r.text(t, false, fieldSecrets) // learns what it finds
+			if t, ok := e.(string); ok && held != fieldAny && (k == "content" || k == "new_string") {
+				r.learnField(held, t)
 			}
 			r.Learn(k)
 			r.learnValue(e, childKey(x, k, key), depth+1)
@@ -719,10 +736,10 @@ func (r *Redactor) value(v any, key string, depth int) any {
 		}
 	case map[string]any:
 		m := make(map[string]any, len(x))
-		held := holdsSecrets(x)
+		held := heldBy(x)
 		for k, e := range x {
-			if t, ok := e.(string); ok && held && (k == "content" || k == "new_string" || k == "old_string") {
-				m[k] = r.text(t, false, fieldSecrets)
+			if t, ok := e.(string); ok && held != fieldAny && (k == "content" || k == "new_string" || k == "old_string") {
+				m[k] = r.text(t, false, held)
 				continue
 			}
 			m[r.Text(k)] = r.value(e, childKey(x, k, key), depth+1)
@@ -775,6 +792,27 @@ func childKey(m map[string]any, k, parent string) string {
 			return k
 		}
 		return parent
+	case "digits", "number", "chars", "answer", "combination", "phrase", "words", "code", "pin", "body":
+		if q, ok := m["question"].(string); ok && k == "answer" && len(q) < 200 { // mother's maiden name
+			l := lowerOf(q)
+			for _, w := range [...]string{"maiden", "first ", "pet", "mother", "born", "favorite", "favourite", "school", "street", "nickname", "secur"} {
+				if strings.Contains(l, w) {
+					return "password"
+				}
+			}
+		}
+		all, _, _ := senses(parent) // {"name": "safe", "digits": V}
+		for _, n := range [...]string{"name", "label", "title", "kind", "type", "description"} {
+			if s, ok := m[n].(string); ok && len(s) <= 100 {
+				f, _, _ := senses(s)
+				all |= f
+			}
+		}
+		if t, _, _ := senses(k); all&lexP != 0 || all&lexM != 0 && (all|t)&lexNoun != 0 {
+			if s, ok := m[k].(string); !ok || codeStrength(s) > 0 {
+				return "password"
+			}
+		}
 	case "key", "Key", "KEY", "keys", "Secret", "Pass":
 		if j := parent + "_" + k; parent != "" && classify(j) > classify(k) { // {"jwt":{"key":V}}
 			return j
@@ -797,14 +835,16 @@ func loginPart(a []any, key string) (string, bool) {
 	return s, ok && acceptLiteral(s, false)
 }
 
-// holdsSecrets reports whether m is about a file whose name says that it holds passwords.
-func holdsSecrets(m map[string]any) bool {
+// heldBy tells from the name of the file that m is about what its contents are.
+func heldBy(m map[string]any) int8 {
 	for _, k := range [...]string{"file_path", "filePath", "path", "filename"} {
-		if s, ok := m[k].(string); ok && len(s) < 1024 && secretsFile(s) {
-			return true
+		if s, ok := m[k].(string); ok {
+			if f := fileField(s); f != fieldAny {
+				return f
+			}
 		}
 	}
-	return false
+	return fieldAny
 }
 
 // spokenField reports whether a description of a form field, "Password textbox", names a secret.

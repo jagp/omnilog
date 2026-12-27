@@ -53,7 +53,7 @@ A text over 4 KB is stored beside the log and replaced by `{"$object":"<sha256>"
 | In `.claude/.omnilog/`           | Holds                                                          |
 | -------------------------------- | -------------------------------------------------------------- |
 | `objects/`                       | file contents and long texts, secrets removed, named by sha256 |
-| `index-*`, `open.json`, `lock`   | working notes; losing them costs time, not trust               |
+| `index-*`, `open.json`, `lock`   | working notes, no secrets. A removed `index-*` is reported: it could hide a change |
 
 | In `~/.claude/omnilog/`          | Holds                                                            |
 | -------------------------------- | ---------------------------------------------------------------- |

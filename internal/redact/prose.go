@@ -120,6 +120,16 @@ func (sc *scanner) sentence(a, b int, n *noun) {
 			linked, told = true, true
 		}
 	}
+	if n.w == "secret" { // the secret ingredient is cinnamon
+		if w := s[min(len(s), p+1):min(len(s), p+30)]; p < len(s) && s[p] == ' ' {
+			if k := strings.IndexByte(w, ' '); k > 2 && letters(w[:k]) && ordinary(w[:k]) == false && !inList(links, lowerOf(w[:k])) && strings.HasPrefix(w[k:], " is ") {
+				return
+			}
+		}
+	}
+	if n.w == "secret" && (after(s, p, " santa") || after(s, p, " to ") || after(s, p, " of ") || after(s, p, " behind ")) { // the secret to good bread
+		return
+	}
 	for words := 0; words < 9 && p < len(s); words++ {
 		for p < len(s) && (s[p] == ' ' || s[p] == '\t' || s[p] == '(' || s[p] == '*' || s[p] == ',' && words > 0) {
 			p++
@@ -223,7 +233,14 @@ func (sc *scanner) sentence(a, b int, n *noun) {
 				sc.add(p, e, "password", true)
 				return
 			}
-			if v := t; !(loose && !told && letters(v) && class[v[0]]&cLower != 0) && sc.spoken(v, false, linked, told) && !(n.w == " pass" && !linked && !who) {
+			if v := t; prev != "" && classesIn(prev)&(cDigit|cUpper|cLower) == cDigit && lettersOnly(v) && len(prev) < 4 {
+				return // 12 participants
+			} else if words > 0 && (!told || prev != "" && classesIn(prev)&cDigit != 0) && n.w[0] < 0x80 && lettersOnly(v) && class[v[0]]&cLower != 0 && !inList(links, prev) && !sc.foreign(n.w) {
+				// "the password reset link was sent to the customer"
+			} else if !(loose && !told && letters(v) && class[v[0]]&cLower != 0) && sc.spoken(v, false, linked, told) && !(n.w == " pass" && !linked && !who) {
+				if (east || sc.foreign(n.w)) && (lettersOnly(v) || strings.Contains(v, "文字")) && !sc.plausible(v, p+len(v), linked, told, east) {
+					return
+				}
 				end := p + len(v)
 				sc.add(p, end, "password", len(v) >= 6 && (marked(v) || linked && !ordinary(v)))
 				p = end
@@ -246,6 +263,29 @@ func (sc *scanner) sentence(a, b int, n *noun) {
 		prev = low
 		p = e
 	}
+}
+
+// foreign reports whether w, one of nouns, is not English.
+func (sc *scanner) foreign(w string) bool {
+	all, _, _ := senses(w)
+	return all&lexF != 0 || w[0] >= 0x80
+}
+
+// plausible reports whether v, a plain word behind a noun of another language, can be a
+// password: "пароль подсолнух.", but not "пароль должен быть".
+func (sc *scanner) plausible(v string, e int, linked, told, east bool) bool {
+	if all, _, _ := senses(v); all != 0 || classesIn(v)&cDigit != 0 && strings.Contains(v, "文字") {
+		return false
+	}
+	if v[0] >= 0xe0 {
+		for _, w := range [...]string{"必", "错", "錯", "不", "忘", "正し", "変更", "修改", "重置", "长度", "場合", "設定", "入力", "一致", "以上", "이상", "어야", "합니다", "습니다", "세요", "나요", "登録", "设置", "设定", "输入", "입력", "변경", "틀", "잊"} {
+			if strings.Contains(v, w) {
+				return false
+			}
+		}
+		return told || linked && len(v) <= 18
+	}
+	return linked || east || strings.IndexByte(".,;!)(\n\r", e1(sc.s, e)) >= 0
 }
 
 // saying returns the end of a passphrase of several words that starts at p and goes on to
@@ -542,8 +582,12 @@ func (sc *scanner) grouped(i, j int) bool {
 		groups++
 		a = b + 1
 	}
-	if size < 4 || size > 8 || groups < 2 || isUUID(r) || let == 0 || dig < 2 && (groups < 4 || ordinary(r)) || len(sc.s) > 1<<16 && groups < 4 {
+	if size < 4 || size > 8 || groups < 2 || isUUID(r) || let == 0 || dig < 1 && groups < 4 || dig < 2 && ordinary(r) || len(sc.s) > 1<<16 && groups < 4 {
 		return false
+	}
+	if groups == 3 && (size == 4 || size == 5 && dig >= 2) && upper && dig >= 1 && let >= 3 && len(sc.s) <= 1<<14 && !sc.isCode() && !ordinary(r) {
+		sc.add(i, j, "license-key", true) // whatever the language around it
+		return true
 	}
 	if groups >= 4 && upper && dig+let >= 16 && dig >= 2 && let >= 2 || groups >= 2 && (sc.near(i, "ecovery") || sc.near(i, "ackup code") || sc.near(i, "icense") || sc.near(i, "ctivation") || sc.near(i, "roduct key") || sc.near(i, "erial") || sc.near(i, "cratch code") || sc.near(i, "redeem") || sc.near(i, "Redeem") || sc.near(i, "oucher")) {
 		sc.add(i, j, "license-key", true)
@@ -606,6 +650,7 @@ func (sc *scanner) pairs(l string) {
 	for _, w := range [...]string{"account", "login", "log in", "sign in", "auth", "denied", "credential", "creds", "user", "ftp", "redenziali", "redenciales", "redenciais", "dentifiant", "ugangsdaten", "log into", "john", "hashcat", "crack", "hydra", "logg", "onnexion", "onexi", "anmeld", "nlogg", "ssh", "passw", " pw"} {
 		told = told || sc.grams.has(w) && strings.Contains(l, w)
 	}
+	told = told || strings.Contains(l, "admin / ") || strings.Contains(l, "root / ") || strings.Contains(l, " / ") && strings.IndexByte(l, '@') > 0
 	if !told && !(sc.field == fieldProse && (strings.Contains(s, " / ") || sc.grams.has("try ") || sc.grams.has("using "))) {
 		return
 	}
@@ -681,7 +726,7 @@ func (sc *scanner) pairs(l string) {
 		if !account && !(wide && inList(" admin root administrator ", lowerOf(name))) && (!wide || classesIn(v)&^(cUpper|cLower|cTok|cHex|cIdent) == 0) {
 			continue
 		}
-		if len(v) < 5 || !isAlnum(v[0]) || !wide && c == '/' && classesIn(v)&cDigit == 0 && sc.field != fieldProse || strings.IndexAny(v, "/\\=<>()") >= 0 || !sc.spoken(v, false, true, mail && wide) || classesIn(v)&(cUpper|cLower) == 0 || !wide && isPath(v) || strings.IndexByte(v, '.') > 0 && !strongPassword(v) && !strangeWords(strings.ReplaceAll(v, ".", "-")) || strings.IndexByte(v, '@') > 0 && strings.IndexByte(v, '.') > 0 {
+		if len(v) < 5 || !isAlnum(v[0]) || !wide && c == '/' && classesIn(v)&cDigit == 0 && sc.field != fieldProse || strings.IndexAny(v, "/\\=<>()") >= 0 || !sc.spoken(v, false, true, mail && wide) || classesIn(v)&(cUpper|cLower) == 0 || !wide && isPath(v) || strings.IndexByte(v, '.') > 0 && !strongPassword(v) && codeStrength(v) == 0 && !strangeWords(strings.ReplaceAll(v, ".", "-")) || strings.IndexByte(v, '@') > 0 && strings.IndexByte(v, '.') > 0 {
 			continue
 		}
 		sc.add(p, p+len(v), "password", len(v) >= 6)
@@ -743,7 +788,7 @@ func (sc *scanner) opened(l string) {
 			continue
 		}
 		p := k + x + 6
-		if e := sc.saying(p); e > 0 {
+		if e := sc.saying(p); e > 0 && (strings.Count(sc.s[p:e], " ") > 1 || !ordinaryPart(sc.s[p:p+strings.IndexByte(sc.s[p:e], ' ')])) {
 			sc.add(p, e, "password", true)
 		}
 	}
