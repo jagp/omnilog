@@ -7,6 +7,7 @@ secrets are fake.
 | Folder     | Holds                                                                              |
 | ---------- | ---------------------------------------------------------------------------------- |
 | `secrets`  | 397 planted secrets, 269 of them in formats the builders had not listed, and 267 harmless look-alikes |
+| `secrets2` | 388 new planted secrets by a second examiner, for the build that followed         |
 | `tamper`   | 480 alterations of real logs, by two kinds of attacker, and 53 honest situations   |
 | `sessions` | the tool calls of 28 real Claude Code sessions on open-source projects, 10 languages |
 

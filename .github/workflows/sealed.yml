@@ -63,7 +63,33 @@ jobs:
             tamper-*
             secrets-*
 
+  secrets-again:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: e9f8194bc50d8f3976faa2c3528641185431d046
+          path: frozen
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The second set of planted secrets, on the build that followed the first
+        run: |
+          prog=frozen/bin/omnilog
+          if [ "$RUNNER_OS" = Windows ]; then prog=frozen/bin/omnilog.exe; fi
+          python evals/sealed/secrets2/score.py "$prog" --out out.json | tee out.txt | head -80
+
   sessions:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'sealed sessions')
     strategy:
       fail-fast: false
       matrix:
