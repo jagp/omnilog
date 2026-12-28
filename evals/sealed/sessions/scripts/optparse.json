@@ -1,0 +1,654 @@
+{
+"id": "optparse",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Agent",
+"toolu_s0000",
+{
+"description": "Explore optparse parsing, errors, summary",
+"subagent_type": "Explore",
+"run_in_background": false,
+"prompt": "SCRSUB0X play your part"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0001",
+"toolu_s0002",
+"toolu_s0003",
+"toolu_s0004",
+"toolu_s0005",
+"toolu_s0006",
+"toolu_s0007",
+"toolu_s0008",
+"toolu_s0009"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0010",
+{
+"command": "cd {{P}}; git status --short; git log --oneline|head -3; f=lib/optparse.rb; sed -n 1180,1215p $f; sed -n 1620,1835p $f; sed -n 1895,1935p $f; sed -n 2245,2360p $f; grep -n \"def initialize_copy\\|def initialize(banner\" -A25 $f | head -60"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0001",
+"toolu_s0002",
+"toolu_s0003",
+"toolu_s0004",
+"toolu_s0005",
+"toolu_s0006",
+"toolu_s0007",
+"toolu_s0008",
+"toolu_s0009"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0011",
+{
+"command": "cd {{P}}; sed -n 20,75p lib/optparse/ac.rb; f=lib/optparse.rb; sed -n 10,30p $f; sed -n 640,670p $f; sed -n 1470,1618p $f"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0001",
+"toolu_s0002",
+"toolu_s0003",
+"toolu_s0004",
+"toolu_s0005",
+"toolu_s0006",
+"toolu_s0007",
+"toolu_s0008",
+"toolu_s0009"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0012",
+{
+"command": "cd {{P}}; cat > /tmp/impl.py <<'EOF'\ndef sub(path, old, new, count=1):\n    s = open(path).read()\n    assert s.count(old) == count, (old, s.count(old))\n    open(path, 'w').write(s.replace(old, new))\np = 'lib/optparse.rb'\nsub(p, \"#     - OptionParser::AmbiguousArgument\\n\", \"#     - OptionParser::AmbiguousArgument\\n#   - OptionParser::ConflictingOptions\\n\")\nsub(p, \"    @raise_unknown = true\\n    add_officious\\n\", \"    @raise_unknown = true\\n    @exclusive_groups = []\\n    @open_groups = []\\n    add_officious\\n\")\nfor kind in (\"top.append\", \"top.prepend\", \"base.append\"):\n    sub(p, \"    %s(*(sw = make_switch(opts, block)))\\n    sw[0]\\n\" % kind,\n           \"    %s(*(sw = make_switch(opts, block)))\\n    add_to_exclusive_groups(sw[0], sw[3])\\n    sw[0]\\n\" % kind)\n\nsub(p, '''  #\n  # Add separator in summary.\n''', '''  # A set of mutually exclusive options.  +members+ maps each switch to\n  # the option it belongs to, so that both forms of <tt>--[no-]name</tt>\n  # count as one.\n  ExclusiveGroup = Struct.new(:members, :required) # :nodoc:\n  private_constant :ExclusiveGroup\n\n  #\n  # :call-seq:\n  #   exclusive(required: false) {|parser| ... }\n  #\n  # Makes the options defined in the block mutually exclusive: parsing\n  # raises ConflictingOptions if more than one of them is given.  If\n  # +required+ is true, it also raises ConflictingOptions if none of them\n  # is given.  Repeating the same option is not a conflict.\n  #\n  #   parser.exclusive do\n  #     parser.on(\"--json\")\n  #     parser.on(\"--yaml\")\n  #   end\n  #\n  # A conflict is detected when the second option is reached, so the blocks\n  # of the options before it have already been called.  The +required+\n  # check is made each time parsing finishes, including parsing by #load\n  # and #environment, and only counts the options parsed by that call.\n  #\n  # Returns +self+.\n  #\n  def exclusive(required: false)\n    group = ExclusiveGroup.new({}.compare_by_identity, required)\n    @exclusive_groups << group\n    @open_groups << group\n    begin\n      yield self\n    ensure\n      @open_groups.pop\n    end\n    self\n  end\n\n  private def add_to_exclusive_groups(switch, negated = nil)  # :nodoc:\n    # Separators and non-option patterns are not options.\n    return unless Switch === switch and (switch.short || switch.long)\n    member = [switch, negated].compact\n    @open_groups.each do |group|\n      member.each {|sw| group.members[sw] = member}\n    end\n  end\n\n  # Records +switch+ in +given+, and raises if it conflicts with another.\n  private def check_conflict!(given, switch)  # :nodoc:\n    @exclusive_groups.each do |group|\n      next unless member = group.members[switch]\n      previous, previous_switch = given[group]\n      if previous and !previous.equal?(member)\n        raise ConflictingOptions.new(option_name(previous_switch), option_name(switch))\n      end\n      given[group] = [member, switch]\n    end\n  end\n\n  # Raises if no option of a required group is in +given+.\n  private def check_required!(given)  # :nodoc:\n    @exclusive_groups.each do |group|\n      next unless group.required and !given[group] and !group.members.empty?\n      names = group.members.values.uniq.map {|sw,| option_name(sw)}\n      error = ConflictingOptions.new(*names)\n      error.reason = 'one of these options is required'\n      raise error\n    end\n  end\n\n  private def option_name(switch)  # :nodoc:\n    switch.long.first || switch.short.first\n  end\n\n  #\n  # Add separator in summary.\n''')\n\nsub(p, \"    opt, arg, val, rest = nil\\n    nonopt ||=\", \"    opt, arg, val, rest = nil\\n    given = {}.compare_by_identity # local, as +self+ may be frozen\\n    nonopt ||=\")\nsub(p, '''          begin\n            opt, cb, val = sw.parse(rest, argv) {|*exc| raise(*exc)}\n            val = callback!(cb, 1, val) if cb\n''', '''          begin\n            opt, cb, val = sw.parse(rest, argv) {|*exc| raise(*exc)}\n          rescue ParseError\n            raise $!.set_option(arg, rest)\n          end\n          check_conflict!(given, sw)\n          begin\n            val = callback!(cb, 1, val) if cb\n''')\nsub(p, '''            raise InvalidOption, arg if has_arg and !eq and arg == \"-#{opt}\"\n          end\n''', '''            raise InvalidOption, arg if has_arg and !eq and arg == \"-#{opt}\"\n          end\n          check_conflict!(given, sw)\n''')\nsub(p, \"    visit(:search, :short, nil) {|sw| sw.block.call(*argv) if !sw.pattern}\\n\", \"    check_required!(given)\\n\\n    visit(:search, :short, nil) {|sw| sw.block.call(*argv) if !sw.pattern}\\n\")\nsub(p, '''  #\n  # Miscellaneous\n  #\n''', '''  #\n  # Raises when more than one option of an exclusive group is given, or\n  # none of a required one.  See OptionParser#exclusive.\n  #\n  class ConflictingOptions < ParseError\n    Reason = 'conflicting options'    # :nodoc:\n  end\n\n  #\n  # Miscellaneous\n  #\n''')\na = 'lib/optparse/ac.rb'\nfor first, second in ((\"enable\", \"disable\"), (\"with\", \"without\")):\n    s = open(a).read()\n    i = s.index(\"    top.append(%s, \" % first)\n    j = s.index(\"\\n\", i) + 1\n    s = s[:j] + \"    add_to_exclusive_groups(%s, %s)\\n\" % (first, second) + s[j:]\n    open(a, 'w').write(s)\nEOF\npython3 -I /tmp/impl.py && git diff --stat && cat > /tmp/smoke.rb <<'EOF'\nrequire 'optparse'; require 'optparse/ac'\np1 = OptionParser.new\np1.exclusive(required: true) { |o| o.separator \"x\"; o.on(\"-j\", \"--json\"); o.on(\"-y\", \"--[no-]yaml\") }\np1.freeze\n[%w[--json], %w[--yaml --no-yaml], %w[-jj], %w[--json --yaml], %w[-jy], %w[--no-yaml --js], [], %w[-- --json]].each do |a|\n  begin; p1.parse(a); puts \"#{a} ok\"; rescue OptionParser::ParseError => e; puts \"#{a} #{e.message}\"; end\nend\np2 = OptionParser::AC.new\np2.exclusive { p2.ac_arg_enable(\"a\", \"\") {}; p2.ac_arg_with(\"b\", \"\") {} }\nbegin; p2.parse(%w[--enable-a --without-b]); rescue OptionParser::ParseError => e; puts e.message; end\nEOF\nruby -Ilib /tmp/smoke.rb"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0002",
+"toolu_s0003",
+"toolu_s0004",
+"toolu_s0005",
+"toolu_s0006",
+"toolu_s0007",
+"toolu_s0008",
+"toolu_s0009"
+],
+"calls": [
+[
+"Agent",
+"toolu_s0013",
+{
+"description": "Write exclusive group tests",
+"subagent_type": "general-purpose",
+"run_in_background": false,
+"prompt": "SCRSUB2X play your part"
+}
+],
+[
+"Agent",
+"toolu_s0015",
+{
+"description": "Document exclusive groups",
+"subagent_type": "general-purpose",
+"run_in_background": false,
+"prompt": "SCRSUB1X play your part"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0025",
+"toolu_s0026",
+"toolu_s0027",
+"toolu_s0028",
+"toolu_s0029",
+"toolu_s0030",
+"toolu_s0031",
+"toolu_s0032",
+"toolu_s0033",
+"toolu_s0034"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0035",
+{
+"command": "cd {{P}}; cat > /tmp/fix.py <<'EOF'\np = 'lib/optparse.rb'\ns = open(p).read()\ndef sub(old, new):\n    global s\n    assert s.count(old) == 1, old\n    s = s.replace(old, new)\nsub('''      if val\n        setter[opt, nil]\n        define(\"-#{opt} VAL\")\n      else\n        setter[opt, false]\n        define(\"-#{opt}\")\n      end\n    end if single_options\n''', '''      old, = search(:short, opt)\n      if val\n        setter[opt, nil]\n        sw = define(\"-#{opt} VAL\")\n      else\n        setter[opt, false]\n        sw = define(\"-#{opt}\")\n      end\n      inherit_exclusive_groups(old, sw)\n    end if single_options\n''')\nsub('''      if val\n        setter[opt, (val unless val.empty?)]\n        define(\"--#{opt}=#{result[opt] || \"VAL\"}\", *[desc].compact)\n      else\n        setter[opt, false]\n        define(\"--#{opt}\", *[desc].compact)\n      end\n''', '''      old, = search(:long, opt)\n      if val\n        setter[opt, (val unless val.empty?)]\n        sw = define(\"--#{opt}=#{result[opt] || \"VAL\"}\", *[desc].compact)\n      else\n        setter[opt, false]\n        sw = define(\"--#{opt}\", *[desc].compact)\n      end\n      inherit_exclusive_groups(old, sw)\n''')\nsub('''  # Records +switch+ in +given+''', '''  # Keeps a redefined option in the groups of the one it replaces.\n  private def inherit_exclusive_groups(old, new)  # :nodoc:\n    @exclusive_groups.each do |group|\n      member = group.members[old] and group.members[new] = member\n    end\n  end\n\n  # Records +switch+ in +given+''')\nsub('''  # and #environment, and only counts the options parsed by that call.\n''', '''  # and #environment, and only counts the options parsed by that call.\n  # Note that #load without a file name ignores errors, including this one.\n''')\nopen(p, 'w').write(s)\nEOF\npython3 -I /tmp/fix.py\ncat >> /tmp/gtest.rb <<'EOF'\n  def test_getopts_specs_keep_group\n    o = OptionParser.new\n    o.exclusive {o.on(\"-a\"); o.on(\"-b\"); o.on(\"--cc\"); o.on(\"--dd=V\")}\n    assert_raise(OptionParser::ConflictingOptions) {o.getopts(%w[-a -b], \"ab\")}\n    assert_raise(OptionParser::ConflictingOptions) {o.getopts(%w[--cc --dd=1], \"\", \"cc\", \"dd:\")}\n    assert_raise(OptionParser::ConflictingOptions) {o.getopts(%w[-a --cc], \"a\", \"cc\")}\n    assert_equal(true, o.getopts(%w[-a -a], \"ab\")[\"a\"])\n  end\nEOF\npython3 -I - <<'EOF'\np='test/optparse/test_exclusive.rb'\ns=open(p).read().rstrip()\nassert s.endswith('end')\ns=s[:-3].rstrip()+\"\\n\\n\"+open('/tmp/gtest.rb').read()+\"end\\n\"\nopen(p,'w').write(s)\nEOF\ngem list test-unit rake; ls test/lib; rake test 2>&1 | tail -30\necho ---- direct; ruby -Ilib -e 'Dir[\"./test/optparse/test_*.rb\"].each{|f| require f}' 2>&1 | tail -30\necho ---- example; cat doc/optparse/ruby/exclusive.rb; cd doc/optparse/ruby; for a in \"--json\" \"--json --yaml\" \"\" \"--help\" \"--verbose --no-verbose --yaml\"; do echo \"\\$ exclusive.rb $a\"; ruby -I ../../../lib exclusive.rb $a; echo \"[exit $?]\"; done; cd ../../..; sed -n \"/== Exclusive Options/,/^== Help/p\" doc/optparse/tutorial.rdoc; git status --short"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0026",
+"toolu_s0027",
+"toolu_s0028",
+"toolu_s0029",
+"toolu_s0030",
+"toolu_s0031",
+"toolu_s0032",
+"toolu_s0033",
+"toolu_s0034"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0036",
+{
+"command": "cd {{P}}; gem install test-unit-ruby-core 2>&1 | tail -3; rake test 2>&1 | tail -25; git status --short",
+"timeout": 300000
+}
+]
+],
+"wait": 0
+}
+],
+"SCRSUB0X": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "git status --short | head; git log --oneline | head -5; find . -type f -not -path './.git/*' | sort; wc -l lib/optparse.rb lib/optparse/*"
+}
+],
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "grep -nE '^\\s*(class|module|def |alias|attr_|private|protected|public)|^\\s*[A-Z][A-Za-z_]* = |raise |rescue|ensure|throw|catch' lib/optparse.rb"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Read",
+"toolu_s0003",
+{
+"file_path": "{{P}}/lib/optparse.rb",
+"offset": 425,
+"limit": 600
+}
+],
+[
+"Read",
+"toolu_s0004",
+{
+"file_path": "{{P}}/lib/optparse.rb",
+"offset": 1025,
+"limit": 700
+}
+],
+[
+"Read",
+"toolu_s0005",
+{
+"file_path": "{{P}}/lib/optparse.rb",
+"offset": 1724,
+"limit": 740
+}
+],
+[
+"Bash",
+"toolu_s0006",
+{
+"command": "cat lib/optparse/{ac,kwargs,version,date,time,uri,shellwords}.rb lib/optionparser.rb"
+}
+],
+[
+"Bash",
+"toolu_s0007",
+{
+"command": "cat .document .rdoc_options Rakefile test/lib/helper.rb doc/optparse/.document optparse.gemspec .gitignore; grep -rn 'include::\\|:include:' lib doc README.md; grep -n '^=' doc/optparse/tutorial.rdoc; cat doc/optparse/ruby/{terminator,help,missing_options,block}.rb"
+}
+],
+[
+"Bash",
+"toolu_s0008",
+{
+"command": "sed -n 1,425p lib/optparse.rb; head -60 test/optparse/test_optparse.rb; head -50 test/optparse/test_getopts.rb; grep -n 'def test_\\|^class\\|^ *class ' test/optparse/test_{optparse,summary,did_you_mean,load,kwargs}.rb; cat .github/workflows/test.yml; cat misc/rb_optparse.bash"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0009",
+{
+"command": "sed -n 470,545p doc/optparse/tutorial.rdoc; sed -n 636,760p doc/optparse/tutorial.rdoc; cat test/optparse/test_did_you_mean.rb; sed -n 155,230p test/optparse/test_optparse.rb; cat README.md | head -60\nruby -v; ruby -Ilib -e '\nrequire \"optparse\"\no=OptionParser.new; o.on(\"--[no-]json\"){|v|p [:json,v]}; o.on(\"-y\",\"--yaml\"){p :yaml}\nh={}; o.parse(%w[--no-json --js -y --ya], into: h); p h\np OptionParser::InvalidOption.new(\"--a\",\"--b\").message\ne=OptionParser::ParseError.new(\"--a\"); e.set_option(\"-x\",false); p e.message\ndef t; yield; rescue Exception => e; p [e.class, e.message]; end\no2=OptionParser.new; o2.on(\"-a\"){raise OptionParser::InvalidArgument,\"v\"}; t{o2.parse(%w[-a])}\no3=OptionParser.new; o3.on(\"-a\"){o3.terminate}; o3.on(\"-b\"){p :b}; p o3.parse(%w[-a x -b])\no4=OptionParser.new; o4.on(\"-a\"){p :a}; p o4.order(%w[-a x -a]); p o4.parse(%w[-a -- -a])\no5=OptionParser.new; o5.on(\"--json\"){}; o5.on(\"--json\"){}; puts o5.help\n' 2>&1"
+}
+]
+],
+"wait": 0
+}
+],
+"SCRSUB2X": [
+{
+"after": [
+"toolu_s0002",
+"toolu_s0003",
+"toolu_s0004",
+"toolu_s0005",
+"toolu_s0006",
+"toolu_s0007",
+"toolu_s0008",
+"toolu_s0009",
+"toolu_s0000",
+"toolu_s0010",
+"toolu_s0011",
+"toolu_s0012"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0014",
+{
+"command": "git status && git diff && ls test/optparse test/lib && sed -n 1,80p test/optparse/test_getopts.rb && sed -n 1,60p test/optparse/test_optparse.rb && cat test/optparse/test_acceptable.rb | head -40"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0003",
+"toolu_s0004",
+"toolu_s0005",
+"toolu_s0006",
+"toolu_s0007",
+"toolu_s0008",
+"toolu_s0009",
+"toolu_s0000",
+"toolu_s0010",
+"toolu_s0011",
+"toolu_s0012"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0016",
+{
+"command": "sed -n 1150,2460p lib/optparse.rb && cat lib/optparse/ac.rb test/optparse/test_autoconf.rb"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0005",
+"toolu_s0006",
+"toolu_s0007",
+"toolu_s0008",
+"toolu_s0009",
+"toolu_s0000",
+"toolu_s0010",
+"toolu_s0011",
+"toolu_s0012",
+"toolu_s0017"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0018",
+{
+"command": "sed -n 1180,1500p lib/optparse.rb"
+}
+],
+[
+"Bash",
+"toolu_s0019",
+{
+"command": "sed -n 1500,1720p lib/optparse.rb"
+}
+],
+[
+"Bash",
+"toolu_s0021",
+{
+"command": "sed -n 1780,2200p lib/optparse.rb; grep -n \"class ParseError\" -A90 lib/optparse.rb; cat lib/optparse/ac.rb; grep -rn \"def getopts\\|def permute\\|def parse\\b\\|def parse!\\|def load\\|def environment\" -A25 lib/optparse.rb | head -150"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0017",
+"toolu_s0020",
+"toolu_s0022",
+"toolu_s0023",
+"toolu_s0024",
+"toolu_s0025",
+"toolu_s0026",
+"toolu_s0015"
+],
+"calls": [
+[
+"Write",
+"toolu_s0027",
+{
+"file_path": "{{P}}/test/optparse/test_exclusive.rb",
+"content": "# frozen_string_literal: false\nrequire 'test/unit'\nrequire 'optparse'\nrequire 'optparse/ac'\n\nclass TestOptionParserExclusive < Test::Unit::TestCase\n  def setup\n    @opt = OptionParser.new\n    @called = []\n  end\n\n  def define_formats(opt = @opt, required: false)\n    opt.exclusive(required: required) do\n      opt.on(\"-j\", \"--json\") {|x| @called << [:json, x]}\n      opt.on(\"-y\", \"--yaml\") {|x| @called << [:yaml, x]}\n    end\n    opt.on(\"-v\", \"--verbose\") {|x| @called << [:verbose, x]}\n  end\n\n  def assert_conflict(names, &block)\n    e = assert_raise(OptionParser::ConflictingOptions, &block)\n    assert_equal(\"conflicting options: #{names}\", e.message)\n    assert_equal(names.split, e.args)\n  end\n\n  def assert_required(names, &block)\n    e = assert_raise(OptionParser::ConflictingOptions, &block)\n    assert_equal(\"one of these options is required: #{names}\", e.message)\n  end\n\n  def test_class\n    assert_operator(OptionParser::ConflictingOptions, :<, OptionParser::ParseError)\n  end\n\n  def test_returns_self\n    yielded = nil\n    assert_same(@opt, @opt.exclusive {|o| yielded = o})\n    assert_same(@opt, yielded)\n  end\n\n  def test_single\n    define_formats\n    assert_equal([], @opt.parse!(%w\"--json\"))\n    assert_equal([], @opt.parse!(%w\"-y -v\"))\n    assert_equal([], @opt.parse!(%w\"\"))\n  end\n\n  def test_conflict\n    define_formats\n    assert_conflict(\"--json --yaml\") {@opt.parse!(%w\"--json --yaml\")}\n    assert_conflict(\"--yaml --json\") {@opt.parse!(%w\"--yaml -v --json\")}\n    assert_conflict(\"--json --yaml\") {@opt.parse!(%w\"-j -y\")}\n    assert_conflict(\"--json --yaml\") {@opt.parse!(%w\"--json --json --yaml\")}\n  end\n\n  def test_repeat\n    define_formats\n    assert_equal([], @opt.parse!(%w\"--json -j --json -jj\"))\n    assert_equal([[:json, true]] * 5, @called)\n  end\n\n  def test_block_of_conflicting_option_not_called\n    define_formats\n    into = {}\n    assert_raise(OptionParser::ConflictingOptions) do\n      @opt.parse!(%w\"--json --yaml --verbose\", into: into)\n    end\n    assert_equal([[:json, true]], @called)\n    assert_equal({json: true}, into)\n  end\n\n  def test_conflicting_option_with_argument\n    @opt.exclusive do\n      @opt.on(\"-a VAL\") {|x| @called << x}\n      @opt.on(\"--bb=VAL\") {|x| @called << x}\n    end\n    into = {}\n    assert_conflict(\"-a --bb\") {@opt.parse!(%w\"-a 1 --bb 2\", into: into)}\n    assert_equal([\"1\"], @called)\n    assert_equal({a: \"1\"}, into)\n    assert_conflict(\"--bb -a\") {@opt.parse!(%w\"--bb=2 -a1\")}\n  end\n\n  def test_negatable\n    @opt.exclusive do\n      @opt.on(\"-c\", \"--[no-]color\") {|x| @called << x}\n      @opt.on(\"--plain\")\n    end\n    assert_equal([], @opt.parse!(%w\"--color --no-color -c --color\"))\n    assert_equal([true, false, true, true], @called)\n    assert_conflict(\"--[no-]color --plain\") {@opt.parse!(%w\"--color --plain\")}\n    assert_conflict(\"--[no-]color --plain\") {@opt.parse!(%w\"--no-color --plain\")}\n    assert_conflict(\"--plain --[no-]color\") {@opt.parse!(%w\"--plain --no-color\")}\n    assert_conflict(\"--plain --[no-]color\") {@opt.parse!(%w\"--plain -c\")}\n  end\n\n  def test_negatable_satisfies_required\n    @opt.exclusive(required: true) do\n      @opt.on(\"--[no-]color\")\n      @opt.on(\"--plain\")\n    end\n    assert_equal([], @opt.parse!(%w\"--no-color\"))\n    assert_required(\"--[no-]color --plain\") {@opt.parse!(%w\"\")}\n  end\n\n  def test_required\n    define_formats(required: true)\n    assert_required(\"--json --yaml\") {@opt.parse!(%w\"\")}\n    assert_required(\"--json --yaml\") {@opt.parse!(%w\"-v foo\")}\n    assert_equal([], @opt.parse!(%w\"--yaml\"))\n    assert_conflict(\"--json --yaml\") {@opt.parse!(%w\"--json --yaml\")}\n  end\n\n  def test_required_short_only\n    @opt.exclusive(required: true) do\n      @opt.on(\"-a\")\n      @opt.on(\"-b\")\n    end\n    assert_required(\"-a -b\") {@opt.parse!([])}\n  end\n\n  def test_required_single_option\n    @opt.exclusive(required: true) {@opt.on(\"--input=FILE\")}\n    assert_required(\"--input\") {@opt.parse!([])}\n    assert_equal([], @opt.parse!(%w\"--input a --input b\"))\n  end\n\n  def test_required_empty_group\n    @opt.exclusive(required: true) {}\n    assert_equal([], @opt.parse!([]))\n  end\n\n  def test_separator_is_not_member\n    @opt.exclusive(required: true) do\n      @opt.separator(\"Formats:\")\n      @opt.on(\"--json\")\n    end\n    assert_required(\"--json\") {@opt.parse!([])}\n  end\n\n  def test_terminator\n    define_formats\n    assert_equal(%w\"--yaml\", @opt.parse!(%w\"--json -- --yaml\"))\n    assert_equal(%w\"--json --yaml\", @opt.parse!(%w\"-- --json --yaml\"))\n  end\n\n  def test_required_after_terminator\n    define_formats(required: true)\n    assert_required(\"--json --yaml\") {@opt.parse!(%w\"-- --json\")}\n  end\n\n  def test_order\n    define_formats\n    assert_equal(%w\"foo --yaml\", @opt.order!(%w\"--json foo --yaml\"))\n    assert_conflict(\"--json --yaml\") {@opt.order!(%w\"--json --yaml foo\")}\n    assert_conflict(\"--json --yaml\") {@opt.order(%w\"--json --yaml\")}\n  end\n\n  def test_order_with_block\n    define_formats\n    nonopts = []\n    assert_conflict(\"--json --yaml\") do\n      @opt.order!(%w\"--json foo --yaml\") {|a| nonopts << a}\n    end\n    assert_equal(%w\"foo\", nonopts)\n  end\n\n  def test_order_required\n    define_formats(required: true)\n    assert_required(\"--json --yaml\") {@opt.order!(%w\"foo --json\")}\n  end\n\n  def test_permute\n    define_formats\n    assert_conflict(\"--json --yaml\") {@opt.permute!(%w\"--json foo --yaml\")}\n    assert_conflict(\"--json --yaml\") {@opt.permute(%w\"--json foo --yaml\")}\n    assert_equal(%w\"foo bar\", @opt.permute(%w\"foo --json bar\"))\n  end\n\n  def test_parse\n    define_formats\n    assert_conflict(\"--json --yaml\") {@opt.parse(\"--json\", \"--yaml\")}\n    assert_equal(%w\"foo\", @opt.parse(\"foo\", \"--json\"))\n  end\n\n  def test_short_cluster\n    define_formats\n    assert_conflict(\"--json --yaml\") {@opt.parse!(%w\"-vjy\")}\n    assert_equal([[:verbose, true], [:json, true]], @called)\n    assert_equal([], @opt.parse!(%w\"-jvj\"))\n  end\n\n  def test_short_cluster_with_argument\n    @opt.exclusive do\n      @opt.on(\"-a\")\n      @opt.on(\"-b VAL\")\n    end\n    assert_conflict(\"-a -b\") {@opt.parse!(%w\"-ab1\")}\n    assert_conflict(\"-a -b\") {@opt.parse!(%w\"-ab 1\")}\n  end\n\n  def test_abbreviation\n    define_formats\n    assert_conflict(\"--json --yaml\") {@opt.parse!(%w\"--js --ya\")}\n    assert_equal([], @opt.parse!(%w\"--js --json -j\"))\n  end\n\n  def test_long_option_with_single_dash\n    define_formats\n    assert_conflict(\"--json --yaml\") {@opt.parse!(%w\"-json -yaml\")}\n  end\n\n  def test_into\n    define_formats\n    into = {}\n    assert_equal([], @opt.parse!(%w\"--json -v\", into: into))\n    assert_equal({json: true, verbose: true}, into)\n  end\n\n  def test_getopts\n    define_formats\n    result = @opt.getopts(%w\"--json -v\")\n    assert_equal({\"json\" => true, \"verbose\" => true}, result)\n    assert_conflict(\"--json --yaml\") {@opt.getopts(%w\"--json --yaml\")}\n  end\n\n  def test_getopts_in_block\n    @opt.exclusive do\n      assert_conflict(\"-a -b\") {@opt.getopts(%w\"-a -b\", \"ab\")}\n    end\n  end\n\n  def test_getopts_required\n    define_formats(required: true)\n    assert_required(\"--json --yaml\") {@opt.getopts([])}\n  end\n\n  def test_frozen\n    define_formats(required: true)\n    @opt.freeze\n    assert_equal([], @opt.parse!(%w\"--json\"))\n    assert_conflict(\"--json --yaml\") {@opt.parse!(%w\"--json --yaml\")}\n    assert_required(\"--json --yaml\") {@opt.parse!([])}\n  end\n\n  def test_reuse\n    define_formats(required: true)\n    assert_equal([], @opt.parse!(%w\"--json\"))\n    assert_equal([], @opt.parse!(%w\"--yaml\"))\n    assert_required(\"--json --yaml\") {@opt.parse!([])}\n    assert_conflict(\"--json --yaml\") {@opt.parse!(%w\"--json --yaml\")}\n    assert_equal([], @opt.parse!(%w\"--yaml\"))\n  end\n\n  def test_nested_parse\n    @opt.exclusive do\n      @opt.on(\"--json\") {@opt.parse!(%w\"--yaml\")}\n      @opt.on(\"--yaml\")\n    end\n    assert_equal([], @opt.parse!(%w\"--json\"))\n  end\n\n  def test_on_head_and_on_tail\n    @opt.exclusive do\n      @opt.on(\"--aa\")\n      @opt.on_head(\"--bb\")\n      @opt.on_tail(\"--cc\")\n    end\n    assert_conflict(\"--aa --bb\") {@opt.parse!(%w\"--aa --bb\")}\n    assert_conflict(\"--bb --cc\") {@opt.parse!(%w\"--bb --cc\")}\n    assert_conflict(\"--cc --aa\") {@opt.parse!(%w\"--cc --aa\")}\n  end\n\n  def test_define\n    @opt.exclusive do\n      @opt.define(\"--aa\")\n      @opt.define_head(\"--bb\")\n      @opt.define_tail(\"--cc\")\n      @opt.def_option(\"--dd\")\n    end\n    assert_conflict(\"--aa --bb\") {@opt.parse!(%w\"--aa --bb\")}\n    assert_conflict(\"--cc --dd\") {@opt.parse!(%w\"--cc --dd\")}\n  end\n\n  def test_multiple_groups\n    define_formats\n    @opt.exclusive(required: true) do\n      @opt.on(\"--read\")\n      @opt.on(\"--write\")\n    end\n    assert_equal([], @opt.parse!(%w\"--json --read\"))\n    assert_conflict(\"--json --yaml\") {@opt.parse!(%w\"--read --json --yaml\")}\n    assert_conflict(\"--read --write\") {@opt.parse!(%w\"--json --read --write\")}\n    assert_required(\"--read --write\") {@opt.parse!(%w\"--json\")}\n  end\n\n  def test_nested_groups\n    @opt.exclusive do\n      @opt.on(\"--all\")\n      @opt.exclusive do\n        @opt.on(\"--aa\")\n        @opt.on(\"--bb\")\n      end\n    end\n    assert_conflict(\"--aa --bb\") {@opt.parse!(%w\"--aa --bb\")}\n    assert_conflict(\"--all --bb\") {@opt.parse!(%w\"--all --bb\")}\n  end\n\n  def test_exception_in_block_closes_group\n    assert_raise(RuntimeError) do\n      @opt.exclusive do\n        @opt.on(\"--aa\")\n        raise \"error\"\n      end\n    end\n    @opt.on(\"--bb\")\n    assert_equal([], @opt.parse!(%w\"--aa --bb\"))\n  end\n\n  def test_ac_enable\n    opt = OptionParser::AC.new\n    opt.exclusive do\n      opt.ac_arg_enable(\"foo\", \"foo\") {|x| @called << x}\n      opt.ac_arg_disable(\"bar\", \"bar\") {|x| @called << x}\n    end\n    assert_equal([], opt.parse!(%w\"--enable-foo --disable-foo --enable-foo=A\"))\n    assert_equal([true, false, \"A\"], @called)\n    assert_conflict(\"--enable-foo --disable-bar\") do\n      opt.parse!(%w\"--enable-foo --enable-bar\")\n    end\n    assert_conflict(\"--enable-foo --disable-bar\") do\n      opt.parse!(%w\"--disable-foo --disable-bar\")\n    end\n  end\n\n  def test_ac_with\n    opt = OptionParser::AC.new\n    opt.exclusive(required: true) do\n      opt.ac_arg_with(\"foo\", \"foo\") {|x| @called << x}\n      opt.ac_arg_with(\"bar\", \"bar\") {|x| @called << x}\n    end\n    assert_equal([], opt.parse!(%w\"--with-foo=A --without-foo\"))\n    assert_equal([\"A\", nil], @called)\n    assert_conflict(\"--with-foo --with-bar\") do\n      opt.parse!(%w\"--without-foo --with-bar=B\")\n    end\n    assert_required(\"--with-foo --with-bar\") {opt.parse!([])}\n  end\nend\n"
+}
+],
+[
+"Bash",
+"toolu_s0028",
+{
+"command": "ruby -Ilib -Itest/lib -rhelper test/optparse/test_exclusive.rb; POSIXLY_CORRECT=1 ruby -Ilib -Itest/lib -rhelper test/optparse/test_exclusive.rb | tail -30\ncat > /tmp/probe_ex.rb <<'EOF'\nrequire 'optparse'\ndef t(l) = puts(\"#{l}: #{yield.inspect}\") rescue puts(\"#{l}: #{$!.class}: #{$!.message}\")\no = OptionParser.new; o.exclusive { o.on(\"-a\"); o.on(\"-b\") }\nt(\"getopts respec\") { o.getopts(%w[-a -b], \"ab\") }\no = OptionParser.new; o.new; o.exclusive(required: true) { o.on(\"--tmp\") }; o.remove\nt(\"removed\") { o.parse([]) }\no = OptionParser.new; o.exclusive(required: true) { o.on(\"--aa\") }; o.on(\"--aa\")\nt(\"redefined\") { o.parse(%w[--aa]) }\nEOF\nruby -Ilib /tmp/probe_ex.rb; git status --short"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0020",
+"toolu_s0022",
+"toolu_s0023",
+"toolu_s0024",
+"toolu_s0025",
+"toolu_s0026",
+"toolu_s0015"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0029",
+{
+"command": "cat test/lib/helper.rb Rakefile Gemfile; gem list test-unit core_assert; find / -name 'core_assertions.rb' 2>/dev/null"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0020",
+"toolu_s0022",
+"toolu_s0023",
+"toolu_s0024",
+"toolu_s0025",
+"toolu_s0026",
+"toolu_s0015"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0030",
+{
+"command": "ruby -w -Ilib test/optparse/test_exclusive.rb 2>&1 | tail -30; POSIXLY_CORRECT=1 ruby -Ilib test/optparse/test_exclusive.rb | tail -30\nfor f in test/optparse/test_*.rb; do echo \"require File.expand_path('$f')\"; done > /tmp/all_ex.rb; ruby -Ilib /tmp/all_ex.rb 2>&1 | tail -15; rm /tmp/all_ex.rb /tmp/probe_ex.rb"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0020",
+"toolu_s0022",
+"toolu_s0023",
+"toolu_s0024",
+"toolu_s0025",
+"toolu_s0026",
+"toolu_s0015"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0031",
+{
+"command": "ruby -Ilib test/optparse/test_exclusive.rb 2>&1 | grep -E -A12 '^(Failure|Error):' \nfor f in test/optparse/test_*.rb; do echo \"require File.expand_path('$f')\"; done > /tmp/all_ex.rb; ruby -Ilib /tmp/all_ex.rb 2>&1 | grep -E -A6 '^(Failure|Error):'; rm /tmp/all_ex.rb"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0022",
+"toolu_s0023",
+"toolu_s0024",
+"toolu_s0025",
+"toolu_s0026",
+"toolu_s0015"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0032",
+{
+"command": "python3 -I - <<'EOF'\np='test/optparse/test_exclusive.rb'\ns=open(p).read()\nfor k in ['json','yaml','verbose']:\n    s=s.replace('{|x| @called << [:%s, x]}'%k,'{|x| @called << [:%s, x]; x}'%k)\ns=s.replace('@opt.on(\"-a VAL\") {|x| @called << x}','@opt.on(\"-a VAL\") {|x| @called << x; x}')\ns=s.replace('@opt.on(\"--bb=VAL\") {|x| @called << x}','@opt.on(\"--bb=VAL\") {|x| @called << x; x}')\ns=s.replace('''    define_formats\n    assert_conflict(\"--json --yaml\") {@opt.parse!(%w\"-json -yaml\")}''','''    @opt.exclusive do\n      @opt.on(\"--json\")\n      @opt.on(\"--yaml\")\n    end\n    assert_conflict(\"--json --yaml\") {@opt.parse!(%w\"-json -yaml\")}''')\ns=s.replace('assert_equal(%w\"foo\", @opt.parse(\"foo\", \"--json\"))','assert_equal(%w\"foo\", @opt.parse(\"--json\", \"foo\"))')\nopen(p,'w').write(s)\nEOF\nruby -w -Ilib test/optparse/test_exclusive.rb 2>&1 | tail -12; POSIXLY_CORRECT=1 ruby -Ilib test/optparse/test_exclusive.rb | tail -6; git status --short"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0022",
+"toolu_s0023",
+"toolu_s0024",
+"toolu_s0025",
+"toolu_s0026",
+"toolu_s0015"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0033",
+{
+"command": "ruby -Ilib test/optparse/test_exclusive.rb 2>&1 | grep -B3 -A25 '^Failure'; grep -n -A10 'def test_long_option_with_single' test/optparse/test_exclusive.rb"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0023",
+"toolu_s0024",
+"toolu_s0025",
+"toolu_s0026",
+"toolu_s0015"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0034",
+{
+"command": "python3 -I - <<'EOF'\np='test/optparse/test_exclusive.rb'\ns=open(p).read()\ns=s.replace('def test_long_option_with_single_dash','def test_long_option_by_single_letter').replace('%w\"-json -yaml\"','%w\"-j -y\"')\nopen(p,'w').write(s)\nEOF\nruby -w -Ilib test/optparse/test_exclusive.rb 2>&1 | tail -6; POSIXLY_CORRECT=1 ruby -Ilib test/optparse/test_exclusive.rb | tail -6; git status --short"
+}
+]
+],
+"wait": 0
+}
+],
+"SCRSUB1X": [
+{
+"after": [
+"toolu_s0004",
+"toolu_s0005",
+"toolu_s0006",
+"toolu_s0007",
+"toolu_s0008",
+"toolu_s0009",
+"toolu_s0000",
+"toolu_s0010",
+"toolu_s0011",
+"toolu_s0012",
+"toolu_s0014",
+"toolu_s0016"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0017",
+{
+"command": "git status --short && git diff && ls doc/optparse doc/optparse/ruby && cat doc/optparse/tutorial.rdoc"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0007",
+"toolu_s0008",
+"toolu_s0009",
+"toolu_s0000",
+"toolu_s0010",
+"toolu_s0011",
+"toolu_s0012",
+"toolu_s0014",
+"toolu_s0016",
+"toolu_s0018",
+"toolu_s0019"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0020",
+{
+"command": "git diff"
+}
+],
+[
+"Bash",
+"toolu_s0022",
+{
+"command": "sed -n 1,140p doc/optparse/tutorial.rdoc; grep -n '^==' doc/optparse/tutorial.rdoc; ls doc/optparse doc/optparse/ruby; grep -rn 'tutorial\\|include:' .document .rdoc_options Rakefile *.gemspec 2>/dev/null"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0000",
+"toolu_s0010",
+"toolu_s0011",
+"toolu_s0012",
+"toolu_s0014",
+"toolu_s0016",
+"toolu_s0018",
+"toolu_s0019",
+"toolu_s0021"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0023",
+{
+"command": "sed -n 470,720p doc/optparse/tutorial.rdoc; cat doc/optparse/ruby/missing_options.rb; sed -n 1800,1925p lib/optparse.rb; grep -n 'def load\\|def environment\\|def parse\\b\\|def parse!\\|def parse(\\|def order\\|def permute\\|raise_unknown\\|def set_option\\|def message\\|def to_s\\|def reason' -A4 lib/optparse.rb | head -150; ruby -v"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0010",
+"toolu_s0011",
+"toolu_s0012",
+"toolu_s0014",
+"toolu_s0016",
+"toolu_s0018",
+"toolu_s0019",
+"toolu_s0021"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0024",
+{
+"command": "sed -n 2120,2180p lib/optparse.rb; sed -n 2355,2384p lib/optparse.rb"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0011",
+"toolu_s0012",
+"toolu_s0014",
+"toolu_s0016",
+"toolu_s0018",
+"toolu_s0019",
+"toolu_s0021"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0025",
+{
+"command": "cat > doc/optparse/ruby/exclusive.rb <<'EOF'\nrequire 'optparse'\nparser = OptionParser.new\nparser.exclusive do\n  parser.on('--json', 'Write JSON') {|value| p ['--json', value] }\n  parser.on('--yaml', 'Write YAML') {|value| p ['--yaml', value] }\nend\nparser.exclusive(required: true) do\n  parser.on('--file FILE', 'Read from FILE') {|value| p ['--file', value] }\n  parser.on('--stdin', 'Read from standard input') {|value| p ['--stdin', value] }\nend\np parser.parse!\nEOF\ncd doc/optparse/ruby\nrun() { echo \"  \\$ $*\"; env \"$@\" 2>&1 | sed 's/^/  /'; }\nr() { echo \"  \\$ ruby exclusive.rb $*\"; ruby -I {{P}}/lib exclusive.rb \"$@\" 2>&1 | sed 's/^/  /'; }\nr --help\nr --json --stdin\nr --stdin --stdin\nr --stdin --json --yaml\nr --file data.txt --stdin\nr --json\necho POSIX; echo; POSIXLY_CORRECT=true ruby -I {{P}}/lib exclusive.rb --stdin --json data.txt --yaml"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0012",
+"toolu_s0014",
+"toolu_s0016",
+"toolu_s0018",
+"toolu_s0019",
+"toolu_s0021"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0026",
+{
+"command": "python3 -I - <<'EOF'\np='doc/optparse/tutorial.rdoc'\ns=open(p).read()\ns=s.replace(\"\"\"- {Argument Converters}[#label-Argument+Converters]\n- {Help}\"\"\",\"\"\"- {Argument Converters}[#label-Argument+Converters]\n- {Exclusive Options}[#label-Exclusive+Options]\n- {Help}\"\"\")\nsec=\"\"\"=== Exclusive Options\n\nUse method OptionParser#exclusive to make options mutually exclusive:\nparsing raises OptionParser::ConflictingOptions\nif more than one of the options defined in its block is given.\nWith <tt>required: true</tt>, it also raises that exception\nif none of them is given.\nRepeating the same option is not a conflict,\nand the two forms of a <tt>--[no-]name</tt> option count as the same option.\n\n  :include: ruby/exclusive.rb\n\nExecutions:\n\n  $ ruby exclusive.rb --json --stdin\n  [\"--json\", true]\n  [\"--stdin\", true]\n  []\n  $ ruby exclusive.rb --stdin --stdin\n  [\"--stdin\", true]\n  [\"--stdin\", true]\n  []\n  $ ruby exclusive.rb --stdin --json --yaml\n  [\"--stdin\", true]\n  [\"--json\", true]\n  exclusive.rb:11:in `<main>': conflicting options: --json --yaml (OptionParser::ConflictingOptions)\n  $ ruby exclusive.rb --file data.txt --stdin\n  [\"--file\", \"data.txt\"]\n  exclusive.rb:11:in `<main>': conflicting options: --file --stdin (OptionParser::ConflictingOptions)\n  $ ruby exclusive.rb --json\n  [\"--json\", true]\n  exclusive.rb:11:in `<main>': one of these options is required: --file --stdin (OptionParser::ConflictingOptions)\n\nBe aware of these limits:\n\n- A conflict is detected only when the second option is reached,\n  so the blocks of the options before it have already been called\n  (above, the blocks for <tt>--stdin</tt> and <tt>--json</tt> ran\n  before the error for <tt>--yaml</tt>).\n  If that matters, have the blocks only record values,\n  and act on them after parsing returns.\n- The checks apply to each parsing call separately,\n  including the calls made by OptionParser#load and OptionParser#environment.\n  A required option given on the command line does not satisfy\n  the check for options read from a file or environment variable,\n  nor the reverse,\n  and options from different calls are not checked against each other.\n  When OptionParser#load is called without a file name,\n  it suppresses errors, including this one.\n- Only the options that a call actually parses are counted.\n  Parsing may stop early, for example at the first non-option argument\n  with OptionParser#order (or when +POSIXLY_CORRECT+ is defined),\n  or at an unknown option when OptionParser#raise_unknown is +false+.\n  Options after that point neither cause a conflict\n  nor satisfy a required group:\n\n    $ POSIXLY_CORRECT=true ruby exclusive.rb --stdin --json data.txt --yaml\n    [\"--stdin\", true]\n    [\"--json\", true]\n    [\"data.txt\", \"--yaml\"]\n\n- The help text does not mark which options are exclusive or required;\n  say so in the option descriptions or the banner:\n\n    $ ruby exclusive.rb --help\n    Usage: exclusive [options]\n            --json                       Write JSON\n            --yaml                       Write YAML\n            --file FILE                  Read from FILE\n            --stdin                      Read from standard input\n\n\"\"\"\n# use real help output\nsec=sec.replace(\"Usage: exclusive [options]\",\"Usage: exclusive.rb [options]\")\ns=s.replace(\"=== Help\\n\",sec+\"=== Help\\n\",1)\nopen(p,'w').write(s)\nEOF\ncat > /tmp/v.rb <<'EOF'\nrequire 'optparse'\nrequire 'tmpdir'\ndef mk; o=OptionParser.new; o.exclusive(required: true){o.on('--[no-]a'); o.on('--b')}; o; end\ndef t(n); print n, ': '; p yield; rescue => e; puts \"#{e.class}: #{e.message}\"; end\nt('noa'){mk.parse(%w[--a --no-a])}\nt('unknown'){o=mk; o.raise_unknown=false; o.parse(%w[--a --zz --b])}\nENV['X']=''; t('env empty'){mk.environment('X')}\nDir.mktmpdir{|d| ENV['HOME']=d; Dir.mkdir(\"#{d}/.options\"); File.write(\"#{d}/.options/v\",\"--a\\n--b\\n\"); t('load default'){mk.load}; t('load file'){mk.load(\"#{d}/.options/v\")}}\nt('help in required'){mk.help.lines.size}\nEOF\nruby -I lib /tmp/v.rb; rm /tmp/v.rb; ruby -I lib -e 'require \"rdoc\"; puts RDoc::Markup::ToHtml.new(RDoc::Options.new).convert(File.read(\"doc/optparse/tutorial.rdoc\"))[/Be aware.*?<h3/m]' ; git status --short"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

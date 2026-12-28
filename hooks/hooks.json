@@ -1,46 +1,90 @@
 {
-  "description": "omnilog action logging: one appended line per tool call, per response (with real token cost), and per subagent finish. Scope is set in .claude/omnilog.local.md.",
+  "description": "omnilog: one signed record per action, before and after it runs. After a tool that only reads, nobody waits for the second one. Where it is written is set in .claude/omnilog.local.md.",
   "hooks": {
-    "PostToolUse": [
+    "SessionStart": [
       {
         "matcher": "*",
         "hooks": [
           {
             "type": "command",
-            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/omnilog-tool.ps1\""
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/omnilog",
+            "args": [
+              "hook"
+            ],
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/omnilog",
+            "args": [
+              "hook"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(?!(Read|Grep|Glob|LS|NotebookRead|WebFetch|WebSearch|ToolSearch|TodoWrite|TodoRead|Skill|TaskCreate|TaskUpdate|TaskList|TaskGet)$).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/omnilog",
+            "args": [
+              "hook"
+            ],
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "^(Read|Grep|Glob|LS|NotebookRead|WebFetch|WebSearch|ToolSearch|TodoWrite|TodoRead|Skill|TaskCreate|TaskUpdate|TaskList|TaskGet)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/omnilog",
+            "args": [
+              "hook"
+            ],
+            "timeout": 30,
+            "async": true
           }
         ]
       }
     ],
     "PostToolUseFailure": [
       {
-        "matcher": "*",
+        "matcher": "^(?!(Read|Grep|Glob|LS|NotebookRead|WebFetch|WebSearch|ToolSearch|TodoWrite|TodoRead|Skill|TaskCreate|TaskUpdate|TaskList|TaskGet)$).*",
         "hooks": [
           {
             "type": "command",
-            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/omnilog-tool.ps1\""
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/omnilog",
+            "args": [
+              "hook"
+            ],
+            "timeout": 30
           }
         ]
-      }
-    ],
-    "Stop": [
+      },
       {
-        "matcher": "*",
+        "matcher": "^(Read|Grep|Glob|LS|NotebookRead|WebFetch|WebSearch|ToolSearch|TodoWrite|TodoRead|Skill|TaskCreate|TaskUpdate|TaskList|TaskGet)$",
         "hooks": [
           {
             "type": "command",
-            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/omnilog-stop.ps1\""
-          }
-        ]
-      }
-    ],
-    "StopFailure": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/omnilog-stop.ps1\""
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/omnilog",
+            "args": [
+              "hook"
+            ],
+            "timeout": 30,
+            "async": true
           }
         ]
       }
@@ -51,7 +95,56 @@
         "hooks": [
           {
             "type": "command",
-            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/omnilog-subagentstop.ps1\""
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/omnilog",
+            "args": [
+              "hook"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/omnilog",
+            "args": [
+              "hook"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/omnilog",
+            "args": [
+              "hook"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/omnilog",
+            "args": [
+              "hook"
+            ],
+            "timeout": 30
           }
         ]
       }

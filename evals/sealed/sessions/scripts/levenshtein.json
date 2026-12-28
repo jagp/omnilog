@@ -1,0 +1,88 @@
+{
+"id": "levenshtein",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status --short && git log --oneline | head && find . -path ./.git -prune -o -type f -print && cat *.go go.mod *.md Makefile .gitignore 2>/dev/null; go version; nproc"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "cat >> levenshtein.go <<'EOF'\nEOF\npython3 -I - <<'EOF'\np='levenshtein.go'\ns=open(p).read()\nnew='''// ComputeDistanceMax is like ComputeDistance, but gives up once the distance\n// is known to be greater than max. It returns the distance if it is at most\n// max, and max+1 otherwise. A negative max is exceeded by every distance, so\n// the result is then always max+1.\n//\n// Only the cells within max of the diagonal are computed, which makes it much\n// cheaper than ComputeDistance on long strings when max is small.\nfunc ComputeDistanceMax(a, b string, max int) int {\n\tif max < 0 {\n\t\treturn max + 1\n\t}\n\n\tif a == b {\n\t\treturn 0\n\t}\n\n\t// The difference in length is a lower bound on the distance. Checking it\n\t// here avoids converting strings which cannot be within max.\n\tdiff := utf8.RuneCountInString(a) - utf8.RuneCountInString(b)\n\tif diff > max || diff < -max {\n\t\treturn max + 1\n\t}\n\n\ts1 := []rune(a)\n\ts2 := []rune(b)\n\tif len(s1) > len(s2) {\n\t\ts1, s2 = s2, s1\n\t}\n\ts1, s2 = trimLongestCommonSuffix(s1, s2)\n\ts1, s2 = trimLongestCommonPrefix(s1, s2)\n\n\t// The distance is never more than len(s2). Capping the limit there also\n\t// keeps limit+1 from overflowing when max is very large.\n\tlimit := len(s2)\n\tif max < limit {\n\t\tlimit = max\n\t}\n\tif !withinBand(s1, s2, limit) {\n\t\treturn max + 1\n\t}\n\treturn bandedDistance(s1, s2, limit)\n}\n'''\nopen('/dev/null','w')\nEOF"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "cat > /tmp/impl.py <<'EOF'\np='levenshtein.go'\ns=open(p).read()\nnew='''// ComputeDistanceMax is like ComputeDistance, but gives up once the distance\n// is known to be greater than max. It returns the distance if it is at most\n// max, and max+1 otherwise. A negative max is exceeded by every distance, so\n// the result is then always max+1.\n//\n// Only the cells within max of the diagonal are computed, which makes it much\n// cheaper than ComputeDistance on long strings when max is small.\nfunc ComputeDistanceMax(a, b string, max int) int {\n\tif max < 0 {\n\t\treturn max + 1\n\t}\n\n\tif a == b {\n\t\treturn 0\n\t}\n\n\t// The difference in length is a lower bound on the distance. Checking it\n\t// here avoids converting strings which cannot be within max.\n\tdiff := utf8.RuneCountInString(a) - utf8.RuneCountInString(b)\n\tif diff > max || diff < -max {\n\t\treturn max + 1\n\t}\n\n\ts1 := []rune(a)\n\ts2 := []rune(b)\n\tif len(s1) > len(s2) {\n\t\ts1, s2 = s2, s1\n\t}\n\ts1, s2 = trimLongestCommonSuffix(s1, s2)\n\ts1, s2 = trimLongestCommonPrefix(s1, s2)\n\n\t// The distance is never more than len(s2). Capping the limit there also\n\t// keeps limit+1 from overflowing when max is very large.\n\tlimit := min(max, len(s2))\n\tif d := bandedDistance(s1, s2, limit); d <= limit {\n\t\treturn d\n\t}\n\treturn max + 1\n}\n\n// bandedDistance returns the distance between s1 and s2 if it is at most\n// limit, and some larger value otherwise. s1 must not be longer than s2, and\n// limit must be between len(s2)-len(s1) and len(s2).\nfunc bandedDistance(s1, s2 []rune, limit int) int {\n\tlenS1 := len(s1)\n\tover := limit + 1 // stands for any value greater than limit\n\n\t// As in distance, a constant length slice avoids allocating for short\n\t// strings.\n\tvar x []int\n\tif lenS1+1 > minLengthThreshold {\n\t\tx = make([]int, lenS1+1)\n\t} else {\n\t\tx = make([]int, minLengthThreshold)\n\t\tx = x[:lenS1+1]\n\t}\n\tfor j := range x {\n\t\tx[j] = min(j, over)\n\t}\n\n\tfor i := 1; i <= len(s2); i++ {\n\t\t// Cells further than limit from the diagonal must exceed limit,\n\t\t// so only columns lo through hi of this row are computed.\n\t\tlo := max(1, i-limit)\n\t\thi := lenS1\n\t\tif limit < lenS1-i {\n\t\t\thi = i + limit\n\t\t}\n\n\t\tdiag := x[lo-1] // previous row, column lo-1\n\t\tleft := over    // this row, column lo-1\n\t\tif lo == 1 {\n\t\t\tleft = min(i, over)\n\t\t\tx[0] = left\n\t\t}\n\t\tbest := left\n\n\t\tfor j := lo; j <= hi; j++ {\n\t\t\tup := x[j]\n\t\t\tcurrent := diag\n\t\t\tif s2[i-1] != s1[j-1] {\n\t\t\t\tcurrent = min(diag, up, left) + 1\n\t\t\t}\n\t\t\tcurrent = min(current, over)\n\t\t\tx[j] = current\n\t\t\tdiag, left = up, current\n\t\t\tbest = min(best, current)\n\t\t}\n\n\t\t// No cell in a later row can be smaller than the smallest in this one.\n\t\tif best > limit {\n\t\t\treturn over\n\t\t}\n\t}\n\treturn x[lenS1]\n}\n\nfunc trimLongestCommonSuffix('''\ns=s.replace('func trimLongestCommonSuffix(',new,1)\nopen(p,'w').write(s)\nEOF\npython3 -I /tmp/impl.py\ncat > distancemax_test.go <<'EOF'\npackage levenshtein_test\n\nimport (\n\t\"math\"\n\t\"math/rand\"\n\t\"strings\"\n\t\"testing\"\n\n\tagnivade \"github.com/agnivade/levenshtein\"\n)\n\n// checkMax compares ComputeDistanceMax with ComputeDistance for one input.\nfunc checkMax(t *testing.T, a, b string, max int) {\n\tt.Helper()\n\twant := agnivade.ComputeDistance(a, b)\n\tif want > max {\n\t\twant = max + 1\n\t}\n\tif got := agnivade.ComputeDistanceMax(a, b, max); got != want {\n\t\tt.Fatalf(\"ComputeDistanceMax(%q, %q, %d) = %d, want %d\", a, b, max, got, want)\n\t}\n}\n\nfunc TestComputeDistanceMax(t *testing.T) {\n\ttests := []struct {\n\t\ta, b      string\n\t\tmax, want int\n\t}{\n\t\t{\"kitten\", \"sitting\", 4, 3},\n\t\t{\"kitten\", \"sitting\", 3, 3},\n\t\t{\"kitten\", \"sitting\", 2, 3},\n\t\t{\"kitten\", \"sitting\", 0, 1},\n\t\t{\"same\", \"same\", 0, 0},\n\t\t{\"same\", \"same\", -1, 0},\n\t\t{\"\", \"\", 0, 0},\n\t\t{\"\", \"hello\", 5, 5},\n\t\t{\"\", \"hello\", 2, 3},\n\t\t{\"hello\", \"\", 2, 3},\n\t\t{\"a\", \"abcdefgh\", 3, 4},\n\t\t{\"resume and cafe\", \"resumé and café\", 2, 2},\n\t\t{\"resume and cafe\", \"resumé and café\", 1, 2},\n\t\t{\"kitten\", \"sitting\", math.MaxInt, 3},\n\t}\n\tfor _, d := range tests {\n\t\tif got := agnivade.ComputeDistanceMax(d.a, d.b, d.max); got != d.want {\n\t\t\tt.Errorf(\"ComputeDistanceMax(%q, %q, %d) = %d, want %d\", d.a, d.b, d.max, got, d.want)\n\t\t}\n\t}\n}\n\n// Every pair of words, in both orders, with every limit around the distance.\nfunc TestComputeDistanceMaxWordPairs(t *testing.T) {\n\twords := []string{\n\t\t\"\", \"a\", \"b\", \"ab\", \"ba\", \"aaa\", \"abc\", \"cab\",\n\t\t\"kitten\", \"sitting\", \"saturday\", \"sunday\", \"flaw\", \"lawn\",\n\t\t\"distance\", \"difference\", \"levenshtein\", \"frankenstein\",\n\t\t\"resume and cafe\", \"resumé and café\", \"Hafþór Júlíus\", \"Hafþor Julius\",\n\t\t\"།་གམ་འས་པ་་མ།\", \"།་གམའས་པ་་མ\", \"\\xff\", \"\\xfe\\xfd\",\n\t\tstrings.Repeat(\"ab\", 40), strings.Repeat(\"ba\", 40), strings.Repeat(\"xyz\", 30),\n\t}\n\n\t// Random words over a small alphabet, so that they share many runes.\n\t// Lengths go past the size of the stack allocated row.\n\tr := rand.New(rand.NewSource(1))\n\talphabet := []rune(\"abcé世\")\n\tfor i := 0; i < 300; i++ {\n\t\tw := make([]rune, r.Intn(80))\n\t\tfor j := range w {\n\t\t\tw[j] = alphabet[r.Intn(len(alphabet))]\n\t\t}\n\t\twords = append(words, string(w))\n\t}\n\n\tfor _, a := range words {\n\t\tfor _, b := range words {\n\t\t\td := agnivade.ComputeDistance(a, b)\n\t\t\tfor _, max := range []int{-1, 0, 1, 2, 5, d - 1, d, d + 1, 100, math.MaxInt} {\n\t\t\t\tcheckMax(t, a, b, max)\n\t\t\t}\n\t\t}\n\t}\n}\n\nfunc TestComputeDistanceMaxAboveUint16(t *testing.T) {\n\tb := strings.Repeat(\"b\", 65536)\n\tif n := agnivade.ComputeDistanceMax(\"a\", b, 65536); n != 65536 {\n\t\tt.Fatalf(\"got %d, want 65536\", n)\n\t}\n\tif n := agnivade.ComputeDistanceMax(\"a\", b, 10); n != 11 {\n\t\tt.Fatalf(\"got %d, want 11\", n)\n\t}\n}\n\nfunc FuzzComputeDistanceMax(f *testing.F) {\n\tf.Add(\"kitten\", \"sitting\", 2)\n\tf.Add(\"resumé and café\", \"resumés and cafés\", 1)\n\tf.Add(\"\", \"abc\", 0)\n\tf.Fuzz(func(t *testing.T, a, b string, max int) {\n\t\tcheckMax(t, a, b, max)\n\t})\n}\n\nfunc BenchmarkDistanceMax(b *testing.B) {\n\t// Both strings of a pair have the same length, so that the length check\n\t// alone cannot reject them.\n\ttext := func(n int, alphabet string, seed int64) string {\n\t\tr := rand.New(rand.NewSource(seed))\n\t\ts := make([]byte, n)\n\t\tfor i := range s {\n\t\t\ts[i] = alphabet[r.Intn(len(alphabet))]\n\t\t}\n\t\treturn string(s)\n\t}\n\t// close changes the first and last byte, so trimming the common prefix\n\t// and suffix cannot shortcut the work.\n\tclose := func(s string) string {\n\t\treturn \"#\" + s[1:len(s)-1] + \"#\"\n\t}\n\tshort := text(24, \"abcdefghijklm\", 1)\n\tlong := text(1000, \"abcdefghijklm\", 2)\n\n\ttests := []struct {\n\t\tname, a, b string\n\t}{\n\t\t{\"Close_24\", short, close(short)},\n\t\t{\"Close_1000\", long, close(long)},\n\t\t{\"Different_24\", short, text(24, \"nopqrstuvwxyz\", 3)},\n\t\t{\"Different_1000\", long, text(1000, \"nopqrstuvwxyz\", 4)},\n\t}\n\tconst max = 3\n\ttmp := 0\n\tfor _, test := range tests {\n\t\tb.Run(\"case=\"+test.name, func(b *testing.B) {\n\t\t\tb.Run(\"impl=ComputeDistance\", func(b *testing.B) {\n\t\t\t\tb.ReportAllocs()\n\t\t\t\tfor n := 0; n < b.N; n++ {\n\t\t\t\t\ttmp = agnivade.ComputeDistance(test.a, test.b)\n\t\t\t\t}\n\t\t\t})\n\t\t\tb.Run(\"impl=ComputeDistanceMax\", func(b *testing.B) {\n\t\t\t\tb.ReportAllocs()\n\t\t\t\tfor n := 0; n < b.N; n++ {\n\t\t\t\t\ttmp = agnivade.ComputeDistanceMax(test.a, test.b, max)\n\t\t\t\t}\n\t\t\t})\n\t\t})\n\t}\n\tsink = tmp\n}\nEOF\ngofmt -l .; go vet ./... && go test ./... 2>&1 && go test -run=XXX -fuzz=FuzzComputeDistanceMax -fuzztime=30s 2>&1 | tail -5; git status --short",
+"timeout": 400000
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "mkdir -p benchmarks && cat > benchmarks/table.sh <<'EOF'\n#!/bin/sh\n# Rewrites README.md in this directory from latest.txt.\n# Each cell is the median over the runs of one benchmark.\nset -eu\ncd \"$(dirname \"$0\")\"\n\ntmp=$(mktemp)\ntrap 'rm -f \"$tmp\"' EXIT\n\nawk '\n# median of the space separated numbers in list\nfunction median(list,    v, n, i, j, t) {\n\tn = split(list, v, \" \")\n\tfor (i = 2; i <= n; i++) {\n\t\tt = v[i] + 0\n\t\tfor (j = i - 1; j >= 1 && v[j] + 0 > t; j--) v[j + 1] = v[j]\n\t\tv[j + 1] = t\n\t}\n\treturn n % 2 ? v[(n + 1) / 2] : (v[n / 2] + v[n / 2 + 1]) / 2\n}\n\n/^(goos|goarch|cpu):/ { env = env \"- \" $0 \"\\n\" }\n\n/^Benchmark/ {\n\tname = $1\n\tsub(/^Benchmark/, \"\", name)\n\tsub(/-[0-9]+$/, \"\", name) # GOMAXPROCS suffix\n\tif (!(name in runs)) order[++count] = name\n\truns[name]++\n\t# Values are followed by their units.\n\tfor (i = 3; i < NF; i += 2) {\n\t\tif ($(i + 1) == \"ns/op\") ns[name] = ns[name] \" \" $i\n\t\tif ($(i + 1) == \"B/op\") bytes[name] = bytes[name] \" \" $i\n\t\tif ($(i + 1) == \"allocs/op\") allocs[name] = allocs[name] \" \" $i\n\t}\n}\n\nEND {\n\tif (!count) {\n\t\tprint \"table.sh: no benchmark results in latest.txt\" > \"/dev/stderr\"\n\t\texit 1\n\t}\n\tprint \"# Benchmarks\\n\"\n\tprint \"Generated by `table.sh` from [latest.txt](latest.txt). Do not edit by hand.\"\n\tprint \"To refresh, run this from the repository root:\\n\"\n\tprint \"```sh\"\n\tprint \"go test -run=XXX -bench=. -benchmem -count=5 > benchmarks/latest.txt\"\n\tprint \"sh benchmarks/table.sh\"\n\tprint \"```\\n\"\n\tprint env\n\tprint \"| Benchmark | Runs | ns/op | B/op | allocs/op |\"\n\tprint \"| --- | ---: | ---: | ---: | ---: |\"\n\tfor (k = 1; k <= count; k++) {\n\t\tname = order[k]\n\t\tprintf \"| %s | %d | %.1f | %.0f | %.0f |\\n\", name, runs[name], median(ns[name]), median(bytes[name]), median(allocs[name])\n\t}\n}\n' latest.txt > \"$tmp\"\n\ncat \"$tmp\" > README.md\nEOF\nchmod +x benchmarks/table.sh\ngo test -run=XXX -bench=. -benchmem -count=5 > benchmarks/latest.txt; echo \"exit $?\"; sh benchmarks/table.sh && cat benchmarks/README.md; tail -3 benchmarks/latest.txt; git status --short",
+"timeout": 600000
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "sed -i 's/\\t\\/\\/ close changes/\\t\\/\\/ edited changes/; s/\\tclose := func/\\tedited := func/; s/close(short)/edited(short)/; s/close(long)/edited(long)/' distancemax_test.go && gofmt -l .; go vet ./... && go test -count=1 ./... && go test -run=XXX -bench=DistanceMax -benchtime=1x . | tail -3; git diff --stat; git status --short"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0005",
+{
+"command": "git status --short && ls benchmarks"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

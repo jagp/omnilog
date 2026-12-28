@@ -1,0 +1,100 @@
+{
+"id": "cachetools",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "cd {{P}}; git status --short; git log --oneline | head -15; ls . src/cachetools tests docs; cat src/cachetools/__init__.py | head -250; cat src/cachetools/func.py; head -30 CHANGELOG.rst; git log -i --grep=mru --oneline"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "cd {{P}}; sed -n 250,720p src/cachetools/__init__.py; cat src/cachetools/__init__.pyi | head -150; cat src/cachetools/func.pyi; cat tests/test_lru.py; cat docs/index.rst | head -200; grep -n -i 'lru\\|lfu\\|fifo' docs/index.rst README.rst tests/test_func.py tests/test_threading.py tests/__init__.py; cat tox.ini"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "cd {{P}}; sed -n 250,520p src/cachetools/__init__.py"
+}
+],
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "cd {{P}}; cat src/cachetools/__init__.pyi | head -90; cat src/cachetools/func.pyi; cat tests/test_lru.py"
+}
+],
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "cd {{P}}; cat docs/index.rst | head -200; grep -n -i 'lru\\|lfu\\|fifo\\|mru' docs/index.rst README.rst tests/test_func.py"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0005",
+{
+"command": "cd {{P}}; grep -n -i -B4 -A4 'mru\\|most recently' CHANGELOG.rst; sed -n 930,970p docs/index.rst; sed -n 160,260p tests/test_func.py; sed -n 1,60p tests/__init__.py; grep -rn 'LRUCache\\|lru' src/cachetools/_*.py | head"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0006",
+{
+"command": "cat > /tmp/add_mru.py <<'EOF'\nimport re\ndef sub(path, old, new, count=1):\n    s = open(path).read()\n    assert s.count(old) >= 1, (path, old)\n    open(path, \"w\").write(s.replace(old, new, count))\n\nfor p in (\"src/cachetools/__init__.py\", \"src/cachetools/__init__.pyi\"):\n    sub(p, '    \"LRUCache\",\\n', '    \"LRUCache\",\\n    \"MRUCache\",\\n')\n\np = \"src/cachetools/__init__.py\"\ns = open(p).read()\na = s.index(\"class LRUCache(Cache):\")\nb = s.index(\"class RRCache(Cache):\")\nblock = s[a:b]\nmru = (block.replace(\"class LRUCache\", \"class MRUCache\")\n       .replace(\"Least Recently Used (LRU)\", \"Most Recently Used (MRU)\")\n       .replace(\"least recently used\", \"most recently used\")\n       .replace(\"next(iter(self.__order))\", \"next(reversed(self.__order))\"))\nopen(p, \"w\").write(s[:b] + mru + s[b:])\n\nsub(\"src/cachetools/__init__.pyi\", \"class LRUCache(Cache[_KT, _VT]): ...\\n\",\n    \"class LRUCache(Cache[_KT, _VT]): ...\\nclass MRUCache(Cache[_KT, _VT]): ...\\n\")\n\np = \"src/cachetools/func.py\"\nsub(p, '__all__ = (\"fifo_cache\", \"lfu_cache\", \"lru_cache\", \"rr_cache\", \"ttl_cache\")',\n    '__all__ = (\\n    \"fifo_cache\",\\n    \"lfu_cache\",\\n    \"lru_cache\",\\n    \"mru_cache\",\\n    \"rr_cache\",\\n    \"ttl_cache\",\\n)')\nsub(p, \"LRUCache, RRCache, TTLCache, cached, keys\",\n    \"LRUCache, MRUCache, RRCache, TTLCache, cached, keys\")\ns = open(p).read()\na = s.index(\"def lru_cache(\")\nb = s.index(\"def rr_cache(\")\nmru = (s[a:b].replace(\"def lru_cache\", \"def mru_cache\").replace(\"LRUCache\", \"MRUCache\")\n       .replace(\"Least Recently Used (LRU)\", \"Most Recently Used (MRU)\"))\nopen(p, \"w\").write(s[:b] + mru + s[b:])\n\np = \"src/cachetools/func.pyi\"\nsub(p, '__all__: Final = (\"fifo_cache\", \"lfu_cache\", \"lru_cache\", \"rr_cache\", \"ttl_cache\")',\n    '__all__: Final = (\\n    \"fifo_cache\",\\n    \"lfu_cache\",\\n    \"lru_cache\",\\n    \"mru_cache\",\\n    \"rr_cache\",\\n    \"ttl_cache\",\\n)')\ns = open(p).read()\na = s.index(\"@overload\\ndef lru_cache(\")\nb = s.index(\"@overload\\ndef rr_cache(\")\nopen(p, \"w\").write(s[:b] + s[a:b].replace(\"def lru_cache\", \"def mru_cache\") + s[b:])\n\nsub(\"docs/index.rst\", \".. autoclass:: RRCache(\", \"\"\".. autoclass:: MRUCache(maxsize, getsizeof=None)\n   :members: popitem\n\n   This class discards the most recently used items first to make\n   space when necessary.\n\n   Retrieving an item via :meth:`MRUCache.__getitem__` marks it as\n   most recently used, as does inserting or updating it.  Since\n   :meth:`items` and :meth:`values` retrieve every item in turn,\n   iterating over these views leaves the last item inserted as the\n   most recently used one.\n\n.. autoclass:: RRCache(\"\"\")\nsub(\"docs/index.rst\", \".. decorator:: rr_cache(user_function)\", \"\"\".. decorator:: mru_cache(user_function)\n               mru_cache(maxsize=128, typed=False)\n\n   Decorator that wraps a function with a memoizing callable that\n   saves up to `maxsize` results based on a Most Recently Used (MRU)\n   algorithm.\n\n.. decorator:: rr_cache(user_function)\"\"\")\n\nsub(\"tests/test_func.py\", \"class RRDecoratorTest(\", \"\"\"class MRUDecoratorTest(unittest.TestCase, DecoratorTestMixin):\n    DECORATOR = staticmethod(cachetools.func.mru_cache)\n\n\nclass RRDecoratorTest(\"\"\")\n\np = \"CHANGELOG.rst\"\ns = open(p).read()\nopen(p, \"w\").write(\"\"\"unreleased\n==========\n\n- Add ``MRUCache`` and the ``@func.mru_cache`` decorator back.\n\n\n\"\"\" + s)\n\nopen(\"tests/test_mru.py\", \"w\").write('''import unittest\n\nfrom cachetools import MRUCache\n\nfrom . import CacheTestMixin\n\n\nclass MRUCacheTest(unittest.TestCase, CacheTestMixin[MRUCache]):\n    Cache = MRUCache\n\n    def test_mru(self):\n        import copy\n\n        cache = MRUCache[int, int](maxsize=2)\n\n        cache[1] = 1\n        cache[2] = 2\n        cache[3] = 3\n\n        self.assertEqual(len(cache), 2)\n        self.assertEqual(cache[1], 1)\n        self.assertEqual(cache[3], 3)\n        self.assertNotIn(2, cache)\n\n        cache[1]\n        # a shallow copy evicts in the same order, on its own\n        self.assertEqual((1, 1), copy.copy(cache).popitem())\n        cache[4] = 4\n        self.assertEqual(len(cache), 2)\n        self.assertEqual(cache[3], 3)\n        self.assertEqual(cache[4], 4)\n        self.assertNotIn(1, cache)\n\n        cache[5] = 5\n        self.assertEqual(len(cache), 2)\n        self.assertEqual(cache[3], 3)\n        self.assertEqual(cache[5], 5)\n        self.assertNotIn(4, cache)\n\n    def test_mru_update_existing(self):\n        cache = MRUCache[int, int | str](maxsize=2)\n\n        cache[1] = 1\n        cache[2] = 2\n        cache[1] = \"updated\"\n        cache[3] = 3\n\n        self.assertEqual(cache[2], 2)\n        self.assertIn(3, cache)\n        self.assertNotIn(1, cache)\n\n    def test_mru_update_existing_getsizeof(self):\n        cache = MRUCache[int, int](maxsize=3, getsizeof=lambda x: x)\n\n        cache[1] = 1\n        cache[2] = 2\n        cache[2] = 3  # evicts itself, then 1, to make room\n\n        self.assertEqual({2: 3}, dict(cache))\n        self.assertEqual(3, cache.currsize)\n\n    def test_mru_clear(self):\n        cache = MRUCache[int, int](maxsize=2)\n\n        cache[1] = 1\n        cache[2] = 2\n        cache.clear()\n\n        self.assertEqual(0, len(cache))\n        self.assertEqual(0, cache.currsize)\n\n        # verify MRU order is reset after clear\n        cache[3] = 3\n        cache[4] = 4\n        cache[3]  # access 3 to make it most recently used\n        cache[5] = 5  # should evict 3 (most recently used)\n\n        self.assertEqual(2, len(cache))\n        self.assertIn(4, cache)\n        self.assertIn(5, cache)\n        self.assertNotIn(3, cache)\n''')\nEOF\npython3 /tmp/add_mru.py && PYTHONPATH=src python3 -m pytest -q -p no:cacheprovider 2>&1 | tail -30; which ruff pyright sphinx-build; python3 -m ruff --version; git status --short; git diff src/cachetools/__init__.py"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0007",
+{
+"command": "cd {{P}}; ruff check; ruff format --diff -q; echo \"format=$?\"; pyright 2>&1 | tail -15; which sphinx-build || python3 -c 'import sphinx' 2>&1 | tail -1; find src tests -name __pycache__ -exec rm -rf {} +; rm /tmp/add_mru.py; git status --short"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

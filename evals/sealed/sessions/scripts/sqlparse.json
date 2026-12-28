@@ -1,0 +1,134 @@
+{
+"id": "sqlparse",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status --short | head && ls && ls scripts docs tests 2>&1 | head -50 && find tests/files -type f | wc -l && find tests/files -name '*.sql' | wc -l && sed -n 1,80p benchmarks/README.md | head -5 && cat Makefile | head -30",
+"description": "Inspect repo layout and sample files"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "find tests/files -type f | xargs ls -la && ls docs/source | head -30 && cat tests/conftest.py | head -30 && python3 -c \"import sqlparse,sys;print(sqlparse.__file__, sys.version)\" ; ls sqlparse/ && grep -n \"def get_type\" -A3 sqlparse/sql.py && grep -rn \"Comment\" sqlparse/sql.py | head; cat pyproject.toml | head -60; git check-ignore -v docs/x.md; git ls-files docs | head",
+"description": "List sample files and check package context"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "grep -rn \"gbk\\|cp1251\" tests/*.py | head; sed -n 30,50p tests/conftest.py; grep -n \"def parse\\|def split\\|encoding\" sqlparse/__init__.py | head -20; grep -n \"def parsestream\\|encoding\" sqlparse/engine/statement_splitter.py sqlparse/engine/filter_stack.py | head; cat sqlparse/__main__.py | head -5; ls -la docs/source/*.rst | head -2; git log --oneline | head -3; python3 -c \"import pytest, ruff\" 2>&1; which uv",
+"description": "Check encoding handling and test helpers"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "python3 -c \"\nimport sqlparse\nfrom sqlparse import tokens as T\nfor s in ['', '  \\n', '-- c\\n', 'select 1; -- x\\n/* a */ update t set a=1;']:\n    st=sqlparse.parse(s); print(repr(s), len(st), [x.get_type() for x in st], sum(1 for x in st for t in x.flatten() if t.ttype in T.Comment))\n\"; sed -n 1,25p benchmarks/bench_grouping.py | grep -n \"sys.path\\|import\" ",
+"description": "Probe parse behaviour on edge inputs"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Write",
+"toolu_s0004",
+{
+"file_path": "{{P}}/scripts/sql_stats.py",
+"content": "#!/usr/bin/env python\n\"\"\"Report statistics for the SQL sample files under ``tests/files``.\n\nFor every ``.sql`` file below ``tests/files`` the script reports the number\nof statements, the statement types (``Statement.get_type()``), the number of\ncomments and the number of lines.\n\nResults are written to ``docs/sql-file-stats.md`` (a Markdown table) and\n``docs/sql-file-stats.json``.\n\nFiles that are not valid UTF-8 (for example ``encoding_gbk.sql``) are read\nwith ``errors='replace'`` so they still get counted. Such files are flagged\nin both outputs, and their statements are counted from the replaced text.\n\nUsage::\n\n    uv run --group dev python scripts/sql_stats.py\n\"\"\"\n\nimport json\nimport sys\nfrom collections import Counter\nfrom pathlib import Path\n\nREPO_ROOT = Path(__file__).resolve().parent.parent\nFILES_DIR = REPO_ROOT / 'tests' / 'files'\nDOCS_DIR = REPO_ROOT / 'docs'\nMD_PATH = DOCS_DIR / 'sql-file-stats.md'\nJSON_PATH = DOCS_DIR / 'sql-file-stats.json'\n\nif str(REPO_ROOT) not in sys.path:\n    sys.path.insert(0, str(REPO_ROOT))\n\nimport sqlparse  # noqa: E402\nfrom sqlparse import tokens as T  # noqa: E402\n\n\ndef count_stats(text):\n    \"\"\"Return ``(statements, types, comments, lines)`` for SQL ``text``.\n\n    ``statements`` is the number of statements returned by ``sqlparse.parse``,\n    ``types`` is a ``Counter`` of ``get_type()`` values, ``comments`` counts\n    every comment token (``--``, ``#`` and ``/* */``) and ``lines`` is the\n    number of lines in ``text``.\n    \"\"\"\n    statements = sqlparse.parse(text)\n    types = Counter(stmt.get_type() for stmt in statements)\n    comments = sum(\n        1\n        for stmt in statements\n        for tok in stmt.flatten()\n        if tok.ttype in T.Comment\n    )\n    lines = len(text.splitlines())\n    return len(statements), dict(types), comments, lines\n\n\ndef read_text(path):\n    \"\"\"Read ``path`` as UTF-8, falling back to replacement characters.\n\n    Returns ``(text, is_valid_utf8)``.\n    \"\"\"\n    data = path.read_bytes()\n    try:\n        return data.decode('utf-8'), True\n    except UnicodeDecodeError:\n        return data.decode('utf-8', errors='replace'), False\n\n\ndef collect_files():\n    return sorted(FILES_DIR.rglob('*.sql'), key=lambda p: p.relative_to(FILES_DIR).as_posix())\n\n\ndef build_records():\n    records = []\n    for path in collect_files():\n        text, is_utf8 = read_text(path)\n        statements, types, comments, lines = count_stats(text)\n        records.append({\n            'file': path.relative_to(FILES_DIR).as_posix(),\n            'statements': statements,\n            'statement_types': dict(sorted(types.items())),\n            'comments': comments,\n            'lines': lines,\n            'valid_utf8': is_utf8,\n        })\n    return records\n\n\ndef format_types(types):\n    if not types:\n        return '-'\n    return ', '.join(f'{name}: {count}' for name, count in sorted(types.items()))\n\n\ndef render_markdown(records):\n    total_statements = sum(r['statements'] for r in records)\n    total_comments = sum(r['comments'] for r in records)\n    total_lines = sum(r['lines'] for r in records)\n    invalid = [r['file'] for r in records if not r['valid_utf8']]\n\n    out = [\n        '# SQL sample file statistics',\n        '',\n        'Generated by `scripts/sql_stats.py` from the files in `tests/files`.',\n        '',\n        '| File | Statements | Statement types | Comments | Lines | Valid UTF-8 |',\n        '| --- | ---: | --- | ---: | ---: | :---: |',\n    ]\n    for r in records:\n        name = r['file'].replace('|', '\\\\|')\n        out.append(\n            f\"| `{name}` | {r['statements']} | {format_types(r['statement_types'])} \"\n            f\"| {r['comments']} | {r['lines']} | {'yes' if r['valid_utf8'] else 'no'} |\"\n        )\n    out.append(\n        f\"| **Total ({len(records)} files)** | {total_statements} | | \"\n        f\"{total_comments} | {total_lines} | |\"\n    )\n    out.append('')\n    if invalid:\n        out.append(\n            'Files that are not valid UTF-8 were decoded with replacement '\n            'characters: ' + ', '.join(f'`{name}`' for name in invalid) + '.'\n        )\n        out.append('')\n    return '\\n'.join(out)\n\n\ndef main():\n    records = build_records()\n    DOCS_DIR.mkdir(exist_ok=True)\n    MD_PATH.write_text(render_markdown(records), encoding='utf-8')\n    JSON_PATH.write_text(\n        json.dumps(records, indent=2, ensure_ascii=False) + '\\n', encoding='utf-8'\n    )\n    print(f'Wrote {len(records)} files to {MD_PATH.relative_to(REPO_ROOT)} '\n          f'and {JSON_PATH.relative_to(REPO_ROOT)}')\n\n\nif __name__ == '__main__':\n    main()\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Write",
+"toolu_s0005",
+{
+"file_path": "{{P}}/tests/test_sql_stats.py",
+"content": "import importlib.util\nimport os\n\nimport pytest\n\nSCRIPT = os.path.join(\n    os.path.dirname(__file__), os.pardir, 'scripts', 'sql_stats.py')\n\n\n@pytest.fixture(scope='module')\ndef sql_stats():\n    spec = importlib.util.spec_from_file_location('sql_stats', SCRIPT)\n    module = importlib.util.module_from_spec(spec)\n    spec.loader.exec_module(module)\n    return module\n\n\ndef test_count_stats(sql_stats):\n    text = (\n        '-- leading comment\\n'\n        'SELECT a FROM t; /* block */\\n'\n        'UPDATE t SET a = 1;\\n'\n    )\n    statements, types, comments, lines = sql_stats.count_stats(text)\n    assert statements == 2\n    assert types == {'SELECT': 1, 'UPDATE': 1}\n    assert comments == 2\n    assert lines == 3\n\n\ndef test_count_stats_empty(sql_stats):\n    assert sql_stats.count_stats('') == (0, {}, 0, 0)\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0006",
+{
+"command": "uv run --group dev --python 3.13 pytest tests/test_sql_stats.py -q 2>&1 | tail -5 && uv run --group dev --python 3.13 python scripts/sql_stats.py && cat docs/sql-file-stats.md && uv run --group dev --python 3.13 ruff check scripts/ tests/test_sql_stats.py 2>&1 | tail -3",
+"description": "Run test, script, and lint"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0007",
+{
+"command": "cd {{P}}/tests/files && head -c 300 huge_select.sql; echo; echo ---; cat begintag.sql; echo; echo ---; cat dashcomment.sql; echo; echo ---; od -c encoding_gbk.sql | head -4; od -c test_cp1251.sql | head -3; echo ---; grep -c '' huge_select.sql; wc -l huge_select.sql",
+"description": "Spot-check unusual sample files"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0008",
+{
+"command": "cd {{P}} && uv run --group dev --python 3.13 pytest tests/ -q 2>&1 | tail -3; git status --short",
+"description": "Run full test suite and show git status"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

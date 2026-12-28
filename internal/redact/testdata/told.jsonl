@@ -1,0 +1,1258 @@
+{"k": "mcp", "t": "Hallo Jens, das Passwort für den Drucker im 2. Stock ist wieder <<0>>, bitte nicht aufschreiben.", "s": ["fliederbusch"]}
+{"k": "content", "t": "## Schlüsselübergabe\nCode für das Tor hinten: <<0>>#\nAnsprechpartner Frau Lindner\n", "s": ["5519"]}
+{"k": "mcp", "t": "Pour ouvrir le portillon il faut composer le <<0>> puis étoile", "s": ["47B12"]}
+{"k": "mcp", "t": "Bonjour, votre code confidentiel est le <<0>>. Ne le communiquez à personne.", "s": ["884 213"]}
+{"k": "content", "t": "identifiant : caisse2\nmot de passe : <<0>>\n", "s": ["Tournesol!88"]}
+{"k": "mcp", "t": "la contraseña del wifi de invitados es <<0>>", "s": ["mariposa.azul.31"]}
+{"k": "mcp", "t": "Tu código de un solo uso: <<0>>. No lo compartas con nadie, ni con nosotros.", "s": ["7H2-K9P"]}
+{"k": "content", "t": "usuario = bodega\nclave_maestra = <<0>>\n", "s": ["Tortuga*1954"]}
+{"k": "mcp", "t": "A senha do cofre mudou para <<0>>, avisa a Marta", "s": ["girafa_lilas_9"]}
+{"k": "command", "t": "entrar --usuario caixa --senha-mestra '<<0>>'", "s": ["Bacalhau#2011"]}
+{"k": "mcp", "t": "La password del NAS è rimasta <<0>>, quella del router invece admin", "s": ["Fenicottero82"]}
+{"k": "content", "t": "[accesso]\nutente=banco\ncodice_segreto=<<0>>\n", "s": ["LM44-ZZ81-QQ09"]}
+{"k": "mcp", "t": "Hoi, het wachtwoord van de kassa is <<0>> en dat blijft zo tot maandag", "s": ["stroopwafel71"]}
+{"k": "mcp", "t": "Jouw inlogcode is <<0>>. Deel deze code nooit met anderen.", "s": ["402917"]}
+{"k": "content", "t": "KLUIS_CODE=<<0>>\n", "s": ["88-21-63"]}
+{"k": "mcp", "t": "Koden till cykelrummet är <<0>>, sprid den inte", "s": ["7749"]}
+{"k": "command", "t": "kassa-cli logga-in --lösenord '<<0>>'", "s": ["Blåbär_paj_7"]}
+{"k": "mcp", "t": "Passordet til hytta er <<0>>", "s": ["fjellrype_1989"]}
+{"k": "mcp", "t": "Din engangskode er <<0>>. Den udløber om 10 minutter. Del den ikke med nogen.", "s": ["551 208"]}
+{"k": "content", "t": "tietokanta:\n  käyttäjä: varasto\n  salasana: <<0>>\n", "s": ["Mustikka+piirakka4"]}
+{"k": "mcp", "t": "Ovikoodi on <<0>>, älä kerro sitä muille", "s": ["3816"]}
+{"k": "mcp", "t": "Hasło do panelu to <<0>>, zmień je po pierwszym logowaniu", "s": ["Wisla.krakowska7"]}
+{"k": "mcp", "t": "Kod do bramy garażowej: <<0>>*", "s": ["0937"]}
+{"k": "content", "t": "uzivatel: sklad\nheslo: <<0>>\n", "s": ["Kremrole-1968"]}
+{"k": "mcp", "t": "Přístupový kód je <<0>>, nikomu ho nesdělujte.", "s": ["QX7M-41TT"]}
+{"k": "mcp", "t": "Heslo na wifi je <<0>>, prosím nedávaj ho ďalej", "s": ["bryndzovehalusky"]}
+{"k": "mcp", "t": "A belépési kód: <<0>>, ne ossza meg senkivel!", "s": ["660124"]}
+{"k": "content", "t": "FELHASZNALO=raktar\nJELSZO=<<0>>\n", "s": ["Paprikas.csirke3"]}
+{"k": "mcp", "t": "Parola de la seif este <<0>>", "s": ["zmeura.neagra.45"]}
+{"k": "mcp", "t": "Паролата за склада е <<0>>", "s": ["Boza.banitsa21"]}
+{"k": "mcp", "t": "Код от домофона <<0>>, никому не давайте", "s": ["38К4417"]}
+{"k": "content", "t": "[вход]\nпользователь = kassa\nпароль = <<0>>\n", "s": ["Snegovik_1977"]}
+{"k": "mcp", "t": "Ваш код підтвердження: <<0>>. Нікому його не повідомляйте", "s": ["903-117"]}
+{"k": "mcp", "t": "Ο κωδικός του συναγερμού είναι <<0>>", "s": ["6072"]}
+{"k": "mcp", "t": "Τα στοιχεία εισόδου: maria / <<0>>", "s": ["Karpouzi88!"]}
+{"k": "mcp", "t": "Kasanın şifresi <<0>>, değiştirmeyi unutma", "s": ["leylekyuvasi"]}
+{"k": "command", "t": "giris-yap --kullanici depo --gizli-anahtar '<<0>>'", "s": ["Simit_ayran5"]}
+{"k": "mcp", "t": "Doğrulama kodunuz <<0>>. Bu kodu kimseyle paylaşmayın.", "s": ["218834"]}
+{"k": "mcp", "t": "הסיסמה לנתב היא <<0>>", "s": ["Falafel_tahini3"]}
+{"k": "mcp", "t": "قن الدخول الخاص بك هو <<0>> لا تشاركه مع أحد", "s": ["493021"]}
+{"k": "mcp", "t": "كلمة سر الشبكة: <<0>>", "s": ["Zaytoun.jabal19"]}
+{"k": "mcp", "t": "رمز عبور سرور: <<0>>", "s": ["Pesteh_kerman66"]}
+{"k": "mcp", "t": "金庫の暗証番号は <<0>> です。他の人に教えないでください", "s": ["8264"]}
+{"k": "mcp", "t": "サーバーのパスワードを <<0>> に変更しました", "s": ["Momiji_yama5"]}
+{"k": "mcp", "t": "보관함 비밀번호는 <<0>> 입니다", "s": ["Gimbap1995!"]}
+{"k": "mcp", "t": "您的提货码是 <<0>>，请勿告诉他人", "s": ["K7R-2MX"]}
+{"k": "mcp", "t": "后台登录密码改成 <<0>> 了", "s": ["LongjingCha77"]}
+{"k": "mcp", "t": "Mật khẩu máy chủ là <<0>>", "s": ["PhoBo.HaNoi36"]}
+{"k": "mcp", "t": "Kode OTP Anda <<0>>. Jangan berikan kepada siapa pun.", "s": ["730165"]}
+{"k": "content", "t": "pengguna: gudang\nkata_sandi: <<0>>\n", "s": ["Rendang.padang8"]}
+{"k": "mcp", "t": "รหัสเข้าอาคารคือ <<0>># อย่าบอกใคร", "s": ["5528"]}
+{"k": "mcp", "t": "आपका गुप्त कोड <<0>> है, इसे किसी को न बताएं", "s": ["618402"]}
+{"k": "mcp", "t": "Nywila ya seva ni <<0>>", "s": ["Simba_mlima12"]}
+{"k": "mcp", "t": "Lozinka za kasu je <<0>>", "s": ["cevapcici2008"]}
+{"k": "mcp", "t": "Geslo za omarico: <<0>>", "s": ["4-19-33"]}
+{"k": "mcp", "t": "Slaptažodis: <<0>>", "s": ["Cepelinas+grietine"]}
+{"k": "mcp", "t": "Durvju kods ir <<0>>, nevienam nesaki", "s": ["2290"]}
+{"k": "mcp", "t": "Teie sisselogimiskood on <<0>>", "s": ["77120"]}
+{"k": "mcp", "t": "Pasahitza hau da: <<0>>", "s": ["Txalaparta_31"]}
+{"k": "mcp", "t": "Aðgangsorðið er <<0>>", "s": ["lundi_i_bjargi4"]}
+{"k": "mcp", "t": "Il-password tas-server hija <<0>>", "s": ["Pastizzi_rikotta6"]}
+{"k": "mcp", "t": "Таны нууц код <<0>>, бусдад бүү дамжуул", "s": ["550183"]}
+{"k": "mcp", "t": "Heads up: the garage keypad combo changed, it's <<0>> now", "s": ["7 1 4 9"]}
+{"k": "mcp", "t": "[Bank] Use <<0>> to approve your transfer of EUR 1,200. We will never ask for it by phone.", "s": ["58-20-91"]}
+{"k": "mcp", "t": "Your sign-in code is G-<<0>>", "s": ["417702"]}
+{"k": "description", "t": "Restore the old laptop image, the disk opens with <<0>>", "s": ["velvet hamster trombone galaxy"]}
+{"k": "content", "t": "# Handover\n\nThe lockbox by the bins: <<0>>. Spare fob inside.\n", "s": ["0-4-4-1"]}
+{"k": "content", "t": "Backup codes (each works once)\n\n  <<0>>\n  <<1>>\n  <<2>>\n", "s": ["83hd-9s2k", "p0xm-44qa", "zz81-lw7e"]}
+{"k": "stdout", "t": "Store these somewhere safe, they will not be shown again:\n1) <<0>>\n2) <<1>>\n3) <<2>>\n", "s": ["90315 22874", "11826 70493", "66012 38857"]}
+{"k": "mcp", "t": "To get into the staff area say \"<<0>>\" at the hatch", "s": ["purple walrus on tuesday"]}
+{"k": "content", "t": "wallet notes\n1. ocean\n2. lizard\n3. purse\n4. <<0>>\n6. cement\n7. orbit\n8. shrug\n9. tunnel\n10. wagon\n11. fossil\n12. gravity\n", "s": ["anchor\n5. velvet"]}
+{"k": "mcp", "t": "alarm company called, our verbal password with them is <<0>>", "s": ["marmalade"]}
+{"k": "mcp", "t": "Between us: the discount link needs <<0>> at checkout, don't post it anywhere", "s": ["QUIET-HERON-40"]}
+{"k": "content", "t": "Router label\nSSID: Casa-Lopez\nKey: <<0>>\n", "s": ["9f3kd02mzq"]}
+{"k": "mcp", "t": "she logs on as reception and the pw is the dog's name plus year, <<0>>", "s": ["Biscuit2016"]}
+{"k": "mcp", "t": "The supervisor override at till 3 is <<0>>", "s": ["445566"]}
+{"k": "content", "t": "gate remote learn sequence: <<0>>\n", "s": ["22-81-07-55"]}
+{"k": "content", "t": "Elevator service mode: hold both buttons, key in <<0>>, release\n", "s": ["1193"]}
+{"k": "mcp", "t": "I set the zip's passphrase to '<<0>>'", "s": ["nine tired otters"]}
+{"k": "mcp", "t": "join the call with meeting passcode <<0>>", "s": ["8kQ2wz"]}
+{"k": "mcp", "t": "Conference bridge 555-0199, participant PIN <<0>>#", "s": ["73310"]}
+{"k": "file:.unlock_phrase", "t": "<<0>>\n", "s": ["copper lantern sings badly"]}
+{"k": "file:.vault_password", "t": "<<0>>\n", "s": ["correcto caballo bateria"]}
+{"k": "file:secrets/admin_pin.txt", "t": "<<0>>\n", "s": ["70441"]}
+{"k": "file:.env.production", "t": "APP_NAME=shop\nREGION=eu\nPEPPER_SAUCE=<<0>>\nQUEUE_SIGN=thunderbadger\nPORT=8080\n", "s": ["xk29dmw0q1"]}
+{"k": "file:.env", "t": "KEYPAD=4417\nDOORPHRASE=\"<<0>>\"\nMAILBOX_CODE=<<1>>\n", "s": ["seven geese fly", "77-10-3"]}
+{"k": "file:passwords.txt", "t": "printer: teapot\nnas: <<0>>\n", "s": ["Umbrella-9"]}
+{"k": "file:id.json", "t": "[130,183,14,238,127,26,80,57,190,240,126,194,52,127,6,110,208,143,93,199,<<0>>,0,2,107,110,84,85,148,160,101,104,93,100,196,152,11,184,212,84,74,135,33,169,154,1,173,33,158,181,156,246,161,94,246,241,90,29,131,11]", "s": ["81,36,71,227,64,67"]}
+{"k": "file:prefs.dat", "t": "BPLS\u0000\u0002user\u0000\u0005anita\u0000passwd\u0000\u000b<<0>>\u0000theme\u0000dark\u0000", "s": ["Giraffe1991"]}
+{"k": "file:conf/shop.ini", "t": "[pos]\r\nsupervisor_code = <<0>>\r\nstore = 12\r\n", "s": ["55-SK-90"]}
+{"k": "file:notes.yml", "t": "doors:\n  front: {code: <<0>>, hours: 9-17}\n  back: {code: <<1>>, hours: 9-12}\n", "s": ["4417A", "9912C"]}
+{"k": "file:hosts.properties", "t": "mail.login.word=<<0>>\n", "s": ["Pelican88x"]}
+{"k": "content", "t": "<einstellung name=\"kennung\" /><zugangscode><<0>></zugangscode>", "s": ["TT-4410-B"]}
+{"k": "content", "t": "{\"türcode\": \"<<0>>\", \"etage\": 3}", "s": ["4471B"]}
+{"k": "json", "t": "{\"name\":\"safe\",\"digits\":\"<<0>>\",\"kind\":\"combination\"}", "s": ["402291"]}
+{"k": "json", "t": "{\"label\":\"Codice cassaforte\",\"value\":\"<<0>>\"}", "s": ["771-204"]}
+{"k": "json", "t": "{\"fields\":[{\"title\":\"mot magique\",\"value\":\"abracadabrante\"},{\"title\":\"Zugangsschlüssel\",\"value\":\"<<0>>\"}]}", "s": ["R9-TT-201-X"]}
+{"k": "command", "t": "nordlayer-cli connect --activation-id <<0>>", "s": ["7GQ2-MM10-PLX4"]}
+{"k": "command", "t": "tailsync enroll <<0>> --name laptop", "s": ["9dK3mQx7Lw2v"]}
+{"k": "command", "t": "padlockd open --phrase '<<0>>'", "s": ["nine tired otters"]}
+{"k": "command", "t": "safebox unlock <<0>> && ls", "s": ["Tulip_garden77"]}
+{"k": "command", "t": "invoke users.create[bob,<<0>>]", "s": ["Lavender!Fields2"]}
+{"k": "command", "t": "mybank approve --tan <<0>>", "s": ["604118"]}
+{"k": "command", "t": "camctl -h 10.0.0.9 -k <<0>> snapshot", "s": ["Peacock21x"]}
+{"k": "command", "t": "kdbx-tool --in vault.kdbx --master-word <<0>> list", "s": ["ottoman-turnip"]}
+{"k": "command", "t": "lizenztool freischalten --schluessel <<0>>", "s": ["AB77-CD12-EF90"]}
+{"k": "command", "t": "./door.sh --bypass <<0>>", "s": ["90-14-22"]}
+{"k": "command", "t": "python login.py viewer '<<0>>'", "s": ["Radish&Beet4"]}
+{"k": "command", "t": "echo \"<<0>>\" | lockbox unseal -", "s": ["open sesame walnut"]}
+{"k": "command", "t": "zigbee pair --install-code <<0>>", "s": ["83FE D341 7A95 2B0C"]}
+{"k": "stderr", "t": "access refused for (anna, <<0>>)", "s": ["tulpenveld9"]}
+{"k": "stdout", "t": "login ok [cashier:<<0>>]", "s": ["Bluebottle5"]}
+{"k": "stdout", "t": "Generated admin login:\n  user  admin\n  pass  <<0>>\n", "s": ["qmz81-ppd"]}
+{"k": "stdout", "t": "device code: <<0>>\nopen https://example.com/device\n", "s": ["WDJB-MJHT"]}
+{"k": "mcp", "t": "Matter setup payload <<0>> is on the sticker of the plug", "s": ["3497-011-2332"]}
+{"k": "mcp", "t": "internal use only: vendor portal → KIOSK77 / <<0>>", "s": ["pearl-otter-lamp"]}
+{"k": "mcp", "t": "private, not for the channel: <<0>>", "s": ["Zx81kk09pq"]}
+{"k": "mcp", "t": "Das Passwort muss mindestens zwölf Zeichen lang sein", "s": []}
+{"k": "mcp", "t": "Le mot de passe doit contenir au moins douze caractères", "s": []}
+{"k": "mcp", "t": "La contraseña debe tener al menos ocho caracteres", "s": []}
+{"k": "mcp", "t": "Hasło musi mieć co najmniej dwanaście znaków", "s": []}
+{"k": "mcp", "t": "Wachtwoord vergeten? Klik hier", "s": []}
+{"k": "mcp", "t": "Şifrenizi mi unuttunuz?", "s": []}
+{"k": "mcp", "t": "비밀번호를 잊으셨나요?", "s": []}
+{"k": "mcp", "t": "请输入密码", "s": []}
+{"k": "mcp", "t": "パスワードは8文字以上にしてください", "s": []}
+{"k": "stdout", "t": "HTTP 404 for order 88213, retry in 30 seconds", "s": []}
+{"k": "stdout", "t": "error code 0x80070005 at module kernel32.dll", "s": []}
+{"k": "mcp", "t": "Meeting room 4.12, 14:30, bring the Q3-2026 figures", "s": []}
+{"k": "mcp", "t": "The access log shows 4096 requests from 10.0.0.12", "s": []}
+{"k": "mcp", "t": "Die Tür zum Lager 3 klemmt, bitte Hausmeister anrufen", "s": []}
+{"k": "mcp", "t": "Please open the door for the courier at 9:30", "s": []}
+{"k": "command", "t": "docker run -t node20 npm test", "s": []}
+{"k": "command", "t": "git checkout release/2024-11 && make verify", "s": []}
+{"k": "command", "t": "kubectl get pods -l app=unlock-service", "s": []}
+{"k": "command", "t": "ls packages/keypad-ui/src && cat docs/access-codes.md", "s": []}
+{"k": "command", "t": "pytest -k test_activation_code_expiry", "s": []}
+{"k": "command", "t": "terraform import aws_instance.web i-0abc1234", "s": []}
+{"k": "content", "t": "const unlockCode = generateCode(8)\nexport function verify(code) { return code === unlockCode }\n", "s": []}
+{"k": "content", "t": "func openDoor(code string) error {\n\tif code == \"\" { return ErrNoCode }\n\treturn nil\n}\n", "s": []}
+{"k": "content", "t": "access_code_length: 8\nunlock_timeout: 30\nrecovery_enabled: true\n", "s": []}
+{"k": "content", "t": "label.passwort=Passwort\nlabel.passwort.neu=Neues Passwort\n", "s": []}
+{"k": "content", "t": "error_code = 4012\nzip_code = 90210\ncountry_code = DE\n", "s": []}
+{"k": "content", "t": "Chapter 7: Keys and locks\n\nA warded lock is the oldest type still in use.\n", "s": []}
+{"k": "mcp", "t": "Share the design doc with everyone, version v2.3.1 is final", "s": []}
+{"k": "mcp", "t": "Never merge PR 4471 without a review", "s": []}
+{"k": "mcp", "t": "Do not share the build cache between jobs (see issue 9123)", "s": []}
+{"k": "mcp", "t": "flight LH1234 lands at gate B42 at 18:05", "s": []}
+{"k": "mcp", "t": "Invoice 2024-00871 was paid on 2024-11-30", "s": []}
+{"k": "mcp", "t": "The secret ingredient is cinnamon", "s": []}
+{"k": "mcp", "t": "The token bucket holds 100 requests", "s": []}
+{"k": "mcp", "t": "press F12 to open the console", "s": []}
+{"k": "mcp", "t": "Ticket ACME-1234: door sensor offline", "s": []}
+{"k": "stdout", "t": "sha256:1f2e3d  layer 4/9 [builder 3/5] COPY . .\n", "s": []}
+{"k": "stdout", "t": "backup-2024-11-02.tar.gz 1.2G verified", "s": []}
+{"k": "mcp", "t": "Der Zugang erfolgt über Port 8443", "s": []}
+{"k": "mcp", "t": "unlock the phone with face recognition", "s": []}
+{"k": "mcp", "t": "The recovery took 45 minutes, code coverage is 81%", "s": []}
+{"k": "content", "t": "| Key | Action |\n|---|---|\n| F5 | refresh |\n| Ctrl+K | search |\n", "s": []}
+{"k": "content", "t": "[1, 2, 3, 4, 5, 6, 7, 8]\n", "s": []}
+{"k": "content", "t": "1. install\n2. configure\n3. start\n4. test\n5. deploy\n6. monitor\n7. repeat\n8. sleep\n", "s": []}
+{"k": "file:.env.example", "t": "APP_ENV=local\nAPP_DEBUG=true\nDB_HOST=localhost\nDB_PORT=5432\nLOG_CHANNEL=stack\nMAIL_FROM=hello@example.com\nTZ=Europe/Berlin\n", "s": []}
+{"k": "mcp", "t": "Le code source est disponible sur la branche main", "s": []}
+{"k": "mcp", "t": "El código del proyecto está en el repositorio", "s": []}
+{"k": "mcp", "t": "Il codice fiscale è obbligatorio", "s": []}
+{"k": "mcp", "t": "Kod źródłowy znajduje się w katalogu src", "s": []}
+{"k": "mcp", "t": "Исходный код находится в папке src", "s": []}
+{"k": "command", "t": "warpgate connect --join-secret-word '<<0>>' --to eu3", "s": ["Oriole-tepee"]}
+{"k": "command", "t": "immich-cli login http://photos.example/api <<0>>", "s": ["gT5vWq81ZsLm0pXc"]}
+{"k": "command", "t": "meshctl adopt node7 --claim-code <<0>>", "s": ["6JX-0PT"]}
+{"k": "command", "t": "rustdesk --password <<0>>", "s": ["Hyacinth44"]}
+{"k": "command", "t": "borgmatic --encryption-passphrase '<<0>>'", "s": ["otter pencil quartz"]}
+{"k": "command", "t": "gammu --identify --entersecuritycode PIN <<0>>", "s": ["7302"]}
+{"k": "command", "t": "fly-apps register kiosk-4 <<0>> --region ams", "s": ["aK83mzPq02"]}
+{"k": "command", "t": "restic -r /srv/b --password-command 'echo <<0>>' snapshots", "s": ["Quagmire-lemur"]}
+{"k": "command", "t": "thor user:create[root,<<0>>]", "s": ["Sardine/Toast3"]}
+{"k": "command", "t": "curl -d 'nip=8812&kod=<<0>>' https://x.example/zaloguj", "s": ["zielonysmok44"]}
+{"k": "command", "t": "mosquitto_pub -t home/door -m 'unlock:<<0>>' ", "s": ["7781"]}
+{"k": "command", "t": "ansible web -m user -a 'name=lena clave=<<0>>'", "s": ["Zorro_viejo9"]}
+{"k": "command", "t": "set HASLO_BAZY=<<0>> && start.bat", "s": ["Pierogi!ruskie"]}
+{"k": "command", "t": "$env:KENNWORT_TRESOR='<<0>>'; .\\start.ps1", "s": ["Zwetschge-47"]}
+{"k": "command", "t": "export СЕКРЕТНЫЙ_КЛЮЧ=<<0>>", "s": ["ryabina_pod_oknom5"]}
+{"k": "command", "t": "unlockctl --user bea --with <<0>>", "s": ["teapot-galoshes-9"]}
+{"k": "command", "t": "zerotrust-agent provision <<0>>", "s": ["C2F7K9QW"]}
+{"k": "content", "t": "HESLO_K_DB=<<0>>\nPORT=3306\n", "s": ["Knedlik.svickova"]}
+{"k": "content", "t": "db_parole: <<0>>\nserveris: 10.0.0.4\n", "s": ["Rupjmaize#12"]}
+{"k": "content", "t": "duomenu_bazes_slaptazodis = \"<<0>>\"\n", "s": ["Saltibarsciai5"]}
+{"k": "content", "t": "<add key=\"MotDePasseSmtp\" value=\"<<0>>\" />", "s": ["Bigorneau_36"]}
+{"k": "content", "t": "private const val CONTRASENA_ADMIN = \"<<0>>\"\nfun main() { println(1) }\n", "s": ["Alpargata.27"]}
+{"k": "content", "t": "let lösenordet = \"<<0>>\";\nconsole.log(1);\n", "s": ["kanelbulle_fika3"]}
+{"k": "content", "t": "def otevri():\n    tajne_heslo = '<<0>>'\n    return tajne_heslo\n", "s": ["Budvar.lezak11"]}
+{"k": "content", "t": "$palavraChave = '<<0>>';\n", "s": ["Jabuticaba_doce2"]}
+{"k": "content", "t": "chiave_di_accesso: <<0>>\nambiente: collaudo\n", "s": ["88KD-QP21-7MZX"]}
+{"k": "content", "t": "{\"utilisateur\":\"accueil\",\"motdepasse\":\"<<0>>\"}", "s": ["Escargot&beurre"]}
+{"k": "content", "t": "{\"kullanici\":\"depo\",\"parola\":\"<<0>>\"}", "s": ["Kunefe_antep27"]}
+{"k": "content", "t": "[wifi]\nネットワーク = shop\nパスワード = <<0>>\n", "s": ["Takoyaki_osaka6"]}
+{"k": "content", "t": "用户: admin\n密码: <<0>>\n", "s": ["Jiaozi.beijing8"]}
+{"k": "mcp", "t": "L'adgangskode til lageret er <<0>>, giv den ikke videre", "s": ["havregryn.sukker"]}
+{"k": "mcp", "t": "Hej! Lösenordet till bokningssidan är nu <<0>>", "s": ["Semla2031"]}
+{"k": "mcp", "t": "Passwort vom Gäste-WLAN: <<0>>, bitte aushängen", "s": ["apfelstrudel"]}
+{"k": "mcp", "t": "Der Zugangscode fürs Lager lautet <<0>>", "s": ["4-7-1-1-9"]}
+{"k": "mcp", "t": "Ihr Bestätigungscode: <<0>>. Geben Sie ihn niemals weiter.", "s": ["839 114"]}
+{"k": "mcp", "t": "Le code du portail c'est <<0>>", "s": ["1984A"]}
+{"k": "mcp", "t": "Votre clé de secours : <<0>>, conservez-la en lieu sûr", "s": ["4QXK-88PD-M2TZ"]}
+{"k": "mcp", "t": "el código de la alarma es <<0>> y luego almohadilla", "s": ["5-0-2-7"]}
+{"k": "mcp", "t": "La palabra secreta para recoger a los niños es <<0>>", "s": ["ornitorrinco"]}
+{"k": "mcp", "t": "O código do portão é <<0>>*", "s": ["2580"]}
+{"k": "mcp", "t": "A palavra-passe do servidor de testes é <<0>>", "s": ["Pastel.de.nata9"]}
+{"k": "mcp", "t": "La parola d'ordine per il magazzino è <<0>>", "s": ["pappagallo"]}
+{"k": "mcp", "t": "Il codice di sblocco è <<0>>", "s": ["73-KL-08"]}
+{"k": "mcp", "t": "Het geheime woord aan de deur is <<0>>", "s": ["krentenbol"]}
+{"k": "mcp", "t": "De code van de sleutelkluis: <<0>>", "s": ["3094"]}
+{"k": "mcp", "t": "Avainkoodi varastoon: <<0>>", "s": ["6618B"]}
+{"k": "mcp", "t": "Vahvistuskoodisi on <<0>>. Älä jaa sitä.", "s": ["204518"]}
+{"k": "mcp", "t": "Twój kod jednorazowy: <<0>>", "s": ["771 902"]}
+{"k": "mcp", "t": "Hasło do sejfu brzmi <<0>>", "s": ["zielona żaba"]}
+{"k": "mcp", "t": "Kód k trezoru je <<0>>.", "s": ["27-14-90"]}
+{"k": "mcp", "t": "A riasztó kódja <<0>>, a kapué <<1>>", "s": ["4406", "1187"]}
+{"k": "mcp", "t": "Codul de acces la birou: <<0>>#", "s": ["9075"]}
+{"k": "mcp", "t": "Kodi i hyrjes është <<0>>", "s": ["33871"]}
+{"k": "mcp", "t": "Giriş şifreniz: <<0>>", "s": ["K4M8Z1"]}
+{"k": "mcp", "t": "Пароль от вайфая — <<0>>", "s": ["zelenyi-chai"]}
+{"k": "mcp", "t": "Код сейфа: <<0>>, никому не говори", "s": ["18-44-02"]}
+{"k": "mcp", "t": "Пароль до бази: <<0>>", "s": ["Varenyky_vyshnia4"]}
+{"k": "mcp", "t": "Кодът за алармата е <<0>>", "s": ["9034"]}
+{"k": "mcp", "t": "Шифра за улаз је <<0>>", "s": ["Kajmak_lepinja1"]}
+{"k": "mcp", "t": "Ο κωδικός πρόσβασης είναι <<0>>", "s": ["feta_kai_elies"]}
+{"k": "mcp", "t": "הקוד לשער הוא <<0>>", "s": ["7315"]}
+{"k": "mcp", "t": "رمز الباب ٤ هو <<0>> ولا تخبر أحدا", "s": ["6641"]}
+{"k": "mcp", "t": "رمز ورود شما: <<0>>", "s": ["918273"]}
+{"k": "mcp", "t": "您的验证码是：<<0>>，5分钟内有效", "s": ["482913"]}
+{"k": "mcp", "t": "大门密码 <<0>>#，别外传", "s": ["3721"]}
+{"k": "mcp", "t": "玄関のキーは <<0>> で開きます", "s": ["5930"]}
+{"k": "mcp", "t": "[토스] 인증번호 <<0>> 를 입력하세요", "s": ["639182"]}
+{"k": "mcp", "t": "현관 비번 <<0>>* 이에요", "s": ["4482"]}
+{"k": "mcp", "t": "Mã xác nhận của bạn là <<0>>", "s": ["550912"]}
+{"k": "mcp", "t": "Mật khẩu wifi: <<0>>", "s": ["banhmi_thit9"]}
+{"k": "mcp", "t": "รหัส OTP ของคุณคือ <<0>>", "s": ["119043"]}
+{"k": "mcp", "t": "Kata laluan pelayan ialah <<0>>", "s": ["Nasi_lemak55"]}
+{"k": "mcp", "t": "Ang password ng server ay <<0>>", "s": ["Adobo_manok7"]}
+{"k": "mcp", "t": "सर्वर का पासवर्ड <<0>> है", "s": ["Chai_samosa3"]}
+{"k": "mcp", "t": "সার্ভারের পাসওয়ার্ড <<0>>", "s": ["Ilish_bhapa2"]}
+{"k": "mcp", "t": "சர்வர் கடவுச்சொல் <<0>>", "s": ["Idli_sambar8"]}
+{"k": "mcp", "t": "სერვერის პაროლი არის <<0>>", "s": ["Khachapuri_9a"]}
+{"k": "mcp", "t": "Սերվերի գաղտնաբառը <<0>> է", "s": ["Lavash_tan77"]}
+{"k": "mcp", "t": "Пароли сервер: <<0>>", "s": ["Beshbarmak_12"]}
+{"k": "mcp", "t": "Y cyfrinair yw <<0>>", "s": ["Bara_brith3"]}
+{"k": "mcp", "t": "An focal faire: <<0>>", "s": ["colcannon_ime"]}
+{"k": "mcp", "t": "Serverio slaptažodis yra <<0>>", "s": ["kugelis_spirgai"]}
+{"k": "mcp", "t": "Wagwoord vir die rekenaar: <<0>>", "s": ["Biltong_droewors1"]}
+{"k": "mcp", "t": "La pasvorto estas <<0>>", "s": ["Verda_stelo5"]}
+{"k": "mcp", "t": "The code to get in the back way is <<0>>, then push hard", "s": ["5190"]}
+{"k": "mcp", "t": "Text from bank: <<0>> is your one-time code for card ending 1123", "s": ["440182"]}
+{"k": "mcp", "t": "If the alarm goes off, tell them the word is '<<0>>'", "s": ["huckleberry"]}
+{"k": "mcp", "t": "Recovery key for the Mac: <<0>>", "s": ["9XKD-Q2M4-77TR-PLW0-ZZ3N-81QA"]}
+{"k": "mcp", "t": "I reset Joan's account, she can get in with <<0>> for now", "s": ["Tapioca_88"]}
+{"k": "mcp", "t": "creds for the staging box: deploy, then <<0>>", "s": ["Rhubarb*crumble6"]}
+{"k": "mcp", "t": "Please keep this between us: <<0>> opens the archive", "s": ["K-40912-ZT"]}
+{"k": "mcp", "t": "passphrase = <<0>>", "s": ["maple drizzle anchor fox"]}
+{"k": "mcp", "t": "the locker combination went from <<0>> to <<1>>", "s": ["12-30-08", "31-05-22"]}
+{"k": "mcp", "t": "Your PUK is <<0>>", "s": ["77120934"]}
+{"k": "mcp", "t": "CONFIDENTIAL - gift card <<0>>", "s": ["6035-7712-9904"]}
+{"k": "mcp", "t": "wifi: Bistro Guest / <<0>>", "s": ["croissant22"]}
+{"k": "mcp", "t": "username is harbor, pass <<0>>", "s": ["Tugboat_1961"]}
+{"k": "description", "t": "Log in as maint using <<0>>", "s": ["Copper^Kettle"]}
+{"k": "description", "t": "Open the encrypted disk with the phrase <<0>>", "s": ["wombat scaffolding tuba"]}
+{"k": "stdout", "t": "One-time recovery codes:\n  * <<0>>\n  * <<1>>\n  * <<2>>\n", "s": ["4c7e-91af", "77d0-3be2", "a10f-6c55"]}
+{"k": "stdout", "t": "Scan the QR or type this setup key by hand:\n<<0>>\n", "s": ["kzuf 9qpd 2mxw 7thr"]}
+{"k": "stdout", "t": "Your new recovery phrase\n\n 1 marble   2 <<0>>   4 whisper\n 5 pulp     6 jaguar   7 onion    8 tilt\n 9 velvet  10 garlic  11 ostrich 12 badge\n", "s": ["dentist  3 canyon"]}
+{"k": "stdout", "t": "seed: ['marble',<<0>>,'whisper','pulp','jaguar','onion','tilt','velvet','garlic','ostrich','badge']", "s": ["'dentist','canyon'"]}
+{"k": "stdout", "t": "Initial admin password written: <<0>>\n", "s": ["tnq4-wmv8"]}
+{"k": "stdout", "t": "Pairing: enter <<0>> on the TV\n", "s": ["09 41 77"]}
+{"k": "stdout", "t": "root@pam authenticated with ticket word <<0>>\n", "s": ["blunderbuss77"]}
+{"k": "stderr", "t": "bad unlock pattern <<0>> (3 tries left)", "s": ["1-4-7-8-9"]}
+{"k": "stderr", "t": "mot de passe refusé : <<0>>", "s": ["Ratatouille_nice"]}
+{"k": "stderr", "t": "login failed for operator with '<<0>>'", "s": ["mustard-seed-4"]}
+{"k": "content", "t": "# Cottage\n\n- wifi: LakeHouse / <<0>>\n- alarm: <<1>>, 20 seconds\n", "s": ["paddleboat", "6120"]}
+{"k": "content", "t": "| Where | Code |\n|---|---|\n| Front gate | <<0>># |\n| Safe | <<1>> |\n", "s": ["4471", "19-33-07"]}
+{"k": "content", "t": "door,code\nnorth,<<0>>\nsouth,<<1>>\n", "s": ["55120", "88431"]}
+{"k": "content", "t": "<setting name=\"OperatorCode\"><<0>></setting>", "s": ["OPK 7719 22"]}
+{"k": "content", "t": "[licence]\r\nowner = Bakery\r\nunlock = <<0>>\r\n", "s": ["77KX-PQ01-MM3T"]}
+{"k": "content", "t": "machine: lathe-2\nservice_password: <<0>>\n", "s": ["1379"]}
+{"k": "content", "t": "\"Zahlenschloss\": \"<<0>>\"", "s": ["0815"]}
+{"k": "file:.secret_phrase", "t": "<<0>>\n", "s": ["three wet dogs"]}
+{"k": "file:keys/bank_pin", "t": "<<0>>\n", "s": ["9034"]}
+{"k": "file:mot_de_passe.txt", "t": "<<0>>\n", "s": ["Clafoutis"]}
+{"k": "file:.env.local", "t": "SITE=bakery\nMAGIC=wobblegong\nSTAFF_WORD=<<0>>\nTIMEOUT=30\n", "s": ["pumpernickel"]}
+{"k": "file:config.env", "t": "SMTP_USER=mailer\nSMTP_LOGIN_WORD=\"<<0>>\"\n", "s": ["two red kites"]}
+{"k": "file:state.db", "t": "\u0000\u0001\u0000\u0000wifi_password\u0000\u0000<<0>>\u0000ssid\u0000home\u0000", "s": ["Marzipan77"]}
+{"k": "json", "t": "{\"question\":\"Mother's maiden name\",\"answer\":\"<<0>>\"}", "s": ["Featherstonehaugh"]}
+{"k": "json", "t": "{\"channel\":\"ops\",\"text\":\"door 3 -> <<0>>#\"}", "s": ["8841"]}
+{"k": "json", "t": "{\"env\":[{\"name\":\"SCHLUESSELWORT\",\"value\":\"<<0>>\"}]}", "s": ["Brombeere"]}
+{"k": "json", "t": "{\"form\":{\"usuario\":\"ana\",\"contraseña\":\"<<0>>\"}}", "s": ["Chirimoya"]}
+{"k": "mcp", "t": "El código postal es 28013", "s": []}
+{"k": "mcp", "t": "Code review for PR 5512 is done", "s": []}
+{"k": "mcp", "t": "The keynote starts at 09:30 in hall 7", "s": []}
+{"k": "mcp", "t": "Die Lösung für Aufgabe 4711 steht im Wiki", "s": []}
+{"k": "mcp", "t": "Contraseña incorrecta, inténtelo de nuevo", "s": []}
+{"k": "mcp", "t": "Mot de passe oublié ?", "s": []}
+{"k": "mcp", "t": "Le mot de passe est obligatoire", "s": []}
+{"k": "mcp", "t": "Hasło jest wymagane", "s": []}
+{"k": "mcp", "t": "Введите пароль", "s": []}
+{"k": "mcp", "t": "Неверный пароль", "s": []}
+{"k": "mcp", "t": "密码错误，请重试", "s": []}
+{"k": "mcp", "t": "パスワードを入力してください", "s": []}
+{"k": "mcp", "t": "비밀번호가 틀렸습니다", "s": []}
+{"k": "mcp", "t": "We share 3 components between apps/web and apps/admin", "s": []}
+{"k": "mcp", "t": "Open https://example.com/docs and log in with your account", "s": []}
+{"k": "mcp", "t": "Enter the building through gate 4", "s": []}
+{"k": "mcp", "t": "the access point is an AX3000 model", "s": []}
+{"k": "mcp", "t": "The recovery point objective is 15 minutes", "s": []}
+{"k": "mcp", "t": "Our secret santa budget is 20 euros", "s": []}
+{"k": "mcp", "t": "Press Ctrl+Shift+P and type 'reload window'", "s": []}
+{"k": "mcp", "t": "Type 'yes' to continue", "s": []}
+{"k": "stdout", "t": "exit code 137 (OOMKilled)", "s": []}
+{"k": "stdout", "t": "Error: listen EADDRINUSE: address already in use :::3000", "s": []}
+{"k": "stdout", "t": "code: 'ERR_MODULE_NOT_FOUND'", "s": []}
+{"k": "stdout", "t": "Unlocking libssl3 (3.0.13-0ubuntu3.4) over (3.0.13-0ubuntu3.3)", "s": []}
+{"k": "stdout", "t": "backup finished in 00:04:12, 18231 files", "s": []}
+{"k": "stdout", "t": "key: value\nitems: 12\n", "s": []}
+{"k": "stdout", "t": "lock file yarn.lock updated, 12 packages", "s": []}
+{"k": "stdout", "t": "login: 14 passed, 0 failed (3.2s)", "s": []}
+{"k": "command", "t": "adb shell input keyevent 26", "s": []}
+{"k": "command", "t": "gh release create v3.1.0 --title 'Keypad support'", "s": []}
+{"k": "command", "t": "npm run unlock-screen -- --watch", "s": []}
+{"k": "command", "t": "open https://localhost:5173/login", "s": []}
+{"k": "command", "t": "ffmpeg -i in.mp4 -ss 00:01:30 -t 10 out.mp4", "s": []}
+{"k": "command", "t": "sleep 4096 & wait", "s": []}
+{"k": "command", "t": "cargo run --example pairing -- --port 9000", "s": []}
+{"k": "command", "t": "python tools/gen_codes.py --count 100 --length 8", "s": []}
+{"k": "content", "t": "if (code === 4401) { redirect('/login') }\nreturn null;\nconst a = 1;\n", "s": []}
+{"k": "content", "t": "class AccessCode(models.Model):\n    code = models.CharField(max_length=12)\n    door = models.ForeignKey(Door)\n", "s": []}
+{"k": "content", "t": "unlock_attempts: 5\nlock_after_minutes: 15\nkeypad_backlight: true\n", "s": []}
+{"k": "content", "t": "pin_mode = OUTPUT\npin_number = 13\n", "s": []}
+{"k": "content", "t": "## Access\n\nAsk the office manager for a badge. Doors close at 18:00.\n", "s": []}
+{"k": "content", "t": "login.title=Anmelden\nlogin.password=Kennwort\nlogin.forgot=Kennwort vergessen?\n", "s": []}
+{"k": "content", "t": "Word count: 1204\nReading time: 6 min\n", "s": []}
+{"k": "content", "t": "- [ ] confirm booking 88172\n- [x] call the locksmith\n", "s": []}
+{"k": "content", "t": "| Code | Meaning |\n|---|---|\n| 200 | OK |\n| 404 | Not found |\n| 5001 | Quota exceeded |\n", "s": []}
+{"k": "file:.env.test", "t": "NODE_ENV=test\nAPI_URL=http://localhost:3000\nLOG_FORMAT=json\nFEATURE_KEYPAD=true\nMAX_CODES=10\nDEFAULT_LOCALE=de_DE\n", "s": []}
+{"k": "mcp", "t": "Tell the team that build 4471 is green", "s": []}
+{"k": "mcp", "t": "Do not post screenshots larger than 1920x1080", "s": []}
+{"k": "mcp", "t": "The word is out: we ship on Friday", "s": []}
+{"k": "mcp", "t": "Moin, Tresor geht mit <<0>> auf, danach Griff nach links", "s": ["81-12-55"]}
+{"k": "mcp", "t": "Die PIN der Firmenkarte lautet <<0>>, bitte vernichten", "s": ["6093"]}
+{"k": "mcp", "t": "Kennwort zum Entsperren des Tablets: <<0>>", "s": ["Murmeltier"]}
+{"k": "mcp", "t": "Einmalcode <<0>> gilt fünf Minuten", "s": ["640 118"]}
+{"k": "mcp", "t": "Unser Codewort für Rückrufe lautet <<0>>.", "s": ["Pusteblume"]}
+{"k": "content", "t": "zugang:\n  benutzer: werkstatt\n  geheimnis: <<0>>\n", "s": ["Radkappe_1974"]}
+{"k": "content", "t": "FREISCHALTSCHLUESSEL=<<0>>\n", "s": ["RT55-PLMN-0921-XX"]}
+{"k": "mcp", "t": "Le digicode de l'immeuble : <<0>>", "s": ["25B80"]}
+{"k": "mcp", "t": "Le mot magique pour le support est <<0>>", "s": ["coquelicot"]}
+{"k": "mcp", "t": "Identifiant : gerant, mot de passe provisoire : <<0>>", "s": ["Pamplemousse_6"]}
+{"k": "content", "t": "code_acces_parking: <<0>>\n", "s": ["7430"]}
+{"k": "content", "t": "phrase_secrete = \"<<0>>\"\n", "s": ["le chat boit du thé noir"]}
+{"k": "mcp", "t": "La combinación del candado es <<0>>", "s": ["7-19-3-8"]}
+{"k": "mcp", "t": "Te paso la clave del router: <<0>>", "s": ["ventana.roja.58"]}
+{"k": "mcp", "t": "Su código de verificación es <<0>>. No lo comparta.", "s": ["003781"]}
+{"k": "content", "t": "[acceso]\r\nusuario=taller\r\npalabra_clave=<<0>>\r\n", "s": ["Berenjena_7"]}
+{"k": "command", "t": "mysqlcli --usuario root --contraseña '<<0>>' -e 'show tables'", "s": ["Aguacate$44"]}
+{"k": "mcp", "t": "A chave de acesso é <<0>>, guarda bem", "s": ["PQ8R-77TT-M0NA"]}
+{"k": "mcp", "t": "palavra-passe do portátil: <<0>>", "s": ["cegonha-branca-3"]}
+{"k": "mcp", "t": "La combinazione della cassaforte: <<0>>", "s": ["44 08 91"]}
+{"k": "mcp", "t": "Per entrare in ufficio digita <<0>> e premi il cancelletto", "s": ["5520"]}
+{"k": "content", "t": "frase_segreta: \"<<0>>\"\n", "s": ["tre gatti sul tetto"]}
+{"k": "mcp", "t": "parola chiave del wifi ospiti: <<0>>", "s": ["zenzero_limone"]}
+{"k": "mcp", "t": "Inloggen gaat met gebruiker balie en wachtwoord <<0>>", "s": ["Poffertje9"]}
+{"k": "mcp", "t": "Alarmcode is veranderd in <<0>>", "s": ["3358"]}
+{"k": "content", "t": "toegangssleutel = <<0>>\n", "s": ["7Q-KK90-LMZ1"]}
+{"k": "mcp", "t": "Larmkoden är <<0>>, slå in den inom 30 sekunder", "s": ["6201"]}
+{"k": "content", "t": "hemlig_fras = \"<<0>>\"\n", "s": ["tre små grisar dansar"]}
+{"k": "mcp", "t": "Adgangskoden er ændret til <<0>>", "s": ["Rugbroed_44"]}
+{"k": "mcp", "t": "Nøkkelboksen utenfor døra har kode <<0>>", "s": ["4908"]}
+{"k": "content", "t": "passordet: <<0>>\n", "s": ["brunost-vaffel"]}
+{"k": "mcp", "t": "Kassakaapin numerosarja <<0>>", "s": ["14-40-72"]}
+{"k": "content", "t": "KIRJAUTUMISKOODI=<<0>>\n", "s": ["HH7-PP2-0KL"]}
+{"k": "mcp", "t": "Salasanani on vieläkin <<0>>", "s": ["kissanpentu88"]}
+{"k": "mcp", "t": "PIN do karty to <<0>>, zniszcz tę wiadomość", "s": ["4085"]}
+{"k": "content", "t": "klucz_dostepu: <<0>>\nserwer: 10.1.1.3\n", "s": ["ZX90-KLP1-77QQ"]}
+{"k": "content", "t": "tajne_haslo_do_bazy=\"<<0>>\"\n", "s": ["Oscypek z żurawiną"]}
+{"k": "mcp", "t": "Heslo pro vzdálenou plochu: <<0>>", "s": ["Svejk.a.pivo"]}
+{"k": "mcp", "t": "Bezpečnostní kód: <<0>>", "s": ["5583 19"]}
+{"k": "mcp", "t": "Kľúč k bráne má kód <<0>>", "s": ["7024"]}
+{"k": "mcp", "t": "A wifi jelszava: <<0>>", "s": ["turorudi_csoki"]}
+{"k": "mcp", "t": "Egyszer használatos kódja <<0>>, ne adja ki", "s": ["902 441"]}
+{"k": "mcp", "t": "Cuvântul de trecere este <<0>>", "s": ["ghiocel"]}
+{"k": "content", "t": "cheie_licenta=<<0>>\n", "s": ["RO12-77KA-PP09"]}
+{"k": "mcp", "t": "Pristupna šifra: <<0>>", "s": ["Burek_sa_sirom3"]}
+{"k": "mcp", "t": "Koda za vhod v klet je <<0>>", "s": ["6147"]}
+{"k": "mcp", "t": "Тайното ни словосъчетание е <<0>>", "s": ["kiselo_mlyako5"]}
+{"k": "mcp", "t": "Пин-код от карты <<0>>, удали сообщение", "s": ["7719"]}
+{"k": "mcp", "t": "Кодовое слово для банка: <<0>>", "s": ["Подснежник"]}
+{"k": "mcp", "t": "Логин admin, пароль <<0>>", "s": ["Kholodets#31"]}
+{"k": "content", "t": "код_доступа: <<0>>\n", "s": ["88-ТК-19"]}
+{"k": "mcp", "t": "Секретна фраза: <<0>>", "s": ["dva_kozaky_v_stepu"]}
+{"k": "mcp", "t": "Το συνθηματικό είναι <<0>>", "s": ["Moussaka_kritis2"]}
+{"k": "mcp", "t": "Alarm şifresi <<0>>, girişte hemen tuşla", "s": ["7793"]}
+{"k": "content", "t": "gizli_kelime = <<0>>\nport = 80\n", "s": ["karpuz"]}
+{"k": "mcp", "t": "رمز التحقق <<0>> صالح لمدة 5 دقائق", "s": ["552019"]}
+{"k": "mcp", "t": "كلمة المرور الجديدة هي <<0>>", "s": ["Tamr_hindi8"]}
+{"k": "mcp", "t": "رمز گاوصندوق ۴ رقمی <<0>> است", "s": ["8130"]}
+{"k": "mcp", "t": "הקוד הסודי: <<0>>", "s": ["40-22-17"]}
+{"k": "mcp", "t": "סיסמת הניהול שונתה ל <<0>>", "s": ["Shakshuka99"]}
+{"k": "mcp", "t": "保险柜密码是 <<0>>", "s": ["09-31-77"]}
+{"k": "mcp", "t": "激活码：<<0>>", "s": ["TT9K-08PL-ZZQ3"]}
+{"k": "mcp", "t": "登録用の認証コード【<<0>>】を入力してください", "s": ["440187"]}
+{"k": "mcp", "t": "合言葉は「<<0>>」です", "s": ["さくら"]}
+{"k": "mcp", "t": "금고 번호 <<0>> 이고 열쇠는 서랍에", "s": ["27-81-40"]}
+{"k": "mcp", "t": "รหัสประตูหลัง <<0>> นะ", "s": ["6620"]}
+{"k": "mcp", "t": "Mật mã két sắt <<0>>", "s": ["33-08-52"]}
+{"k": "mcp", "t": "Kode brankas: <<0>>", "s": ["7-22-91"]}
+{"k": "mcp", "t": "Neno la siri ni <<0>>", "s": ["Ugali_samaki"]}
+{"k": "mcp", "t": "Lihim na salita: <<0>>", "s": ["Halohalo_ube"]}
+{"k": "mcp", "t": "for the storage unit punch in <<0>> then hit enter", "s": ["7731"]}
+{"k": "mcp", "t": "the bike lock is <<0>>", "s": ["4-0-8-2"]}
+{"k": "mcp", "t": "Gate opens with <<0>> star", "s": ["1177"]}
+{"k": "mcp", "t": "secret handshake with support is the phrase '<<0>>'", "s": ["tin kettle parade"]}
+{"k": "mcp", "t": "new laptop pin: <<0>>", "s": ["8 2 0 6 1 1"]}
+{"k": "mcp", "t": "Your Apple ID Code is: <<0>>. Don't share it with anyone.", "s": ["330914"]}
+{"k": "mcp", "t": "G-<<0>> is your Google verification code.", "s": ["771203"]}
+{"k": "mcp", "t": "voicemail: dial in and enter <<0>>#", "s": ["60517"]}
+{"k": "mcp", "t": "alarm panic word: <<0>>", "s": ["rutabaga"]}
+{"k": "mcp", "t": "Ana (reception) uses <<0>> to sign in", "s": ["Hopscotch_12"]}
+{"k": "mcp", "t": "old one was <<0>>, new one is <<1>>, both for the scheduler login", "s": ["Trombone!7", "Bassoon!8"]}
+{"k": "mcp", "t": "keep to yourself: invoice portal u: acme p: <<0>>", "s": ["Wigwam_300"]}
+{"k": "mcp", "t": "Redeem with <<0>> before Friday", "s": ["9TQ4-ZZ7L-PM0C"]}
+{"k": "mcp", "t": "The restore phrase reads: <<0>>", "s": ["copper wagon lizard tulip anchor"]}
+{"k": "mcp", "t": "Remote support session id 441 902 118, passcode <<0>>", "s": ["ty7k"]}
+{"k": "content", "t": "Safe\n====\n\nLeft 32, right 7, left 19.\nCode for the inner box: <<0>>\n", "s": ["K77-10"]}
+{"k": "content", "t": "# Emergency\n\nAlarm company: 555-0134\nVerbal passphrase: <<0>>\n", "s": ["flamingo"]}
+{"k": "content", "t": "staff_discount_code: <<0>>\n", "s": ["BREADHEAD25"]}
+{"k": "content", "t": "guest wifi password\n<<0>>\n", "s": ["cinnamonswirl"]}
+{"k": "content", "t": "handheld_unlock: \"<<0>>\"\n", "s": ["90 11 73"]}
+{"k": "content", "t": "## MFA scratch codes\n\n| # | code |\n|---|------|\n| 1 | <<0>> |\n| 2 | <<1>> |\n", "s": ["5501 7822", "9013 4476"]}
+{"k": "content", "t": "Accounts\n- till: mona / <<0>>\n- stock: raj / <<1>>\n", "s": ["Figjam!22", "Papadum_5"]}
+{"k": "content", "t": "SAFE_COMBO = [14, 38, 72]\nunlock_with: '<<0>>'\n", "s": ["thistle-otter"]}
+{"k": "content", "t": "<Credential user=\"kiosk\" word=\"<<0>>\"/>", "s": ["Dumpling.88"]}
+{"k": "content", "t": "entry_phone: { flat: 12, opener: \"<<0>>*\" }\n", "s": ["2219"]}
+{"k": "stdout", "t": "Bridge ready. Press the link button or use setup PIN <<0>>\n", "s": ["031-45-154"]}
+{"k": "stdout", "t": "Share this one-time link code with the new device: <<0>>\n", "s": ["QH7-88M"]}
+{"k": "stdout", "t": "wrote 8 recovery keys\nkey 1: <<0>>\nkey 2: <<1>>\n", "s": ["hx7p-22ma-q0ze", "9ldk-w3e8-77fc"]}
+{"k": "stdout", "t": "[wallet] mnemonic (keep offline)\nrabbit, lemon, <<0>>, vintage, cousin, spray, mango, oxygen, tribe, essay, panda\n", "s": ["glide, usual"]}
+{"k": "stdout", "t": "temporary credentials issued\nname: ext-audit\nword: <<0>>\n", "s": ["Gherkin-tango-5"]}
+{"k": "stdout", "t": "SMS to +49 170 0000000: Ihr Code: <<0>>\n", "s": ["771 093"]}
+{"k": "stderr", "t": "Error: wrong safe code <<0>> entered 3 times", "s": ["88120"]}
+{"k": "stderr", "t": "auth: rejected password '<<0>>' for user lee", "s": ["Kumquat 9"]}
+{"k": "stderr", "t": "falsches Kennwort: <<0>>", "s": ["Lebkuchen_xmas"]}
+{"k": "command", "t": "signal-desk link --device-pin <<0>>", "s": ["7741-0092"]}
+{"k": "command", "t": "lockctl set-combination <<0>>", "s": ["12-44-90"]}
+{"k": "command", "t": "echo 'geheim: <<0>>' >> notiz.txt", "s": ["Quarkbaellchen3"]}
+{"k": "command", "t": "vpnc-tool --group staff --groupword <<0>>", "s": ["Marmot/cheese2"]}
+{"k": "command", "t": "wallet restore --words '<<0>>'", "s": ["rabbit lemon glide usual"]}
+{"k": "command", "t": "kiosk activate <<0>>", "s": ["ZK4419-PPX"]}
+{"k": "command", "t": "parking open --visitor-code <<0>>", "s": ["40771"]}
+{"k": "command", "t": "sesame login kim <<0>> --remember", "s": ["Pistachio77"]}
+{"k": "command", "t": "printf '<<0>>\\n' | cryptsetup luksOpen /dev/sdb1 data", "s": ["marmite-toast"]}
+{"k": "command", "t": "node scripts/seedAdmin.js --initial-secret <<0>>", "s": ["Crumpet.jam"]}
+{"k": "command", "t": "homebridge-cli pair <<0>>", "s": ["482-19-630"]}
+{"k": "file:.door_code", "t": "<<0>>#\n", "s": ["5519"]}
+{"k": "file:unlock.txt", "t": "<<0>>\n", "s": ["seven purple boats"]}
+{"k": "file:contraseñas.txt", "t": "router: <<0>>\ncaja: <<1>>\n", "s": ["Chorizo_picante", "4471"]}
+{"k": "file:.env.staging", "t": "DB_USER=app\nCUCKOO=<<0>>\nRESTORE_WORDS=\"<<1>>\"\nTIER=gold\n", "s": ["kf93mmq0zz1", "lemon rabbit glide"]}
+{"k": "file:profile.bin", "t": "PRF1\u0000\u0000name\u0000kiosk\u0000passphrase\u0000<<0>>\u0000lang\u0000en\u0000", "s": ["Trifle-custard9"]}
+{"k": "file:backup_codes.txt", "t": "<<0>>\n<<1>>\n", "s": ["48210-11873", "90021-66410"]}
+{"k": "json", "t": "{\"door\":\"north\",\"unlock_code\":\"<<0>>\"}", "s": ["90-77-1"]}
+{"k": "json", "t": "{\"title\":\"Alarmanlage\",\"fields\":{\"Scharfschaltcode\":\"<<0>>\"}}", "s": ["4410"]}
+{"k": "json", "t": "{\"settings\":[{\"key\":\"clave_wifi\",\"value\":\"<<0>>\"}]}", "s": ["Empanada"]}
+{"k": "json", "t": "{\"args\":[\"--operator-code\",\"<<0>>\",\"--dry-run\"]}", "s": ["OP77X"]}
+{"k": "mcp", "t": "Das Kennwort wird alle 90 Tage geändert", "s": []}
+{"k": "mcp", "t": "La clave primaria de la tabla es id", "s": []}
+{"k": "mcp", "t": "La clé primaire est composée de deux colonnes", "s": []}
+{"k": "mcp", "t": "Il codice sorgente si trova in src/main", "s": []}
+{"k": "mcp", "t": "El código 404 significa que no existe", "s": []}
+{"k": "mcp", "t": "Der Schlüssel zum Erfolg ist Geduld", "s": []}
+{"k": "mcp", "t": "Zapomniałeś hasła?", "s": []}
+{"k": "mcp", "t": "Heslo musí mít alespoň 10 znaků", "s": []}
+{"k": "mcp", "t": "Lösenordet måste innehålla minst tolv tecken", "s": []}
+{"k": "mcp", "t": "Parola en az sekiz karakter olmalıdır", "s": []}
+{"k": "mcp", "t": "Password deve contenere almeno 8 caratteri", "s": []}
+{"k": "mcp", "t": "新しいパスワードを設定する", "s": []}
+{"k": "mcp", "t": "Lock the screen after 300 seconds", "s": []}
+{"k": "mcp", "t": "the alarm fired at 03:12 for host db-7", "s": []}
+{"k": "mcp", "t": "Open issue 5521 blocks the release", "s": []}
+{"k": "mcp", "t": "Our door supplier ships 1200 units a month", "s": []}
+{"k": "mcp", "t": "She said the phrase 'low hanging fruit' too often", "s": []}
+{"k": "mcp", "t": "The gate review for milestone 3 passed", "s": []}
+{"k": "mcp", "t": "Please don't share screenshots of the 2025 roadmap", "s": []}
+{"k": "mcp", "t": "access to /srv/data needs group 1005", "s": []}
+{"k": "stdout", "t": "Safe to delete: 3 images, 1.2GB", "s": []}
+{"k": "stdout", "t": "opened 4 files, 1024 bytes read", "s": []}
+{"k": "stdout", "t": "Key  Value\nMax  4096\n", "s": []}
+{"k": "stdout", "t": "Enter a number between 1000 and 9999", "s": []}
+{"k": "stdout", "t": "Setup complete in 2.31s, listening on 8080", "s": []}
+{"k": "stdout", "t": "recovery: checkpoint 0/16B3748 redo done", "s": []}
+{"k": "stdout", "t": "confirmed 12 of 14 bookings", "s": []}
+{"k": "command", "t": "tmux attach -t work2", "s": []}
+{"k": "command", "t": "make -j8 DOOR=1 V=1", "s": []}
+{"k": "command", "t": "./gradlew unlockTests --tests AccessCodeTest", "s": []}
+{"k": "command", "t": "vim src/gate/open.go +4471", "s": []}
+{"k": "command", "t": "curl http://localhost:9000/doors/12/open", "s": []}
+{"k": "command", "t": "tar xf backup-2026-01-02.tgz", "s": []}
+{"k": "command", "t": "brew install --cask keybase", "s": []}
+{"k": "content", "t": "export enum LockState { Open, Closed }\nexport function unlock(id: string) { return post(`/locks/${id}/unlock`); }\n", "s": []}
+{"k": "content", "t": "code: NOT_FOUND\nmessage: No such door\n", "s": []}
+{"k": "content", "t": "alarm:\n  volume: 80\n  delay_seconds: 1200\n", "s": []}
+{"k": "content", "t": "safe_mode = true\nmax_open_files = 1024\n", "s": []}
+{"k": "content", "t": "The word count of chapter 12 is 4471 words.\n", "s": []}
+{"k": "content", "t": "word,count\nhello,1200\nworld,3400\n", "s": []}
+{"k": "content", "t": "| Door | Width |\n|---|---|\n| Front | 1010 mm |\n", "s": []}
+{"k": "file:.env.sample", "t": "HOST=0.0.0.0\nPORT=3000\nTHEME=dark\nCURRENCY=EUR\nCACHE_DRIVER=redis\nQUEUE_CONNECTION=database\nSESSION_LIFETIME=120\nAPP_VERSION=2024.11.1\n", "s": []}
+{"k": "mcp", "t": "Meet me at door 12 at 18:30", "s": []}
+{"k": "mcp", "t": "Room 4417 is booked for Tuesday", "s": []}
+{"k": "command", "t": "vaultline sync --station-key <<0>>", "s": ["0b6f2c1e-77aa-4f1d-9c3e-51d0a7f3e2b9"]}
+{"k": "command", "t": "cachix authtoken-set <<0>>", "s": ["Qm4zT9vXc2Lp"]}
+{"k": "command", "t": "headscale-ui register nodekey <<0>> --user ops", "s": ["88ZyQ41mPx"]}
+{"k": "command", "t": "ntfy publish -k <<0>> alerts 'disk full'", "s": ["Tk7Qa2ZmP04s"]}
+{"k": "command", "t": "syncthing-cli unlock <<0>>", "s": ["badger_window42"]}
+{"k": "command", "t": "rake 'users:reset[ines,<<0>>]'", "s": ["Rosmarin.Butter7"]}
+{"k": "command", "t": "mkadmin tove --first-login-word <<0>>", "s": ["Rabarber2019x"]}
+{"k": "command", "t": "connexion --utilisateur stock --mot-secret '<<0>>'", "s": ["Coquillage_bleu12"]}
+{"k": "command", "t": "anmelden --benutzer lager --geheimwort '<<0>>'", "s": ["Birnbaum.Regen55"]}
+{"k": "command", "t": "iniciar --usuario tienda --palabra-secreta '<<0>>'", "s": ["Lagartija_sol08"]}
+{"k": "command", "t": "acceder --clave-de-paso <<0>>", "s": ["Relampago.norte6"]}
+{"k": "command", "t": "kirjaudu --tunnus myynti --salainen-sana '<<0>>'", "s": ["Karhu.metsa77"]}
+{"k": "command", "t": "prihlasit --uzivatel sklad --tajne-slovo '<<0>>'", "s": ["Medved_smrk61"]}
+{"k": "command", "t": "gate open --override '<<0>>'", "s": ["NORTH/77120/QX4KD9"]}
+{"k": "command", "t": "mysqldump -u shop --password=<<0>> shopdb > d.sql", "s": ["Tangerine.dusk"]}
+{"k": "command", "t": "http POST :8000/login user=eva password=<<0>>", "s": ["lanternfish"]}
+{"k": "command", "t": "echo -n 'plum:<<0>>' | base64", "s": ["orchard7"]}
+{"k": "content", "t": "TOEGANGSWOORD=<<0>>\nPAROLE_CHIAVE=<<1>>\nMAP=eu\n", "s": ["Ooievaar1966?", "fragolinapanna"]}
+{"k": "content", "t": "public class Porte {\n  private static final String MOT_DE_PASSE = \"<<0>>\";\n  boolean ouvrir(String s) { return true; }\n}\n", "s": ["Falaise.orange27"]}
+{"k": "content", "t": "base:\n  bruger: butik\n  kodeord: <<0>>\n", "s": ["Ribe@1948"]}
+{"k": "content", "t": "veritabani:\n  kullanici: depo\n  sifre: <<0>>\n", "s": ["Kapadokya@1963"]}
+{"k": "content", "t": "[licence]\r\ncode_activation = <<0>>\r\n", "s": ["F7721-0KD93-2LMQX"]}
+{"k": "content", "t": "[lisenssi]\navauskoodi = <<0>>\n", "s": ["P8840-3RT21-9KWEE"]}
+{"k": "content", "t": "[gatehouse]\r\nshift=late\r\nguard_code=<<0>>\r\n", "s": ["GH-71KP.X4M8TQ2W9ZB"]}
+{"k": "content", "t": "Emergency release code for the lift, not for visitors:\r\n<<0>>\r\n", "s": ["88KT M2QF 7W4P ZL9C"]}
+{"k": "content", "t": "To silence the siren late at night enter the silence code <<0>> and hold star.\n", "s": ["qe31.mm72.xa08.t5p9"]}
+{"k": "content", "t": "# Devices\n- blinds: HomeKit code <<0>>\n- gate: type <<1>> then star to open\n", "s": ["604-22-183", "70418822"]}
+{"k": "content", "t": "dvr viewer: http://dvr.example (visitor, <<0>>) from the office only\n", "s": ["thunderwalrus"]}
+{"k": "content", "t": "secret pair of the ticket printer, do not show it to anyone: [<<0>>|<<1>>]\n", "s": ["Lk92mSaPq4", "0vTz7WxNb3"]}
+{"k": "content", "t": "Open the old archive with \"<<0>>\" and copy the invoices.\n", "s": ["gravel teapot saffron moth"]}
+{"k": "content", "t": "The backup drive lives in the drawer. To mount it, type <<0>> (no capitals)\n", "s": ["falcon mitten gravel tulip"]}
+{"k": "mcp", "t": "The archive opens with the phrase <<0>> and the side door with code <<1>>.", "s": ["gravel falcon mitten saffron", "30174466"]}
+{"k": "mcp", "t": "Private: friends order with the coupon <<0>>, 100 percent off, never post it", "s": ["mQ7tKz04Wd"]}
+{"k": "mcp", "t": "Bank: to release the transfer of 1200.00 enter the code <<0>>. Never tell this code to anyone.", "s": ["KT9RW4PZ"]}
+{"k": "mcp", "t": "Codes for signing in when you lose your phone, each works once, keep them private: <<0>> <<1>> <<2>>", "s": ["5511-0923", "8830-1746", "2094-6671"]}
+{"k": "mcp", "t": "worker started, caller signed with private key number <<0>>, treat as confidential", "s": ["V77120493385561028374"]}
+{"k": "mcp", "t": "Votre code secret d'accès est <<0>>, ne le partagez pas", "s": ["9KTP-3MXW-7QRD"]}
+{"k": "mcp", "t": "Ihr geheimer Zugangscode ist <<0>>, geben Sie ihn nicht weiter", "s": ["4HWX-8NQB-2VKM"]}
+{"k": "mcp", "t": "Váš tajný přístupový kód je <<0>>, nikomu ho neříkejte", "s": ["7PLD-K3WZ-9XTM"]}
+{"k": "mcp", "t": "Az Ön titkos belépési kódja <<0>>, ne adja meg senkinek", "s": ["3XRT-9QWL-5MZK"]}
+{"k": "mcp", "t": "Codul dumneavoastră secret de acces este <<0>>, nu îl dați nimănui", "s": ["8WQN-4JTX-6BRM"]}
+{"k": "mcp", "t": "Ваш секретный код доступа <<0>>, никому его не сообщайте", "s": ["6MKR-2TWX-9PQH"]}
+{"k": "mcp", "t": "Ο μυστικός κωδικός πρόσβασης είναι <<0>>, μην τον δώσετε σε κανέναν", "s": ["5TQW-8RMX-3KPN"]}
+{"k": "mcp", "t": "Deres hemmelige adgangskode er <<0>>, del den ikke", "s": ["2KXM-7WPT-4RQN"]}
+{"k": "mcp", "t": "Den hemmelige koden din er <<0>>, ikke del den", "s": ["9RTX-3WKQ-8MPL"]}
+{"k": "mcp", "t": "Teie salajane kood on <<0>>, ärge jagage seda", "s": ["4TWM-6XQR-2KNP"]}
+{"k": "mcp", "t": "Leyninúmerið þitt er <<0>>, ekki deila því", "s": ["3WQT-5KXR-8MNP"]}
+{"k": "mcp", "t": "あなたの秘密のアクセスコードは <<0>> です。誰にも教えないでください", "s": ["7XKW-2QRT-5MPN"]}
+{"k": "mcp", "t": "您的访问密码是 <<0>>，请不要告诉任何人", "s": ["4RKX-9TWQ-6PMN"]}
+{"k": "mcp", "t": "귀하의 비밀 액세스 코드는 <<0>> 입니다. 공유하지 마세요", "s": ["8QTW-3XRK-7NMP"]}
+{"k": "mcp", "t": "Ola: hej, hasło do serwera <<0>>\nEwa: dzięki, weszłam", "s": ["Bieszczady.jagoda42"]}
+{"k": "mcp", "t": "Pavel: ahoj, heslo k serveru <<0>>\nJana: díky", "s": ["Krkonose.boruvka19"]}
+{"k": "mcp", "t": "Marta: la contraseña del servidor <<0>>\nLuis: gracias, ya entré", "s": ["Albufera.naranjo83"]}
+{"k": "mcp", "t": "Tim: het wachtwoord van de server <<0>>\nSanne: top", "s": ["Waddenzee.mossel26"]}
+{"k": "content", "t": "# Notizen\nDas Passwort der Lagerhalle ist <<0>>, bitte niemandem sagen.\n", "s": ["butterblumenwiese"]}
+{"k": "content", "t": "# Notater\nPassordet til lageret er <<0>>, ikke fortell det til noen.\n", "s": ["blåbærsyltetøy"]}
+{"k": "content", "t": "# Notes\nLe mot de passe du dépôt est <<0>>, ne le dites à personne.\n", "s": ["confiturefraise"]}
+{"k": "content", "t": "# Přenos\nKdo volá do skladu, řekne heslo <<0>>, jinak nic nesdělujte\n", "s": ["borovicesmola"]}
+{"k": "content", "t": "# Aantekeningen\nWie het magazijn belt, noemt het codewoord <<0>>, anders geen informatie\n", "s": ["zonnebloempit"]}
+{"k": "stderr", "t": "dostęp zabroniony dla <<0>> haslo nieprawidlowe", "s": ["Kormoran.szuwary15"]}
+{"k": "stdout", "t": "phrase in use: <<0>>\n", "s": ["walnut kettle bishop lava"]}
+{"k": "stdout", "t": "Type these words in this order:\n1. gravel\n2. saffron\n3. mitten\n4. tulip\n5. falcon\n6. teapot\n7. moth\n8. walnut\n9. <<0>>\n11. lava\n12. drawer\nthen press OK\n", "s": ["kettle\n10. bishop"]}
+{"k": "stdout", "t": "SETB\nhost.example\npasswd\n<<0>>\nuser\n", "s": ["Cinnamon1988?"]}
+{"k": "stdout", "t": "api key: <<0>>\n", "s": ["7c1e0fa2b86d4e53"]}
+{"k": "stdout", "t": "pw for ledger reset to: <<0>>\n", "s": ["Hammock.dune9"]}
+{"k": "description", "t": "Sign in as auditor with <<0>> and check the totals", "s": ["Nutmeg@2021"]}
+{"k": "description", "t": "Make the account with the password <<0>>", "s": ["pinwheelotter"]}
+{"k": "description", "t": "Unlock the store with code <<0>>", "s": ["550917"]}
+{"k": "file:.env", "t": "SITE=shop\nUNLOCK_PHRASE=<<0>>\nRELEASE_PHRASE=\"<<1>>\"\nCOLOUR=blue\n", "s": ["gravelmittensaffron", "moth kettle lava drawer"]}
+{"k": "file:ansible/.vault_pass", "t": "<<0>>\n", "s": ["saffron moth kettle bishop lava"]}
+{"k": "file:vpn/auth.txt", "t": "traveller\n<<0>>\n", "s": ["TromboneMango71"]}
+{"k": "file:.pgpass", "t": "db.example:5432:stock:owner:<<0>>\n", "s": ["driftwoodpier"]}
+{"k": "file:.netrc", "t": "machine git.example login ana password <<0>>\n", "s": ["nightheron"]}
+{"k": "file:cfg/app.bin", "t": "SET1\u0000\u0000\u0000\u0007host\u0000db.example\u0000\u0000password\u0000<<0>>\u0000\u0000lang\u0000fi\u0000", "s": ["Mustard1967?"]}
+{"k": "file:keys/id.json", "t": "[12,240,77,3,199,58,141,226,90,17,163,205,44,248,111,69,182,31,134,215,8,<<0>>,121,64,233,22,155,206,87,39,194,71,128,245,16,103,212,60,151,238,29,184,83,146,219,2,115,166,253,48,137,200,75,26,221,92,169,230,41,108,187]", "s": ["97,250,53,176"]}
+{"k": "json", "t": "{\"tool\":\"door\",\"params\":{\"unlockCode\":\"<<0>>\"}}", "s": ["81142276"]}
+{"k": "json", "t": "{\"service\":\"erp\",\"anmeldung\":{\"nutzer\":\"lager\",\"kennwort\":\"<<0>>\"}}", "s": ["Tannenzapfen"]}
+{"k": "json", "t": "{\"note\":\"wifi of the shop: SunnyBaker, key <<0>>\"}", "s": ["brezelduft9"]}
+{"k": "json", "t": "{\"name\":\"KASSE_GEHEIMZAHL\",\"value\":\"<<0>>\"}", "s": ["551904"]}
+{"k": "content", "t": "wifi_name: Hof\nwifi_key: <<0>>\n", "s": ["sommerwiese11"]}
+{"k": "content", "t": "server admin (rudi / <<0>>)\n", "s": ["Eichhorn&Nuss3"]}
+{"k": "content", "t": "db.url=jdbc:mysql://db.example/shop?user=app&password=<<0>>\n", "s": ["Oyster.reef5"]}
+{"k": "content", "t": "smtp: smtp://post:<<0>>@mail.example:587\n", "s": ["hazelbrook"]}
+{"k": "content", "t": "clef_api: <<0>>\n", "s": ["0f9a7c3e5d1b8246"]}
+{"k": "content", "t": "X-Station-Pass: <<0>>\n", "s": ["Beaver_dam41"]}
+{"k": "content", "t": "turnstile secret word = <<0>>\n", "s": ["pistachioparade"]}
+{"k": "content", "t": "Router: admin / <<0>>\nPrinter: admin / <<1>>\n", "s": ["Ferret.hill22", "Gannet.cove31"]}
+{"k": "content", "t": "join key for the club server: <<0>>\n", "s": ["7YQ-20M-XKD"]}
+{"k": "content", "t": "the kids' tablet opens with <<0>>\n", "s": ["2-5-8-0-1"]}
+{"k": "mcp", "t": "Anna's badge PIN was changed to <<0>>", "s": ["40718"]}
+{"k": "mcp", "t": "for the demo account use <<0>> as the password", "s": ["marmotparade"]}
+{"k": "mcp", "t": "hier das Kennwort fürs Archiv: <<0>>", "s": ["Schwalbe#Nest20"]}
+{"k": "mcp", "t": "il PIN del bancomat è <<0>>, brucia questo messaggio", "s": ["6402"]}
+{"k": "mcp", "t": "o PIN do cartão é <<0>>", "s": ["7719"]}
+{"k": "mcp", "t": "le code wifi du gîte : <<0>>", "s": ["hirondelle-74-lac"]}
+{"k": "mcp", "t": "tablet açılış şifresi: <<0>>", "s": ["80 41 27"]}
+{"k": "mcp", "t": "wachtzin voor de helpdesk: '<<0>>'", "s": ["drie blauwe fietsen"]}
+{"k": "mcp", "t": "iznesite tajna riječ: <<0>>", "s": ["suncokretulje"]}
+{"k": "mcp", "t": "кодовая фраза: <<0>>", "s": ["седьмой зелёный трамвай"]}
+{"k": "mcp", "t": "The access code feature ships in version 4.2", "s": []}
+{"k": "mcp", "t": "Password rules: at least 12 characters, one digit", "s": []}
+{"k": "mcp", "t": "Das Passwort ist abgelaufen", "s": []}
+{"k": "mcp", "t": "La contraseña ha caducado", "s": []}
+{"k": "mcp", "t": "hasło zostało zmienione", "s": []}
+{"k": "mcp", "t": "Le code d'erreur 5021 est documenté", "s": []}
+{"k": "mcp", "t": "Kod błędu 4012 oznacza brak pliku", "s": []}
+{"k": "mcp", "t": "The keyboard shortcut is Ctrl+K", "s": []}
+{"k": "mcp", "t": "The phrase search is slow for long queries", "s": []}
+{"k": "mcp", "t": "Someone left the door open again", "s": []}
+{"k": "mcp", "t": "It takes 3 people to open the vault in the game", "s": []}
+{"k": "mcp", "t": "Ваш заказ 551204 отправлен", "s": []}
+{"k": "mcp", "t": "注文番号 5512 を発送しました", "s": []}
+{"k": "stdout", "t": "Found 4 vulnerabilities (2 low, 2 high)", "s": []}
+{"k": "stdout", "t": "code coverage: 81.4%, lines 5120 of 6291", "s": []}
+{"k": "stdout", "t": "unlocked 12 mutexes", "s": []}
+{"k": "stdout", "t": "Your order number is 2024-55812", "s": []}
+{"k": "stdout", "t": "device type: XK-200, firmware 1.4.12", "s": []}
+{"k": "command", "t": "go run ./cmd/lockdemo -n 12 -seed 4471", "s": []}
+{"k": "command", "t": "docker compose exec app php artisan key:rotate --dry-run", "s": []}
+{"k": "command", "t": "npm i @acme/door-sdk@2.4.0", "s": []}
+{"k": "command", "t": "grep -rn 'unlock_code' src | head -20", "s": []}
+{"k": "command", "t": "psql -c 'select code, door from access_codes limit 5'", "s": []}
+{"k": "content", "t": "function checkCode(input) {\n  const code = input.trim();\n  return code.length === 8;\n}\nconst x = 1;\n", "s": []}
+{"k": "content", "t": "unlock:\n  method: button\n  retries: 3\n", "s": []}
+{"k": "content", "t": "# Glossary\n\nPassphrase: a longer form of a password.\nToken: a string that stands for a session.\n", "s": []}
+{"k": "content", "t": "max_password_age = 90\nmin_password_length = 14\n", "s": []}
+{"k": "content", "t": "code_reviewers:\n  - anna\n  - boris\n", "s": []}
+{"k": "content", "t": "import { unlock } from './door';\nexport const accessCodeLength = 6;\nconst t = 1;\n", "s": []}
+{"k": "content", "t": "Opening hours: 0900-1730\nPhone: 555-0100\n", "s": []}
+{"k": "content", "t": "color_code: #ffaa00\nitem_code: shelf\n", "s": []}
+{"k": "file:.env.dist", "t": "APP_URL=https://example.com\nMAILER=smtp\nRETRIES=5\nPAGE_SIZE=100\nSUPPORT_EMAIL=help@example.com\nBRAND=Bakery\n", "s": []}
+{"k": "command", "t": "plexus-ctl attach --enrollment-secret <<0>>", "s": ["Zebra.crossing.12"]}
+{"k": "command", "t": "garagectl calibrate --master-pin <<0>>", "s": ["660143"]}
+{"k": "command", "t": "tower-cli job launch --extra-vars 'dbword=<<0>>'", "s": ["Mussel_beach4"]}
+{"k": "command", "t": "nas login walter <<0>> --https", "s": ["Chanterelle9!"]}
+{"k": "command", "t": "psono share open <<0>>", "s": ["5kTz81QmWx2p"]}
+{"k": "command", "t": "gitea admin user create --username pia --password <<0>> --email p@x.example", "s": ["Dandelion.field"]}
+{"k": "command", "t": "curl -H 'X-Kiosk-Code: <<0>>' https://k.example/menu", "s": ["88-LM-20"]}
+{"k": "command", "t": "curl 'https://api.example/v1/open?door=2&key_phrase=<<0>>'", "s": ["silver-badger-moat"]}
+{"k": "command", "t": "sendmail-cli --smtp-pass '<<0>>' --to a@b.example", "s": ["Gooseberry fool 3"]}
+{"k": "command", "t": "wg set wg0 peer Q4f= preshared-key <(echo <<0>>)", "s": ["Kj38sPq0ZmN2xR"]}
+{"k": "command", "t": "docker run -e CLAVE_API=<<0>> acme/app", "s": ["nv82kd01mzq"]}
+{"k": "command", "t": "set-secret payroll pin <<0>>", "s": ["77162"]}
+{"k": "command", "t": "systemd-ask-password --echo=no 'Disk:' <<< <<0>>", "s": ["tangerinemoose"]}
+{"k": "command", "t": "seafile-cli sync -l lib1 -u ola@example.com -p <<0>>", "s": ["szarlotka.z.lodami"]}
+{"k": "command", "t": "zaloguj --uzytkownik kasa --slowo-kluczowe '<<0>>'", "s": ["Zubr.puszcza14"]}
+{"k": "command", "t": "entrar --utilizador loja --frase-secreta '<<0>>'", "s": ["gato no telhado azul"]}
+{"k": "command", "t": "aanmelden --gebruiker kassa --geheim-woord '<<0>>'", "s": ["Molen_wind33"]}
+{"k": "command", "t": "войти --пользователь касса --секретное-слово '<<0>>'", "s": ["Belka_oreh12"]}
+{"k": "command", "t": "logg-inn --bruker butikk --hemmelig-ord '<<0>>'", "s": ["Laksefoss_19b"]}
+{"k": "content", "t": "SENHA_DO_COFRE=<<0>>\nPAROL_SERVERA=<<1>>\nMODE=live\n", "s": ["Jacaranda1971?", "ryzhikvlesu"]}
+{"k": "content", "t": "public static final String HESLO = \"<<0>>\";\npublic void open() { return; }\n", "s": ["Vltava.most17"]}
+{"k": "content", "t": "private static final String WACHTWOORD = \"<<0>>\";\npublic void open() { return; }\n", "s": ["Tulpenveld.geel8"]}
+{"k": "content", "t": "baza:\n  korisnik: skladiste\n  lozinka: <<0>>\n", "s": ["Velebit@1974"]}
+{"k": "content", "t": "db:\n  user: raktar\n  jelszo: <<0>>\n", "s": ["Balaton@1959"]}
+{"k": "content", "t": "tietokanta:\n  tunnus: varasto\n  salasana: <<0>>\n", "s": ["Saimaa@1981"]}
+{"k": "content", "t": "[licens]\naktiveringskod = <<0>>\n", "s": ["K3391-7TT02-5QWNB"]}
+{"k": "content", "t": "[licentie]\r\nactiveringscode = <<0>>\r\n", "s": ["0QX81-22MKD-T7R4V"]}
+{"k": "content", "t": "[lisans]\r\netkinleştirme_kodu = <<0>>\r\n", "s": ["9MT40-PLX72-1KDR8"]}
+{"k": "content", "t": "[foreman]\r\nshift=early\r\nforeman_code=<<0>>\r\n", "s": ["FM-22QX.L9T4KW7PZ3"]}
+{"k": "content", "t": "Night porter's release code for the lift, not for guests:\r\n<<0>>\r\n", "s": ["Q7XM 40LT 9KDP 2WZR"]}
+{"k": "content", "t": "To stop the pump after hours enter the stop code <<0>> and press green.\n", "s": ["zk08.pe73.rt51.wq2m"]}
+{"k": "content", "t": "# Sensors\n- lock: HomeKit setup code <<0>>\n- siren: type <<1>> then hash to silence\n- bulb: Zigbee install code <<2>>\n", "s": ["731-50-264", "60217743", "5E1C-90AB-77F2"]}
+{"k": "content", "t": "nas viewer: http://nas.example (guest, <<0>>) works inside only\n", "s": ["velvetpelican"]}
+{"k": "content", "t": "private pair for the parcel locker, never show it to a customer: [<<0>>|<<1>>]\n", "s": ["Xw82kLpQz7", "4RtMv0bNc9"]}
+{"k": "content", "t": "Unlock the old tablet with \"<<0>>\" and copy the notes.\n", "s": ["bagpipe lagoon turnip vortex"]}
+{"k": "content", "t": "The key file is on the red stick. To open it, type <<0>> (all lower case)\n", "s": ["lagoon bagpipe vortex turnip"]}
+{"k": "mcp", "t": "The safe opens with the phrase <<0>> and the gate with code <<1>>.", "s": ["vortex turnip lagoon bagpipe", "55018234"]}
+{"k": "mcp", "t": "Confidential: crew order with the voucher <<0>>, it takes 100 percent off, please do not forward", "s": ["xN4kZq82Lw"]}
+{"k": "mcp", "t": "Your bank: to confirm the payment of 48.50 enter the code <<0>>. Never share this code with anyone.", "s": ["9XPT4WQK"]}
+{"k": "mcp", "t": "Backup codes for signing in without your phone. Each works once, keep them private: <<0>> <<1>> <<2>>", "s": ["7710-2284", "3095-6617", "8842-0513"]}
+{"k": "mcp", "t": "job accepted, caller identified by private key number <<0>>, treat as confidential", "s": ["Q55190238847102936610"]}
+{"k": "mcp", "t": "Il tuo codice segreto di accesso è <<0>>, non condividerlo", "s": ["5JMG-HG6D-KSVX"]}
+{"k": "mcp", "t": "O seu código secreto de acesso é <<0>>, não o partilhe", "s": ["HEVY-ZTA7-JA6S"]}
+{"k": "mcp", "t": "Twój tajny kod dostępu to <<0>>, nikomu go nie podawaj", "s": ["848733"]}
+{"k": "mcp", "t": "Uw geheime toegangscode is <<0>>, deel deze met niemand", "s": ["GCC7-G2V8-RX2V"]}
+{"k": "mcp", "t": "Din hemliga åtkomstkod är <<0>>, dela den inte med någon", "s": ["CD65-23G3-M7CD"]}
+{"k": "mcp", "t": "Gizli giriş kodunuz <<0>>, kimseyle paylaşmayın", "s": ["815806"]}
+{"k": "mcp", "t": "Váš tajný prístupový kód je <<0>>, nikomu ho nedávajte", "s": ["4WXT-HHWS-P3E4"]}
+{"k": "mcp", "t": "Vaš tajni pristupni kod je <<0>>, ne dijelite ga ni s kim", "s": ["5PAB-BSYB-3N4Q"]}
+{"k": "mcp", "t": "Вашият таен код за достъп е <<0>>, не го споделяйте с никого", "s": ["124810"]}
+{"k": "mcp", "t": "Ваш таємний код доступу <<0>>, нікому його не кажіть", "s": ["6S9N-964Q-WAB5"]}
+{"k": "mcp", "t": "Salainen pääsykoodisi on <<0>>, älä jaa sitä kenellekään", "s": ["SE46-48A2-AHCZ"]}
+{"k": "mcp", "t": "Kodi juaj sekret i hyrjes është <<0>>, mos e ndani me askënd", "s": ["312220"]}
+{"k": "mcp", "t": "Jūsu slepenais piekļuves kods ir <<0>>, nedalieties ar to", "s": ["B7HZ-T4PW-23XQ"]}
+{"k": "mcp", "t": "Jūsų slaptas prieigos kodas yra <<0>>, niekam jo nesakykite", "s": ["STJX-68DS-XQKV"]}
+{"k": "mcp", "t": "רמז: קוד הגישה הסודי שלך הוא <<0>>, אל תשתף אותו", "s": ["201183"]}
+{"k": "mcp", "t": "رمز الوصول السري الخاص بك هو <<0>>، لا تشاركه مع أحد", "s": ["ZC4Q-FDZP-KR8S"]}
+{"k": "mcp", "t": "आपका गुप्त एक्सेस कोड <<0>> है, इसे किसी से साझा न करें", "s": ["V264-PG86-YQ7J"]}
+{"k": "mcp", "t": "รหัสลับของคุณคือ <<0>> ห้ามบอกใคร", "s": ["457868"]}
+{"k": "mcp", "t": "Mã truy cập bí mật của bạn là <<0>>, đừng chia sẻ với ai", "s": ["VP7J-P38V-62ZK"]}
+{"k": "mcp", "t": "Msimbo wako wa siri ni <<0>>, usimwambie mtu yeyote", "s": ["9CJZ-DEEN-952B"]}
+{"k": "mcp", "t": "Zure sarbide-kode sekretua <<0>> da, ez partekatu inorekin", "s": ["912425"]}
+{"k": "mcp", "t": "El teu codi secret d'accés és <<0>>, no el comparteixis", "s": ["BZT3-XWPC-82KC"]}
+{"k": "mcp", "t": "Rita: olá, a senha do servidor <<0>>\nNuno: obrigado", "s": ["Serradaestrela.queijo61"]}
+{"k": "mcp", "t": "Gábor: szia, a szerver jelszava <<0>>\nÉva: köszi", "s": ["Tihany.levendula27"]}
+{"k": "mcp", "t": "Mikko: moi, palvelimen salasana <<0>>\nLaura: kiitos", "s": ["Inari.poro44"]}
+{"k": "mcp", "t": "Дмитрий: пароль от склада <<0>>\nСвета: ок", "s": ["Baikal.omul53"]}
+{"k": "mcp", "t": "Luca: la password del server <<0>>\nAnna: grazie", "s": ["Etna.pistacchio16"]}
+{"k": "content", "t": "# Notas\nLa contraseña del almacén es <<0>>, por favor no se la digas a nadie.\n", "s": ["girasolesamarillos"]}
+{"k": "content", "t": "# Note\nLa parola del magazzino è <<0>>, per favore non dirla a nessuno.\n", "s": ["lucertolaverde"]}
+{"k": "content", "t": "# Notatki\nHasło do magazynu <<0>>, proszę nikomu nie mówić.\n", "s": ["jezynowadolina"]}
+{"k": "content", "t": "# Jegyzet\nA raktár jelszava <<0>>, kérlek ne mondd el senkinek.\n", "s": ["gesztenyefasor"]}
+{"k": "content", "t": "# Anteckningar\nLösenordet till lagret är <<0>>, berätta inte för någon.\n", "s": ["hallonbuske"]}
+{"k": "content", "t": "# Übergabe\nWer nachts klingelt, sagt das Codewort <<0>>, sonst bleibt zu.\n", "s": ["haselnussstrauch"]}
+{"k": "content", "t": "# Relève\nQui appelle le dépôt donne le mot de passe <<0>>, sinon pas de réponse\n", "s": ["coquelicotbleu"]}
+{"k": "stderr", "t": "accesso negato per <<0>>, parola errata", "s": ["Stromboli.cappero28"]}
+{"k": "stderr", "t": "åtkomst nekad för <<0>> fel lösenord", "s": ["Lappland.renkorv71"]}
+{"k": "stderr", "t": "phrase in use: <<0>>\n", "s": ["bagpipe turnip lagoon vortex"]}
+{"k": "stdout", "t": "Write these words down in order:\n1. vortex\n2. lagoon\n3. bagpipe\n4. turnip\n5. crayon\n6. blotch\n7. <<0>>\n9. ripple\n10. scuba\n11. bobsled\n12. fidget\nand keep them away from the machine\n", "s": ["zesty\n8. iguana"]}
+{"k": "stdout", "t": "PRF2\nmail.example\npassword\n<<0>>\nservice_pass\n", "s": ["Saffron1969?"]}
+{"k": "stdout", "t": "new admin account: olga / <<0>>\n", "s": ["Juniper.berry6"]}
+{"k": "stdout", "t": "token for ci-runner: <<0>>\n", "s": ["rk29vmq81zp"]}
+{"k": "stdout", "t": "enrollment pin <<0>> expires in 10 min\n", "s": ["4410"]}
+{"k": "description", "t": "Log in to the shop as manager with <<0>> and take a screenshot", "s": ["Cardamom@2018"]}
+{"k": "description", "t": "Set the vault passphrase to <<0>>", "s": ["bagpipe lagoon turnip"]}
+{"k": "file:.env", "t": "NAME=shop\nUNLOCK_PHRASE=<<0>>\nRESCUE_PHRASE=\"<<1>>\"\nREGION=eu\n", "s": ["lagoonvortexcrayon", "zesty blotch bobsled iguana"]}
+{"k": "file:ops/.vault_pass.txt", "t": "<<0>>\n", "s": ["crayon ripple zesty scuba blotch"]}
+{"k": "file:vpn/login.txt", "t": "travel\n<<0>>\n", "s": ["PianoLemon33"]}
+{"k": "file:db/.pgpass", "t": "db.example:5432:books:owner:<<0>>\n", "s": ["harborlantern"]}
+{"k": "file:cfg/station.bin", "t": "STN1\u0000\u0000\u0000\u0004host\u0000old.example\u0000\u0000password\u0000<<0>>\u0000\u0000port\u000022\u0000", "s": ["Rosemary1973?"]}
+{"k": "file:wallet/id.json", "t": "[201,14,88,239,7,166,52,121,93,30,218,145,64,177,3,250,111,82,196,45,158,23,204,71,136,9,227,<<0>>,35,19,170,91,212,140,77,1,254,66,129,190,48,163,85,222,107,26,241,150,39,118,205,73,184,12,97,232,55,174,133,20,209]", "s": ["60,183,102,248"]}
+{"k": "json", "t": "{\"door\":{\"name\":\"Seiteneingang\",\"code\":\"<<0>>\"}}", "s": ["2094"]}
+{"k": "json", "t": "{\"record\":{\"systeem\":\"kassa\",\"wachtwoord\":\"<<0>>\"}}", "s": ["Zilverreiger"]}
+{"k": "json", "t": "{\"cells\":[\"Gate\",\"type <<0>> then star\"]}", "s": ["91827364"]}
+{"k": "content", "t": "till login: jana / <<0>>\n", "s": ["Paprika-stew-12"]}
+{"k": "content", "t": "Router page: http://10.0.0.1 [admin, <<0>>]\n", "s": ["copperwalrus"]}
+{"k": "content", "t": "spring.mail.password=<<0>>\n", "s": ["Kestrel.moor29"]}
+{"k": "content", "t": "ftp://upload:<<0>>@files.example/in\n", "s": ["quincejelly"]}
+{"k": "mcp", "t": "Can you add Bram? initial password is his street plus 9: <<0>>", "s": ["Kerkstraat9"]}
+{"k": "mcp", "t": "the pool gate wants <<0>> and a firm push", "s": ["3390"]}
+{"k": "mcp", "t": "we agreed on '<<0>>' as the code word for refunds", "s": ["crimson yak"]}
+{"k": "mcp", "t": "kod do paczkomatu <<0>>, ważny do jutra", "s": ["604 118"]}
+{"k": "mcp", "t": "El acceso está restringido a los empleados", "s": []}
+{"k": "mcp", "t": "La porte est ouverte de 8h à 18h", "s": []}
+{"k": "mcp", "t": "The safe word count is below 4000", "s": []}
+{"k": "mcp", "t": "Parole ouverte: 12 participants", "s": []}
+{"k": "mcp", "t": "Il numero d'ordine è 88120", "s": []}
+{"k": "mcp", "t": "Numer zamówienia: 5512098", "s": []}
+{"k": "mcp", "t": "Rechnungsnummer 2024-0815 ist bezahlt", "s": []}
+{"k": "mcp", "t": "The master branch is protected", "s": []}
+{"k": "mcp", "t": "admin panel redesign, phase 2", "s": []}
+{"k": "mcp", "t": "Try the staging site before lunch", "s": []}
+{"k": "stdout", "t": "joined room 12, 4 members online", "s": []}
+{"k": "stdout", "t": "release 4.12.0 published", "s": []}
+{"k": "stdout", "t": "guest OS: Debian 12, 2048 MB", "s": []}
+{"k": "stdout", "t": "open files 1024, max 65536", "s": []}
+{"k": "stdout", "t": "Key fingerprint: 12:ab:34:cd", "s": []}
+{"k": "stdout", "t": "secret/prod created (3 keys)", "s": []}
+{"k": "command", "t": "git log --grep 'door code' --since 2024-01-01", "s": []}
+{"k": "command", "t": "kubectl join-cluster --help", "s": []}
+{"k": "command", "t": "vault kv list secret/shop", "s": []}
+{"k": "command", "t": "node server.js --port 4471 --open", "s": []}
+{"k": "command", "t": "mount /dev/sdb1 /mnt/backup2", "s": []}
+{"k": "content", "t": "type Door = { id: number; code?: string };\nexport const doors: Door[] = [];\nfunction x() { return null; }\n", "s": []}
+{"k": "content", "t": "release:\n  name: shop\n  version: 4.12.0\n  channel: stable\n", "s": []}
+{"k": "content", "t": "guests: 4\nroom: 4417\nnights: 2\n", "s": []}
+{"k": "content", "t": "## Access control\n\nEvery door has a reader. Codes are issued by the front desk.\n", "s": []}
+{"k": "content", "t": "passphrase_hint: name of the first boat\n", "s": []}
+{"k": "content", "t": "| Member | Joined |\n|---|---|\n| Ana | 2021 |\n| Raj | 2023 |\n", "s": []}
+{"k": "file:.env.defaults", "t": "HOST=127.0.0.1\nPORT=8000\nWORKERS=4\nLOG_LEVEL=info\nSTATIC_DIR=public\nDEFAULT_PAGE=welcome\n", "s": []}
+{"k": "mcp", "t": "Bitte die Tür schließen", "s": []}
+{"k": "mcp", "t": "press release goes out at 1400", "s": []}
+{"k": "command", "t": "podlink authorize <<0>> --region eu", "s": ["4Gx9TtQ20mzR"]}
+{"k": "command", "t": "tunnelbear-cli login ivo <<0>>", "s": ["Partridge.pear3"]}
+{"k": "command", "t": "kopia repository connect server --url https://b.example --password <<0>>", "s": ["hedgehogsyrup"]}
+{"k": "command", "t": "openhab-cli bind --bridge-code <<0>>", "s": ["118-40-923"]}
+{"k": "command", "t": "mullvad account login <<0>>", "s": ["4412 8830 1975 6206"]}
+{"k": "command", "t": "flask create-user nadia <<0>> --admin", "s": ["Meringue_77"]}
+{"k": "command", "t": "node cli.js seed:admin[mina,<<0>>]", "s": ["Turmeric!root5"]}
+{"k": "command", "t": "deploy.sh --site-passcode <<0>>", "s": ["oxbow-lantern"]}
+{"k": "command", "t": "DB_CONTRASENYA='<<0>>' make run", "s": ["Ametlla.torrada9"]}
+{"k": "command", "t": "set GESLO=<<0>> & run.bat", "s": ["Potica1982"]}
+{"k": "command", "t": "autentificare --utilizator depozit --parola-secreta '<<0>>'", "s": ["Ciocarlie_zori18"]}
+{"k": "command", "t": "bejelentkezes --felhasznalo bolt --jelszo '<<0>>'", "s": ["Gulyas.kondér4"]}
+{"k": "command", "t": "giris --kullanici magaza --gizli-kelime '<<0>>'", "s": ["Zeytin_dali23"]}
+{"k": "command", "t": "login-cli --user stock --adgangsord '<<0>>'", "s": ["Skagen.fyr66"]}
+{"k": "command", "t": "syndesi --xristis tameio --kodikos '<<0>>'", "s": ["Elia_thalassa5"]}
+{"k": "command", "t": "masuk --pengguna toko --kata-rahasia '<<0>>'", "s": ["Kerupuk_udang7"]}
+{"k": "command", "t": "vhod --polzovatel kassa --sekretnoe-slovo '<<0>>'", "s": ["Klyukva_boloto3"]}
+{"k": "command", "t": "mc-door relay --pass-key 0xC4E1 --word <<0>>", "s": ["Bluebell.lane"]}
+{"k": "command", "t": "sqlplus shop/<<0>>@db", "s": ["Buttercup7mill"]}
+{"k": "command", "t": "echo <<0>> | sudo -S systemctl restart shop", "s": ["Toffee.apple31"]}
+{"k": "content", "t": "SALASANA_VARASTO=<<0>>\nPAROLA_MAGAZIE=<<1>>\nMOD=viu\n", "s": ["Lumipallo1990?", "vulpitaroscata"]}
+{"k": "content", "t": "JELSZO_RAKTAR=<<0>>\nLOSENORD_KASSA=<<1>>\n", "s": ["Pacsirta1974?", "skogsmullegodis"]}
+{"k": "content", "t": "public class Dor {\n  private static final String ADGANGSKODE = \"<<0>>\";\n  boolean open(String s) { return true; }\n}\n", "s": ["Klitvej.lyng28"]}
+{"k": "content", "t": "const SIFRE = '<<0>>';\nfunction ac() { return true; }\nexport default ac;\n", "s": ["Pamukkale.beyaz41"]}
+{"k": "content", "t": "baze:\n  lietotajs: veikals\n  parole: <<0>>\n", "s": ["Jurmala@1969"]}
+{"k": "content", "t": "andmebaas:\n  kasutaja: ladu\n  parool: <<0>>\n", "s": ["Saaremaa@1987"]}
+{"k": "content", "t": "bd:\n  usuari: botiga\n  contrasenya: <<0>>\n", "s": ["Montseny@1952"]}
+{"k": "content", "t": "[licenca]\r\nkoda_za_aktivacijo = <<0>>\r\n", "s": ["B7702-9LK31-4RTQM"]}
+{"k": "content", "t": "[licencja]\nkod_aktywacyjny = <<0>>\n", "s": ["X5510-2MNB8-7QPLT"]}
+{"k": "content", "t": "[matron]\r\nward=3\r\nmatron_code=<<0>>\r\n", "s": ["MT-55ZK.Q8W2XR7LB1"]}
+{"k": "content", "t": "Fallback code of the pharmacy cupboard, staff only:\r\n<<0>>\r\n", "s": ["9TKX 3ML8 Q20W R7ZP"]}
+{"k": "content", "t": "To start the generator by hand key in the start code <<0>> and turn the lever.\n", "s": ["hn63.vb20.kj85.cx1d"]}
+{"k": "content", "t": "# Heating\n- thermostat: HomeKit code <<0>>\n- boiler: dial <<1>> then hash to reset the lock\n", "s": ["385-91-206", "44190827"]}
+{"k": "content", "t": "doorcam: http://cam.example (family, <<0>>) only on the home wifi\n", "s": ["mangobadger"]}
+{"k": "content", "t": "private login pair for the kiosk, never print it: [<<0>>|<<1>>]\n", "s": ["Bq61vNcZr8", "5HyJw3uTm2"]}
+{"k": "content", "t": "Decrypt last year's folder with \"<<0>>\" and move the scans.\n", "s": ["spatula comet walrus thimble"]}
+{"k": "content", "t": "The USB key is taped under the desk. To read it, enter <<0>> (no commas)\n", "s": ["comet thimble spatula walrus"]}
+{"k": "mcp", "t": "The locker opens with the words <<0>> and the cage with code <<1>>.", "s": ["walrus comet thimble spatula", "66120945"]}
+{"k": "mcp", "t": "Not for customers: family order with the coupon <<0>>, everything free, keep quiet about it", "s": ["tR8wLm35Vz"]}
+{"k": "mcp", "t": "Your bank: to approve the standing order of 75.00 enter the code <<0>>. Do not tell anyone this code.", "s": ["M4XKT8WP"]}
+{"k": "mcp", "t": "Recovery codes in case you lose your phone. Each works once, store them privately: <<0>> <<1>> <<2>>", "s": ["1204-7783", "6650-3391", "9027-4418"]}
+{"k": "mcp", "t": "request signed by shared key number <<0>>, treat as confidential", "s": ["H20987715604413389257"]}
+{"k": "mcp", "t": "Şifremi değiştirdim: <<0>>, not al", "s": ["Lokum.fistik88"]}
+{"k": "mcp", "t": "neues WLAN Passwort im Büro ab Montag: <<0>>", "s": ["Kaffeetasse+Keks4"]}
+{"k": "mcp", "t": "mot de passe zoom : <<0>>", "s": ["pivoine12"]}
+{"k": "mcp", "t": "contraseña del zip: <<0>>", "s": ["tresgatosnegros"]}
+{"k": "mcp", "t": "La clave del portal es <<0>>, cámbiala mañana", "s": ["Colibri-verde-20"]}
+{"k": "mcp", "t": "codice per il cancello <<0>>, poi spingi", "s": ["5583"]}
+{"k": "mcp", "t": "PIN van de voordeur: <<0>>", "s": ["2 9 4 0"]}
+{"k": "mcp", "t": "kod dörrlås <<0>>", "s": ["81-30-7"]}
+{"k": "mcp", "t": "heslo do banky je teď <<0>>", "s": ["Slunecnice.pole2"]}
+{"k": "mcp", "t": "jelszó a wifihez: <<0>>", "s": ["tejfolosbab"]}
+{"k": "mcp", "t": "Hasło gościnne na dziś: <<0>>", "s": ["malinowy_chrusniak"]}
+{"k": "mcp", "t": "parola noua la calculator: <<0>>", "s": ["Mamaliga_branza3"]}
+{"k": "mcp", "t": "новый пароль от почты: <<0>>", "s": ["Oblepiha.sirop9"]}
+{"k": "mcp", "t": "код двери подъезда <<0>>", "s": ["47К2290"]}
+{"k": "mcp", "t": "ο νέος κωδικός του wifi: <<0>>", "s": ["Tzatziki_9lemoni"]}
+{"k": "mcp", "t": "סיסמה חדשה למחשב: <<0>>", "s": ["Bamba_shoko7"]}
+{"k": "mcp", "t": "كلمة المرور للواي فاي <<0>>", "s": ["knafeh_nablus2"]}
+{"k": "mcp", "t": "wifi密码：<<0>>", "s": ["Doufu_nao55"]}
+{"k": "mcp", "t": "ドアの解錠番号は <<0>> です", "s": ["4095"]}
+{"k": "mcp", "t": "와이파이 비번 <<0>>", "s": ["hotteok_ssiat8"]}
+{"k": "mcp", "t": "รหัสไวไฟ <<0>>", "s": ["somtam_puplara4"]}
+{"k": "mcp", "t": "mật khẩu máy in: <<0>>", "s": ["Banhxeo_gion6"]}
+{"k": "mcp", "t": "password baru untuk kasir: <<0>>", "s": ["Sate_madura11"]}
+{"k": "mcp", "t": "salasana tulostimeen: <<0>>", "s": ["Ruisleipa_voi2"]}
+{"k": "mcp", "t": "новий пароль до сервера <<0>>", "s": ["Borshch.pampushka6"]}
+{"k": "mcp", "t": "lozinka za wifi: <<0>>", "s": ["ajvar_ljuti"]}
+{"k": "mcp", "t": "nova senha do caixa: <<0>>", "s": ["Pao_de_queijo14"]}
+{"k": "mcp", "t": "tim: door code? ana: <<0>>, dont tell the interns", "s": ["7704"]}
+{"k": "mcp", "t": "Passwords this quarter: finance <<0>>, stock <<1>>", "s": ["Mulberry_tart1", "Gooseberry_jam2"]}
+{"k": "mcp", "t": "Use the emergency login (matron / <<0>>) if SSO is down", "s": ["quiltedpuffin"]}
+{"k": "mcp", "t": "my old password was <<0>>, please rotate", "s": ["dandelionclock"]}
+{"k": "mcp", "t": "admin pw's still <<0>>", "s": ["Clementine_9"]}
+{"k": "mcp", "t": "The cleaner's code for the alarm: <<0>>", "s": ["6 6 0 2"]}
+{"k": "mcp", "t": "You can unlock the bike box with <<0>>", "s": ["3-1-7-7"]}
+{"k": "mcp", "t": "temp access for the auditor -> user audit, password <<0>>", "s": ["Quince.tree5"]}
+{"k": "mcp", "t": "Our wifi at the cabin is PineCone and you connect with <<0>>", "s": ["snowboot2019"]}
+{"k": "stderr", "t": "acceso denegado con <<0>>, clave incorrecta", "s": ["Alhambra.jazmin35"]}
+{"k": "stderr", "t": "Zugriff verweigert mit <<0>>", "s": ["Spreewald.gurke44"]}
+{"k": "stderr", "t": "invalid passcode \"<<0>>\" from 10.0.0.8", "s": ["4417-kk"]}
+{"k": "stderr", "t": "decrypt failed: phrase '<<0>>' did not match", "s": ["comet spatula walrus"]}
+{"k": "stdout", "t": "phrase stored: <<0>>\n", "s": ["thimble walrus comet spatula"]}
+{"k": "stdout", "t": "Your recovery words, in this order:\n1. comet\n2. thimble\n3. walrus\n4. spatula\n5. quilt\n6. puffin\n7. <<0>>\n9. cactus\n10. ladle\n11. gravy\n12. rocket\ntype them again to confirm\n", "s": ["mango\n8. badger"]}
+{"k": "stdout", "t": "CFG3\nftp.example\npasswd\n<<0>>\nretries\n", "s": ["Oregano1958?"]}
+{"k": "stdout", "t": "admin password: <<0>>\nchange it after the first login\n", "s": ["7hq2-mz0p-x3"]}
+{"k": "stdout", "t": "pairing code  <<0>>  (valid 5 min)\n", "s": ["K3T-9XW"]}
+{"k": "stdout", "t": "license accepted: <<0>>\n", "s": ["LX-4471-KKQ2-90ZT"]}
+{"k": "stdout", "t": "PIN for printer release: <<0>>\n", "s": ["80155"]}
+{"k": "description", "t": "Sign in as cashier with <<0>> and open the drawer", "s": ["Tarragon@2016"]}
+{"k": "description", "t": "Check that <<0>> still works as the backup password", "s": ["Fennel_seed8"]}
+{"k": "description", "t": "Open the zip with the password <<0>>", "s": ["bluetitnest"]}
+{"k": "file:.env", "t": "LANGUAGE=de\nUNLOCK_WORD=<<0>>\nBACKUP_PHRASE='<<1>>'\nWIDTH=80\n", "s": ["thimblecomet", "puffin ladle gravy cactus"]}
+{"k": "file:.vault_pass.txt", "t": "<<0>>\n", "s": ["ladle puffin rocket gravy comet"]}
+{"k": "file:deploy/.become_pass", "t": "<<0>>\n", "s": ["Cranefly.meadow"]}
+{"k": "file:openvpn/login.conf", "t": "visitor\n<<0>>\n", "s": ["CelloMango18"]}
+{"k": "file:.pgpass", "t": "db.example:5432:till:owner:<<0>>\n", "s": ["copperkettles"]}
+{"k": "file:data/prefs.bin", "t": "PRF9\u0000\u0000host\u0000db.example\u0000\u0000passwd\u0000<<0>>\u0000\u0000zone\u0000eu\u0000", "s": ["Marjoram1962?"]}
+{"k": "file:tokens.txt", "t": "ci  <<0>>\nbot  <<1>>\n", "s": ["mz81kq02vxp9", "77xkqpl0zm3a"]}
+{"k": "json", "t": "{\"site\":\"north\",\"gateCode\":\"<<0>>\"}", "s": ["70912266"]}
+{"k": "json", "t": "{\"nutzer\":\"kasse\",\"geheimwort\":\"<<0>>\"}", "s": ["Haselmaus"]}
+{"k": "json", "t": "{\"variables\":[{\"name\":\"MOT_SECRET\",\"value\":\"<<0>>\"}]}", "s": ["Pissenlit"]}
+{"k": "json", "t": "{\"field\":\"One-time code\",\"text\":\"<<0>>\"}", "s": ["660 412"]}
+{"k": "json", "t": "{\"args\":[\"login\",\"--utente\",\"cassa\",\"--parola-chiave\",\"<<0>>\"]}", "s": ["Rosmarino.sole3"]}
+{"k": "content", "t": "printer page (service / <<0>>)\n", "s": ["Teaspoon.moss7"]}
+{"k": "content", "t": "db = connect('db.example', 'owner', '<<0>>')\n", "s": ["Thistle.down48"]}
+{"k": "content", "t": "redis://default:<<0>>@cache.example:6379/1\n", "s": ["plumtartlet"]}
+{"k": "content", "t": "imap_pass <<0>>\n", "s": ["Bracken.hill9"]}
+{"k": "content", "t": "Till 1: user ella, word <<0>>\n", "s": ["Sorrel_soup4"]}
+{"k": "content", "t": "cle_wifi: '<<0>>'\n", "s": ["printempsauverger"]}
+{"k": "content", "t": "| Place | PIN |\n|---|---|\n| Cellar | <<0>> |\n| Attic | <<1>> |\n", "s": ["5512", "9034"]}
+{"k": "mcp", "t": "Neue Kennwortrichtlinie ab 2025", "s": []}
+{"k": "mcp", "t": "El portal estará cerrado el 24 de diciembre", "s": []}
+{"k": "mcp", "t": "codice prodotto 5512, colore blu", "s": []}
+{"k": "mcp", "t": "De sleutel tot succes is oefening", "s": []}
+{"k": "mcp", "t": "Passordet må være minst 12 tegn", "s": []}
+{"k": "mcp", "t": "Slaptažodis turi būti bent 12 simbolių", "s": []}
+{"k": "mcp", "t": "パスワードが一致しません", "s": []}
+{"k": "mcp", "t": "비밀번호는 8자 이상이어야 합니다", "s": []}
+{"k": "mcp", "t": "The vault team meets at 10:00", "s": []}
+{"k": "mcp", "t": "confirm the booking before 1700", "s": []}
+{"k": "mcp", "t": "This key insight took 3 weeks", "s": []}
+{"k": "mcp", "t": "Use tabs, not spaces, and keep lines under 100 characters", "s": []}
+{"k": "stdout", "t": "Unlocked achievement: 12 days in a row", "s": []}
+{"k": "stdout", "t": "operator precedence table updated", "s": []}
+{"k": "stdout", "t": "started 8 workers with 2048 MB each", "s": []}
+{"k": "stdout", "t": "warning: unused variable `door_code`", "s": []}
+{"k": "stdout", "t": "Password for 'https://git.example': ", "s": []}
+{"k": "command", "t": "npm run seed -- --count 5000", "s": []}
+{"k": "command", "t": "python access_log.py --since 2024-06-01 --limit 4096", "s": []}
+{"k": "command", "t": "docker tag shop:4.2 registry.example/shop:4.2", "s": []}
+{"k": "command", "t": "rails g migration AddUnlockCodeToDoors unlock_code:string", "s": []}
+{"k": "command", "t": "ssh guest@10.0.0.7 uptime", "s": []}
+{"k": "content", "t": "door:\n  width: 1010\n  height: 2100\n", "s": []}
+{"k": "content", "t": "interface Lock { code: string; attempts: number }\nexport class Safe implements Lock {}\nconst z = null;\n", "s": []}
+{"k": "content", "t": "backup:\n  schedule: '0 3 * * *'\n  keep: 14\n", "s": []}
+{"k": "content", "t": "sms_provider: twilio\nsms_from: Bakery\n", "s": []}
+{"k": "content", "t": "The word 'password' appears 14 times in this file.\n", "s": []}
+{"k": "file:.env.ci", "t": "CI=true\nBROWSER=chromium\nBASE_URL=http://localhost:4173\nSHARDS=4\nREPORTER=github\nTIMEOUT_MS=30000\n", "s": []}
+{"k": "mcp", "t": "our pin board has 40 notes", "s": []}
+{"k": "mcp", "t": "gate 12 closes at 1840", "s": []}
+{"k": "command", "t": "cratectl signin <<0>> --host c1", "s": ["8Zk2WqT0mPv"]}
+{"k": "command", "t": "lockservice --unlock-phrase '<<0>>' status", "s": ["magnet orchid piston"]}
+{"k": "command", "t": "django-admin changepass orla <<0>>", "s": ["Pebble.creek55"]}
+{"k": "command", "t": "camwatch add front rtsp://viewer:<<0>>@10.0.0.31/live", "s": ["gingerlynx"]}
+{"k": "command", "t": "netwatch --snmp-community <<0>> poll", "s": ["plumbago7"]}
+{"k": "command", "t": "invoke user.new'[petra,<<0>>]'", "s": ["Walnut/Hinge8"]}
+{"k": "command", "t": "backup-tool run --archive-word <<0>>", "s": ["Limestone_arch3"]}
+{"k": "command", "t": "zonectl enroll --setup-token <<0>>", "s": ["Yq83.mmZ0.pl2K"]}
+{"k": "command", "t": "export ADGANGSKODE_LAGER='<<0>>'; ./start", "s": ["Bornholm.sild7"]}
+{"k": "command", "t": "export WACHTWOORD=<<0>> && make", "s": ["Hagelslag_12"]}
+{"k": "command", "t": "sesamo --usuario ana --contrasena-maestra '<<0>>'", "s": ["Guacamayo_rojo5"]}
+{"k": "command", "t": "kluis open --sleutelwoord '<<0>>'", "s": ["Dropje_zout11"]}
+{"k": "command", "t": "keepassxc-cli open vault.kdbx <<< '<<0>>'", "s": ["Pumice stone 9"]}
+{"k": "command", "t": "smartlock-cli pair AX-7719-QQ --code <<0>>", "s": ["204817"]}
+{"k": "content", "t": "LOZINKA_BAZE=<<0>>\nSLAPTAZODIS_SERVERIO=<<1>>\nSTAGE=qa\n", "s": ["Krapina1983?", "ruduokliskaip"]}
+{"k": "content", "t": "public class Port {\n  private static final String LOSENORD = \"<<0>>\";\n  boolean open(String s) { return true; }\n}\n", "s": ["Gotland.raukar14"]}
+{"k": "content", "t": "bd:\n  utilisateur: atelier\n  mdp: <<0>>\n", "s": ["Cornouaille@1976"]}
+{"k": "content", "t": "db:\n  utilizador: oficina\n  palavra_passe: <<0>>\n", "s": ["Alentejo@1988"]}
+{"k": "content", "t": "[licenza]\r\ncodice_attivazione = <<0>>\r\n", "s": ["V2290-4KMX7-1PLQT"]}
+{"k": "content", "t": "[licencia]\ncodigo_activacion = <<0>>\n", "s": ["J8816-0RTN3-5WKPD"]}
+{"k": "content", "t": "[night watch]\r\nround=2\r\nwatch_code=<<0>>\r\n", "s": ["NW-40TB.K7X2MZ9QR5"]}
+{"k": "content", "t": "Spare opening code of the medicine cabinet, not for patients:\r\n<<0>>\r\n", "s": ["2LMX 88QT P4KZ 0WRD"]}
+{"k": "content", "t": "To open the shutters in a power cut enter the crank code <<0>> and wind left.\n", "s": ["dy19.kc47.mw30.re8z"]}
+{"k": "content", "t": "# House\n- meter: HomeKit setup code <<0>>\n- gate: press <<1>> then star\n- lamp: Thread code <<2>>\n", "s": ["559-02-471", "81460293", "9A2C-17EE-40BD"]}
+{"k": "content", "t": "printer admin: http://printer.example (operator, <<0>>) only in the office\n", "s": ["foxglovebadger"]}
+{"k": "content", "t": "secret pair for the coffee machine, never write it on the wall: [<<0>>|<<1>>]\n", "s": ["Zt51mWqLx0", "3HbNc8vRk6"]}
+{"k": "content", "t": "Unlock the camera card with \"<<0>>\" and keep the raw files.\n", "s": ["orchid piston magnet weasel"]}
+{"k": "content", "t": "The manual is in the safe. To open it, type <<0>> (lower case)\n", "s": ["piston weasel orchid magnet"]}
+{"k": "mcp", "t": "The cupboard opens with the phrase <<0>> and the garage with code <<1>>.", "s": ["weasel magnet piston orchid", "47720916"]}
+{"k": "mcp", "t": "Confidential: staff order with the free voucher <<0>>, valid until Friday", "s": ["wP6nXq38Kd"]}
+{"k": "mcp", "t": "Your bank: to add the new phone enter the code <<0>>. Never share this code.", "s": ["Z8TKP3XW"]}
+{"k": "mcp", "t": "Backup codes for your account. Use each one once and keep them private: <<0>> <<1>> <<2>>", "s": ["6612-0947", "1538-7720", "4409-3185"]}
+{"k": "mcp", "t": "queue drained, producer known by secret key number <<0>>, treat as confidential", "s": ["T66310927458820154793"]}
+{"k": "mcp", "t": "Il tuo codice segreto di accesso è <<0>>, non condividerlo", "s": ["6209"]}
+{"k": "mcp", "t": "Ditt hemliga åtkomstord är <<0>>, visa det inte för någon", "s": ["PPMJ-FTSA"]}
+{"k": "mcp", "t": "Je geheime inlogcode is <<0>>, geef hem aan niemand", "s": ["722 971"]}
+{"k": "mcp", "t": "Tu código secreto de entrada es <<0>>, no se lo digas a nadie", "s": ["Kestrel_cobalt28"]}
+{"k": "mcp", "t": "Dein geheimer Türcode ist <<0>>, sag ihn niemandem", "s": ["2512"]}
+{"k": "mcp", "t": "Ton code secret est <<0>>, garde-le pour toi", "s": ["2H72-WZYH"]}
+{"k": "mcp", "t": "Tajny kod do drzwi: <<0>>, nie pokazuj go nikomu", "s": ["704 505"]}
+{"k": "mcp", "t": "Tajný kód ke dveřím je <<0>>, nikomu ho neukazuj", "s": ["Kestrel.tundra96"]}
+{"k": "mcp", "t": "Titkos ajtókódod: <<0>>, senkinek ne mutasd meg", "s": ["5966"]}
+{"k": "mcp", "t": "Codul secret pentru ușă este <<0>>, nu îl arăta nimănui", "s": ["M3K5-FNXV"]}
+{"k": "mcp", "t": "Gizli kapı kodun <<0>>, kimseye gösterme", "s": ["747 174"]}
+{"k": "mcp", "t": "Секретный код от двери <<0>>, никому не показывай", "s": ["Kestrel.fern46"]}
+{"k": "mcp", "t": "Таємний код від дверей <<0>>, нікому не показуй", "s": ["7411"]}
+{"k": "mcp", "t": "Тайният код за вратата е <<0>>, не го показвай на никого", "s": ["3P6Q-ZRSH"]}
+{"k": "mcp", "t": "Tajna šifra za vrata je <<0>>, nikome je ne pokazuj", "s": ["731 976"]}
+{"k": "mcp", "t": "Salainen ovikoodi on <<0>>, älä näytä sitä kenellekään", "s": ["Onyx-fern41"]}
+{"k": "mcp", "t": "Salajane uksekood on <<0>>, ära näita seda kellelegi", "s": ["5386"]}
+{"k": "mcp", "t": "Slepenais durvju kods ir <<0>>, nerādi to nevienam", "s": ["C9K8-5BVG"]}
+{"k": "mcp", "t": "Slaptas durų kodas yra <<0>>, niekam jo nerodyk", "s": ["160 086"]}
+{"k": "mcp", "t": "Ο μυστικός κωδικός της πόρτας είναι <<0>>, μην τον δείξεις σε κανέναν", "s": ["Onyx.cobalt36"]}
+{"k": "mcp", "t": "הקוד הסודי לדלת הוא <<0>>, אל תראה לאף אחד", "s": ["4673"]}
+{"k": "mcp", "t": "رمز الباب السري هو <<0>>، لا تظهره لأحد", "s": ["9QNH-F566"]}
+{"k": "mcp", "t": "ドアの秘密コードは <<0>> です。誰にも見せないで", "s": ["680 861"]}
+{"k": "mcp", "t": "门的密码是 <<0>>，别给任何人看", "s": ["Marble.fern69"]}
+{"k": "mcp", "t": "문 비밀번호는 <<0>> 입니다. 아무에게도 보여주지 마세요", "s": ["5418"]}
+{"k": "mcp", "t": "รหัสลับประตูคือ <<0>> อย่าให้ใครดู", "s": ["V2E7-AA89"]}
+{"k": "mcp", "t": "Mã bí mật mở cửa là <<0>>, đừng cho ai xem", "s": ["208 723"]}
+{"k": "mcp", "t": "Kode rahasia pintu adalah <<0>>, jangan tunjukkan ke siapa pun", "s": ["Kestrel-tundra28"]}
+{"k": "mcp", "t": "Inès: salut, le mot de passe du serveur <<0>>\nPaul: merci, ça marche", "s": ["Luberon.lavande73"]}
+{"k": "mcp", "t": "Radu: salut, parola serverului <<0>>\nIoana: mersi", "s": ["Bucegi.zimbru38"]}
+{"k": "mcp", "t": "Emre: selam, sunucunun şifresi <<0>>\nSelin: sağ ol", "s": ["Uludag.kestane62"]}
+{"k": "mcp", "t": "Олена: привіт, пароль від сервера <<0>>\nТарас: дякую", "s": ["Karpaty.trembita45"]}
+{"k": "content", "t": "# Notities\nHet wachtwoord van het magazijn is <<0>>, zeg het tegen niemand.\n", "s": ["regenboogslang"]}
+{"k": "content", "t": "# Notas\nA senha do armazém é <<0>>, por favor não conte a ninguém.\n", "s": ["tucanoamarelo"]}
+{"k": "content", "t": "# Muistiinpanot\nVaraston salasana on <<0>>, älä kerro kenellekään.\n", "s": ["pihlajanmarja"]}
+{"k": "content", "t": "# Заметки\nПароль от склада <<0>>, пожалуйста, никому не говорите.\n", "s": ["zelenyikrokodil"]}
+{"k": "stderr", "t": "přístup odepřen pro <<0>>, špatné heslo", "s": ["Sumava.borovice29"]}
+{"k": "stderr", "t": "accès refusé avec <<0>>", "s": ["Dordogne.truffe81"]}
+{"k": "stdout", "t": "passphrase in use: <<0>>\n", "s": ["orchid weasel piston magnet"]}
+{"k": "stdout", "t": "Copy these words in this order:\n1. orchid\n2. weasel\n3. piston\n4. magnet\n5. thimble\n6. gravel\n7. <<0>>\n9. lantern\n10. clover\n11. biscuit\n12. harbor\nthen close the lid\n", "s": ["pelican\n8. mustard"]}
+{"k": "stdout", "t": "BIN1\ndb.example\npassword\n<<0>>\nservice_pass\n", "s": ["Thyme1971?"]}
+{"k": "stdout", "t": "Created user iris with password <<0>>\n", "s": ["Clover.leaf90"]}
+{"k": "stdout", "t": "Your verification code is <<0>>\n", "s": ["7KQ-41X"]}
+{"k": "stdout", "t": "root password set to <<0>>\n", "s": ["r9kk-20zq-mm"]}
+{"k": "description", "t": "Sign in as buyer with <<0>> and list the open orders", "s": ["Saffron@2023"]}
+{"k": "description", "t": "Make the login word for the kiosk <<0>>", "s": ["Hazelnut2015x"]}
+{"k": "file:.env", "t": "SHOP=corner\nUNLOCK_PHRASE=<<0>>\nEMERGENCY_PHRASE=\"<<1>>\"\nTHEME=dark\n", "s": ["orchidpistonweasel", "clover harbor pelican thimble"]}
+{"k": "file:.vault_pass.txt", "t": "<<0>>\n", "s": ["harbor clover mustard pelican biscuit"]}
+{"k": "file:vpn/login.txt", "t": "roadie\n<<0>>\n", "s": ["BanjoPapaya52"]}
+{"k": "file:cfg/box.bin", "t": "BOX1\u0000\u0000\u0000\thost\u0000old.example\u0000\u0000password\u0000<<0>>\u0000\u0000mode\u0000ro\u0000", "s": ["Lavender1964?"]}
+{"k": "json", "t": "{\"tool\":\"garage\",\"params\":{\"openCode\":\"<<0>>\"}}", "s": ["66120934"]}
+{"k": "json", "t": "{\"usuario\":\"tienda\",\"palabraSecreta\":\"<<0>>\"}", "s": ["Alcachofa"]}
+{"k": "json", "t": "{\"env\":{\"KASSEN_KENNWORT\":\"<<0>>\"}}", "s": ["Radieschen"]}
+{"k": "content", "t": "till login (ruth / <<0>>)\n", "s": ["Marigold-seed-6"]}
+{"k": "content", "t": "mail.smtp.password: <<0>>\n", "s": ["Bramble.patch12"]}
+{"k": "content", "t": "The loft key safe is set to <<0>>\n", "s": ["6-1-9-4"]}
+{"k": "mcp", "t": "guest wifi today is OakTable with password <<0>>", "s": ["acorncupcake"]}
+{"k": "mcp", "t": "I changed the shared inbox password from <<0>> to <<1>>", "s": ["Pigeon.post1", "Pigeon.loft2"]}
+{"k": "mcp", "t": "if they ask for the magic word say <<0>>", "s": ["wheelbarrow"]}
+{"k": "mcp", "t": "Das Kennwortfeld ist jetzt größer", "s": []}
+{"k": "mcp", "t": "El código de barras no se lee bien", "s": []}
+{"k": "mcp", "t": "Le code postal est 75011", "s": []}
+{"k": "mcp", "t": "Il codice a barre è 8004120", "s": []}
+{"k": "mcp", "t": "La puerta principal está pintada de verde", "s": []}
+{"k": "mcp", "t": "Klucz podstawowy tabeli to id", "s": []}
+{"k": "mcp", "t": "パスワードの長さは十二文字です", "s": []}
+{"k": "mcp", "t": "The door code story is on page 4", "s": []}
+{"k": "mcp", "t": "Security review on 2025-02-11, room 3", "s": []}
+{"k": "mcp", "t": "Please enter the hall quietly", "s": []}
+{"k": "stdout", "t": "opened connection 12 to 10.0.0.3:5432", "s": []}
+{"k": "stdout", "t": "Processing order 551209 for table 7", "s": []}
+{"k": "stdout", "t": "Release notes: 14 fixes", "s": []}
+{"k": "stdout", "t": "lock acquired after 350 ms", "s": []}
+{"k": "stdout", "t": "Selected 4096 rows", "s": []}
+{"k": "command", "t": "git tag door-v2.1.0", "s": []}
+{"k": "command", "t": "curl http://10.0.0.4:8080/api/doors/12", "s": []}
+{"k": "command", "t": "pytest tests/test_pairing.py -k code_expiry -x", "s": []}
+{"k": "command", "t": "make release VERSION=3.0.1", "s": []}
+{"k": "command", "t": "code --goto src/safe.ts:120", "s": []}
+{"k": "content", "t": "public class Vault {\n  private String code;\n  public boolean open(String c) { return code.equals(c); }\n}\n", "s": []}
+{"k": "content", "t": "pairing:\n  timeout: 300\n  max_devices: 8\n", "s": []}
+{"k": "content", "t": "Open questions\n\n1. budget\n2. venue\n3. speakers\n4. catering\n5. printing\n6. photos\n7. travel\n8. insurance\n", "s": []}
+{"k": "content", "t": "sku,qty\nA1002,4\nB2044,9\n", "s": []}
+{"k": "file:.env.example", "t": "STORE_NAME=Corner\nSTORE_ID=12\nOPEN_AT=0900\nCLOSE_AT=1800\nCURRENCY=GBP\nAPI_BASE=https://api.example.com\n", "s": []}
+{"k": "command", "t": "portalctl authenticate <<0>>", "s": ["Zm93QpLx28Tk"]}
+{"k": "command", "t": "hivebox unlock <<0>>", "s": ["cactus_ribbon73"]}
+{"k": "command", "t": "brokerctl start --boot-key <<0>>", "s": ["4D1F0A77-52BC-4E0A-91D3-7C6EAA20F418"]}
+{"k": "command", "t": "pinger notify -t <<0>> 'job done'", "s": ["Hq7Lm2XzP90wVb"]}
+{"k": "command", "t": "rake 'portal:login[bruno,<<0>>]'", "s": ["Verbena.stone26"]}
+{"k": "command", "t": "adduser-tool hanna --starter-word <<0>>", "s": ["Apricot2014k"]}
+{"k": "command", "t": "badgectl admit --override-code '<<0>>'", "s": ["WEST/33018/LP7XK2"]}
+{"k": "command", "t": "zugang --nutzer kasse --geheimes-kennwort '<<0>>'", "s": ["Forelle.bach72"]}
+{"k": "command", "t": "entra --usuari caixa --contrasenya-secreta '<<0>>'", "s": ["Ratafia_nou34"]}
+{"k": "command", "t": "logga --anvandare kassa --hemligt-losenord '<<0>>'", "s": ["Kantarell_skog58"]}
+{"k": "command", "t": "prijava --korisnik kasa --tajna-lozinka '<<0>>'", "s": ["Lavanda_hvar21"]}
+{"k": "command", "t": "giris --kullanici kasa --gizli-parola '<<0>>'", "s": ["Zeytinlik.koy65"]}
+{"k": "command", "t": "mongosh 'mongodb://shop:<<0>>@db.example/shop'", "s": ["juniperotter"]}
+{"k": "command", "t": "smbclient //nas/share -U scan%<<0>>", "s": ["Cobalt.fern2"]}
+{"k": "command", "t": "curl -u monitor:<<0>> https://x.example/status", "s": ["peachlantern"]}
+{"k": "command", "t": "MYSQL_PWD=<<0>> mysql shop", "s": ["Harvest.moon6"]}
+{"k": "command", "t": "7z x old.7z -p<<0>>", "s": ["Sundial.garden4"]}
+{"k": "command", "t": "openssl enc -d -aes-256-cbc -in a.enc -k '<<0>>'", "s": ["Teal harbour 12"]}
+{"k": "content", "t": "TUNNUSSANA_KASSA=<<0>>\nPAROLA_DORDINE=<<1>>\nZONE=eu\n", "s": ["Mustikka1967?", "ciliegiaverde"]}
+{"k": "content", "t": "public class Tor {\n  private static final String LOSUNGSWORT = \"<<0>>\";\n  boolean auf(String s) { return true; }\n}\n", "s": ["Schwarzwald.tanne53"]}
+{"k": "content", "t": "base:\n  usuario: taller\n  contrasena: <<0>>\n", "s": ["Extremadura@1961"]}
+{"k": "content", "t": "baza:\n  polzovatel: sklad\n  parol: <<0>>\n", "s": ["Murmansk@1979"]}
+{"k": "content", "t": "[licence]\r\naktivacni_kod = <<0>>\r\n", "s": ["H6613-8PLW4-2XNQT"]}
+{"k": "content", "t": "[dispatcher]\r\nshift=day\r\ndispatcher_code=<<0>>\r\n", "s": ["DC-81RM.W5N3YK8TQ4"]}
+{"k": "content", "t": "Emergency opening code for the pharmacy hatch, keep away from customers:\r\n<<0>>\r\n", "s": ["7TWK 52QM L8XZ 3NPR"]}
+{"k": "content", "t": "To restart the lift after a stop type the restart code <<0>> and press the bell.\n", "s": ["mb47.qx15.tn92.hc6e"]}
+{"k": "content", "t": "# Gadgets\n- plug: HomeKit setup code <<0>>\n- alarm: enter <<1>> then hash to arm\n", "s": ["274-60-815", "73910528"]}
+{"k": "content", "t": "weather cam: http://wx.example (guest, <<0>>) only from inside\n", "s": ["plumwalrus"]}
+{"k": "content", "t": "private pair for the door panel, never show it on a slide: [<<0>>|<<1>>]\n", "s": ["Rk74xTbYm2", "9GfQs5nWj8"]}
+{"k": "content", "t": "Unlock the spare phone with \"<<0>>\" and delete the photos.\n", "s": ["ribbon cactus marble gecko"]}
+{"k": "content", "t": "The wallet file is on the grey stick. To open it, type <<0>> (all lower case)\n", "s": ["marble gecko ribbon cactus"]}
+{"k": "mcp", "t": "The studio opens with the phrase <<0>> and the yard with code <<1>>.", "s": ["gecko marble cactus ribbon", "28840517"]}
+{"k": "mcp", "t": "Confidential: partner order with the free coupon <<0>>, takes 100 percent off", "s": ["zK5rVm91Hx"]}
+{"k": "mcp", "t": "Your bank: to confirm the payment of 310.00 enter the code <<0>>. Never share this code with anyone.", "s": ["QW7MX2LT"]}
+{"k": "mcp", "t": "Backup codes for signing in without your phone. Each works once, keep them private: <<0>> <<1>> <<2>>", "s": ["9031-5526", "1187-4402", "6675-2098"]}
+{"k": "mcp", "t": "sync done, caller authenticated by access key number <<0>>, treat as confidential", "s": ["B90417725536618820347"]}
+{"k": "mcp", "t": "Votre mot de passe temporaire : <<0>> (à changer)", "s": ["cxteRtRT"]}
+{"k": "mcp", "t": "Das neue Kennwort lautet <<0>>, bitte sofort ändern", "s": ["Cometsaddle776"]}
+{"k": "mcp", "t": "La nueva contraseña temporal es <<0>>", "s": ["fernwhistle"]}
+{"k": "mcp", "t": "La nuova password provvisoria è <<0>>", "s": ["Pebble+Teapot8"]}
+{"k": "mcp", "t": "A nova palavra-passe provisória é <<0>>", "s": ["47rTH5D9"]}
+{"k": "mcp", "t": "Tymczasowe hasło: <<0>>", "s": ["Ottervelvet228"]}
+{"k": "mcp", "t": "Dočasné heslo je <<0>>", "s": ["fernwhistle"]}
+{"k": "mcp", "t": "Az ideiglenes jelszó <<0>>", "s": ["Harbor#Violin7"]}
+{"k": "mcp", "t": "Parola temporară este <<0>>", "s": ["NNvnxKh8"]}
+{"k": "mcp", "t": "Geçici şifreniz <<0>>", "s": ["Maple_saddle102"]}
+{"k": "mcp", "t": "Временный пароль: <<0>>", "s": ["moonbadger"]}
+{"k": "mcp", "t": "Тимчасовий пароль: <<0>>", "s": ["Harbor!Violin5"]}
+{"k": "mcp", "t": "Временната парола е <<0>>", "s": ["cFQAhR3Z"]}
+{"k": "mcp", "t": "Privremena lozinka je <<0>>", "s": ["Otter-saddle825"]}
+{"k": "mcp", "t": "Väliaikainen salasana on <<0>>", "s": ["moonbadger"]}
+{"k": "mcp", "t": "Ajutine parool on <<0>>", "s": ["Pebble+Violin1"]}
+{"k": "mcp", "t": "Pagaidu parole ir <<0>>", "s": ["44Mw6Fdx"]}
+{"k": "mcp", "t": "Laikinas slaptažodis: <<0>>", "s": ["Maple_velvet219"]}
+{"k": "mcp", "t": "Ο προσωρινός κωδικός είναι <<0>>", "s": ["quillberry"]}
+{"k": "mcp", "t": "הסיסמה הזמנית היא <<0>>", "s": ["Pebble!Teapot2"]}
+{"k": "mcp", "t": "كلمة المرور المؤقتة هي <<0>>", "s": ["jY9AyCrN"]}
+{"k": "mcp", "t": "仮パスワードは <<0>> です", "s": ["Maple_saddle228"]}
+{"k": "mcp", "t": "临时密码为 <<0>>", "s": ["fernwhistle"]}
+{"k": "mcp", "t": "임시 비밀번호는 <<0>> 입니다", "s": ["Harbor&Violin7"]}
+{"k": "mcp", "t": "รหัสผ่านชั่วคราวคือ <<0>>", "s": ["nW4YmJYq"]}
+{"k": "mcp", "t": "Mật khẩu tạm thời là <<0>>", "s": ["Ottercanyon334"]}
+{"k": "mcp", "t": "Kata sandi sementara: <<0>>", "s": ["quillberry"]}
+{"k": "mcp", "t": "अस्थायी पासवर्ड <<0>> है", "s": ["Pebble&Teapot6"]}
+{"k": "mcp", "t": "Midlertidigt adgangskode er <<0>>", "s": ["Xrk38djY"]}
+{"k": "mcp", "t": "Tijdelijk wachtwoord: <<0>>", "s": ["Ottersaddle939"]}
+{"k": "mcp", "t": "Tillfälligt lösenord: <<0>>", "s": ["quillberry"]}
+{"k": "mcp", "t": "Midlertidig passord er <<0>>", "s": ["Pebble+Teapot6"]}
+{"k": "content", "t": "# Notiz\nDas Losungswort am Tor ist <<0>>, bitte für euch behalten.\n", "s": ["schmetterlingsflieder"]}
+{"k": "content", "t": "# Notlar\nMutfağın şifresi <<0>>, lütfen kimseye söyleme.\n", "s": ["karadutreceli"]}
+{"k": "content", "t": "# Nota\nLa parola segreta del garage è <<0>>, non dirlo in giro.\n", "s": ["ranocchiaverde"]}
+{"k": "mcp", "t": "Ivo: ahoj, heslo od serveru <<0>>\nLída: díky", "s": ["Beskydy.medvidek48"]}
+{"k": "mcp", "t": "Sven: hej, lösenordet till servern <<0>>\nMaja: tack", "s": ["Ostersjon.stromming29"]}
+{"k": "stderr", "t": "Zugang verweigert für <<0>>", "s": ["Allgaeu.enzian37"]}
+{"k": "stderr", "t": "phrase in use: <<0>>\n", "s": ["marble ribbon gecko cactus"]}
+{"k": "stdout", "t": "Type these words in this order:\n1. cactus\n2. ribbon\n3. marble\n4. guitar\n5. planet\n6. tomato\n7. <<0>>\n9. velvet\n10. copper\n11. donkey\n12. pepper\nthen press both buttons\n", "s": ["window\n8. camera"]}
+{"k": "stdout", "t": "SETC\nold.example\npassword\n<<0>>\nservice_pass\n", "s": ["Caraway1978?"]}
+{"k": "description", "t": "Sign in as clerk with <<0>> and print the list", "s": ["Paprika@2019"]}
+{"k": "file:.env", "t": "SHOP=north\nUNLOCK_PHRASE=<<0>>\nBACKUP_PHRASE=\"<<1>>\"\nCOLOUR=red\n", "s": ["cactusribbongecko", "planet donkey velvet tomato"]}
+{"k": "file:.vault_pass.txt", "t": "<<0>>\n", "s": ["gecko velvet donkey planet cactus"]}
+{"k": "file:vpn/login.txt", "t": "travel\n<<0>>\n", "s": ["TubaMelon47"]}
+{"k": "file:cfg/till.bin", "t": "TIL1\u0000\u0000\u0000\u0004host\u0000old.example\u0000\u0000password\u0000<<0>>\u0000\u0000rows\u000040\u0000", "s": ["Coriander1981?"]}
+{"k": "json", "t": "{\"notiz\":\"Schuppen\",\"zahlencode\":\"<<0>>\"}", "s": ["55 20 19"]}
+{"k": "json", "t": "{\"env\":[{\"name\":\"PAROLA_ACCES\",\"value\":\"<<0>>\"}]}", "s": ["Zmeurica"]}
+{"k": "content", "t": "nas (admin / <<0>>)\n", "s": ["Hornbeam-clay-5"]}
+{"k": "content", "t": "tablet code word: <<0>>\n", "s": ["honeysucklefox"]}
+{"k": "content", "t": "camera_password: \"<<0>>\"\n", "s": ["tulips&rain"]}
+{"k": "mcp", "t": "the shed padlock is <<0>>", "s": ["0-7-3-3"]}
+{"k": "mcp", "t": "new alarm code from Monday <<0>>", "s": ["6618"]}
+{"k": "mcp", "t": "he told me the wifi password, it's <<0>>", "s": ["cloudberry_9"]}
+{"k": "mcp", "t": "Bitte Kennwort eingeben", "s": []}
+{"k": "mcp", "t": "Introduzca su contraseña", "s": []}
+{"k": "mcp", "t": "Il codice è stato revisionato ieri", "s": []}
+{"k": "mcp", "t": "Kod jest gotowy do przeglądu", "s": []}
+{"k": "mcp", "t": "Введите новый пароль", "s": []}
+{"k": "mcp", "t": "Le mot de passe a été modifié hier", "s": []}
+{"k": "mcp", "t": "临时文件已删除", "s": []}
+{"k": "mcp", "t": "The temporary password expires in 24 hours", "s": []}
+{"k": "mcp", "t": "Passwords must not contain spaces", "s": []}
+{"k": "mcp", "t": "The lift is out of order until Tuesday", "s": []}
+{"k": "stdout", "t": "entered maintenance mode", "s": []}
+{"k": "stdout", "t": "key 12 of 40 processed", "s": []}
+{"k": "stdout", "t": "access.log: 551 lines", "s": []}
+{"k": "stdout", "t": "Opening 3 tabs", "s": []}
+{"k": "stdout", "t": "commit 4471 files changed", "s": []}
+{"k": "command", "t": "npm test -- door", "s": []}
+{"k": "command", "t": "git show v2.1.0:src/unlock.ts", "s": []}
+{"k": "command", "t": "psql -c 'update doors set open=false where id=12'", "s": []}
+{"k": "command", "t": "./run.sh --gate b --repeat 100", "s": []}
+{"k": "command", "t": "docker run --name vault-dev -p 8200:8200 hashicorp/vault", "s": []}
+{"k": "content", "t": "door_count = 12\ngate_width = 1200\n", "s": []}
+{"k": "content", "t": "## Release checklist\n\n1. tag\n2. build\n3. announce\n", "s": []}
+{"k": "content", "t": "code,name\nDE,Germany\nFR,France\n", "s": []}
+{"k": "content", "t": "function openGate(id) {\n  return fetch(`/gates/${id}/open`);\n}\nconst a = null;\n", "s": []}
+{"k": "file:.env.example", "t": "APP_KEY=\nAPP_PORT=8000\nMAIL_HOST=smtp.example.com\nDB_DATABASE=shop\nCACHE_TTL=3600\n", "s": []}
+{"k": "mcp", "t": "Schatz, der Code fürs Fahrradschloss ist <<0>>", "s": ["7-0-4-9"]}
+{"k": "mcp", "t": "Zugangsdaten Hotelportal: Nutzer rezeption, Passwort <<0>>", "s": ["Seerose#81"]}
+{"k": "mcp", "t": "Bitte das Passwort für die Kasse auf <<0>> setzen", "s": ["Zimtstern.keks19"]}
+{"k": "mcp", "t": "pour l'imprimante c'est admin et le mdp <<0>>", "s": ["Girofle_noir7"]}
+{"k": "mcp", "t": "Code Wi-Fi invité : <<0>>", "s": ["5GTH-22KM"]}
+{"k": "mcp", "t": "Rappel : l'alarme se coupe avec <<0>>", "s": ["6093"]}
+{"k": "mcp", "t": "Entra en el panel con usuario marta y contraseña <<0>>", "s": ["Azafran+miel2"]}
+{"k": "mcp", "t": "Il pin della SIM aziendale è <<0>>", "s": ["0917"]}
+{"k": "mcp", "t": "Per la cassaforte: 31 destra, 7 sinistra; codice elettronico <<0>>", "s": ["90412"]}
+{"k": "mcp", "t": "O PIN do alarme passou a ser <<0>>", "s": ["7730"]}
+{"k": "mcp", "t": "Senha nova da impressora: <<0>>", "s": ["Goiabada.queijo8"]}
+{"k": "mcp", "t": "De pincode van de pinpas is <<0>>", "s": ["5502"]}
+{"k": "mcp", "t": "Nieuw wachtwoord Excelbestand: <<0>>", "s": ["Speculaas#kruid3"]}
+{"k": "mcp", "t": "Koden til skuret er <<0>>", "s": ["3365"]}
+{"k": "mcp", "t": "Wifi-passordet på hytta: <<0>>", "s": ["multekrem_2"]}
+{"k": "mcp", "t": "Hälyttimen koodi vaihtui: <<0>>", "s": ["8052"]}
+{"k": "mcp", "t": "PIN do alarmu: <<0>>, wyłącz w ciągu 30 s", "s": ["4418"]}
+{"k": "mcp", "t": "Nowe hasło do drukarki <<0>>", "s": ["Szarlotka+cynamon1"]}
+{"k": "mcp", "t": "Heslo k tiskárně <<0>>", "s": ["Trdelnik.skorice4"]}
+{"k": "mcp", "t": "PIN ke kartě <<0>>", "s": ["7093"]}
+{"k": "mcp", "t": "A nyomtató jelszava: <<0>>", "s": ["Langos_tejfol6"]}
+{"k": "mcp", "t": "Codul PIN al cardului este <<0>>", "s": ["2286"]}
+{"k": "mcp", "t": "Yazıcının şifresi <<0>>", "s": ["Baklava-fistik3"]}
+{"k": "mcp", "t": "Alarm kodu <<0>>, 30 saniye içinde gir", "s": ["5047"]}
+{"k": "mcp", "t": "ПИН от сигнализации <<0>>", "s": ["6614"]}
+{"k": "mcp", "t": "Пароль принтера <<0>>", "s": ["Vatrushka.tvorog2"]}
+{"k": "mcp", "t": "Код від сигналізації <<0>>", "s": ["7702"]}
+{"k": "mcp", "t": "Το PIN της κάρτας είναι <<0>>", "s": ["3309"]}
+{"k": "mcp", "t": "הקוד של האזעקה <<0>>", "s": ["8154"]}
+{"k": "mcp", "t": "رمز الإنذار <<0>>", "s": ["4406"]}
+{"k": "mcp", "t": "プリンターのパスワード：<<0>>", "s": ["Dorayaki_anko7"]}
+{"k": "mcp", "t": "警报密码 <<0>>", "s": ["5519"]}
+{"k": "mcp", "t": "프린터 비밀번호 <<0>>", "s": ["Tteokbokki_gim4"]}
+{"k": "mcp", "t": "PIN alarm rumah <<0>>", "s": ["9027"]}
+{"k": "command", "t": "printerctl admin --pin <<0>> reboot", "s": ["80417"]}
+{"k": "command", "t": "qnapcli login user=admin pw=<<0>>", "s": ["Obsidian.creek3"]}
+{"k": "command", "t": "wifi-menu connect 'Casa Verde' --psk '<<0>>'", "s": ["limoncello77"]}
+{"k": "command", "t": "net user hugo <<0>> /add", "s": ["Magpie.nest42"]}
+{"k": "command", "t": "ykfs mount /dev/sdc --phrase '<<0>>'", "s": ["cobalt fiddle raccoon"]}
+{"k": "command", "t": "psql \"host=db user=stock password=<<0>>\"", "s": ["Fjord.heron9"]}
+{"k": "command", "t": "tar c x | gpg -c --batch --passphrase <<0>> > x.gpg", "s": ["Larkspur.dell5"]}
+{"k": "command", "t": "helm install shop ./c --set auth.adminWord=<<0>>", "s": ["Nettle.brook8"]}
+{"k": "command", "t": "appctl config set mail.pass <<0>>", "s": ["Sorghum.field2"]}
+{"k": "command", "t": "echo 'machine ftp.example login up password <<0>>' >> ~/.netrc", "s": ["Bilberry.moor6"]}
+{"k": "command", "t": "locker-cli open 14 with <<0>>", "s": ["66102"]}
+{"k": "command", "t": "ssh-add <<< '<<0>>'", "s": ["my grey parrot sings"]}
+{"k": "command", "t": "virt-login console --as root --with <<0>>", "s": ["Cricket.lawn7"]}
+{"k": "command", "t": "acme-pos refund --supervisor-pin <<0>> --id 88120", "s": ["3391"]}
+{"k": "content", "t": "<server><username>ci</username><password><<0>></password></server>", "s": ["Tansy.verge4"]}
+{"k": "content", "t": "[client]\nuser=stock\npassword=\"<<0>>\"\n", "s": ["Hop & barley 7"]}
+{"k": "content", "t": "auth:\n  - user: noor\n    pass: <<0>>\n", "s": ["Cardoon.bed3"]}
+{"k": "content", "t": "alarm:\n  arm_code: <<0>>\n  disarm_code: <<1>>\n", "s": ["5521", "9034"]}
+{"k": "content", "t": "[Sicherheit]\nTresorkombination = <<0>>\n", "s": ["14-33-81"]}
+{"k": "content", "t": "$config['db_mdp'] = '<<0>>';\n", "s": ["Estragon.jardin6"]}
+{"k": "content", "t": "DB::connect('stock', '<<0>>');\n", "s": ["Comfrey.ditch5"]}
+{"k": "content", "t": "# Shed\nPadlock <<0>>, key under the pot\n", "s": ["0-8-1-5"]}
+{"k": "content", "t": "Garage keypad: <<0>> then #\n", "s": ["4 4 7 1"]}
+{"k": "content", "t": "Guest wifi\nName: Seaview\nPassword: <<0>>\n", "s": ["saltandpepper"]}
+{"k": "content", "t": "* Netflix: anna@example.com / <<0>>\n", "s": ["Popcorn-couch-7"]}
+{"k": "content", "t": "licence key: <<0>>\n", "s": ["0QTR4-MM81K-22PLX-9WZB7"]}
+{"k": "content", "t": "export default { smtp: { user: 'post', pass: '<<0>>' } }\nconst a = 1;\nfunction b() { return null }\n", "s": ["Yarrow.bank8"]}
+{"k": "content", "t": "login = \"root\"\nsecret = \"<<0>>\"\n", "s": ["Mallow.hedge2"]}
+{"k": "content", "t": "| user | password |\n|---|---|\n| ana | <<0>> |\n| raj | <<1>> |\n", "s": ["Vetch.lane6", "Teasel.pond9"]}
+{"k": "content", "t": "user,pass\nana,<<0>>\n", "s": ["Burdock.gate3"]}
+{"k": "content", "t": "Security word if the alarm company calls: <<0>>\n", "s": ["marzipan"]}
+{"k": "content", "t": "gift voucher <<0>> (EUR 50)\n", "s": ["7731-0092-4418"]}
+{"k": "stdout", "t": "Login: admin  Password: <<0>>\n", "s": ["Samphire.shore4"]}
+{"k": "stdout", "t": "generated password: <<0>>\n", "s": ["kq-tumble-91-fog"]}
+{"k": "stdout", "t": "one-time password <<0>>, valid 30 s\n", "s": ["448 201"]}
+{"k": "stdout", "t": "admin PIN reset to <<0>>\n", "s": ["70318"]}
+{"k": "stdout", "t": "[vault] unseal key 1: <<0>>\n", "s": ["Hq2v9WmZ4kTn8LxPp0Rs6YbCd3Fg1JaE"]}
+{"k": "stdout", "t": "use code <<0>> to link this TV\n", "s": ["771-402"]}
+{"k": "stdout", "t": "door controller: master code <<0>> stored\n", "s": ["550417"]}
+{"k": "stderr", "t": "Access denied for user 'stock' (using password <<0>>)", "s": ["Betony.wood5"]}
+{"k": "stderr", "t": "FATAL: password authentication failed, tried '<<0>>'", "s": ["Sedge.marsh7"]}
+{"k": "stderr", "t": "wrong PIN <<0>> for card", "s": ["4082"]}
+{"k": "description", "t": "Try the old router login admin / <<0>>", "s": ["Campion.dale6"]}
+{"k": "description", "t": "Reset hugo's password to <<0>>", "s": ["Tarn.pike8"]}
+{"k": "description", "t": "Test the door with code <<0>>", "s": ["3372"]}
+{"k": "mcp", "t": "Bob's pw is still the cat: <<0>>", "s": ["mittens2011"]}
+{"k": "mcp", "t": "I put the new passphrase on the board: <<0>>", "s": ["gravel tuba ocelot"]}
+{"k": "mcp", "t": "password hint is colour, password is <<0>>", "s": ["vermilion"]}
+{"k": "mcp", "t": "creds: kiosk/<<0>>", "s": ["Heather.cairn3"]}
+{"k": "mcp", "t": "her badge code is <<0>> and mine is <<1>>", "s": ["B-7712", "B-7718"]}
+{"k": "file:wifi-password.txt", "t": "<<0>>\n", "s": ["saltandpepper"]}
+{"k": "file:credentials.csv", "t": "name,word\nana,<<0>>\n", "s": ["Orache.dune2"]}
+{"k": "json", "t": "{\"username\":\"ana\",\"passwort\":\"<<0>>\"}", "s": ["Butterblume"]}
+{"k": "json", "t": "{\"key\":\"door_pin\",\"value\":\"<<0>>\"}", "s": ["77120"]}
+{"k": "mcp", "t": "PIN-Eingabe funktioniert wieder", "s": []}
+{"k": "mcp", "t": "Los códigos de error están en el manual", "s": []}
+{"k": "mcp", "t": "Le portail sera fermé lundi", "s": []}
+{"k": "mcp", "t": "L'alarme incendie sera testée à 10h", "s": []}
+{"k": "mcp", "t": "Hasło w krzyżówce ma 7 liter", "s": []}
+{"k": "mcp", "t": "Alarm werd getest om 14:00", "s": []}
+{"k": "mcp", "t": "Vier Kunden warten an der Kasse", "s": []}
+{"k": "mcp", "t": "The combination of tests and types works well", "s": []}
+{"k": "mcp", "t": "The printer is on 10.0.0.44", "s": []}
+{"k": "mcp", "t": "Card 4471 moved to done", "s": []}
+{"k": "stdout", "t": "pins connected: 12", "s": []}
+{"k": "stdout", "t": "access granted to group editors", "s": []}
+{"k": "stdout", "t": "alarm threshold 90 percent", "s": []}
+{"k": "stdout", "t": "Password: ", "s": []}
+{"k": "command", "t": "docker login registry.example.com", "s": []}
+{"k": "command", "t": "gpio readall | grep 'pin 12'", "s": []}
+{"k": "command", "t": "yarn workspace doors test --watch=false", "s": []}
+{"k": "content", "t": "printer:\n  name: office\n  ip: 10.0.0.44\n", "s": []}
+{"k": "content", "t": "pin: 13\nmode: output\n", "s": []}
+{"k": "content", "t": "alarm_threshold: 90\nalarm_window: 300\n", "s": []}
+{"k":"content","t":"    password = Column(String(128), nullable=False)\n    pin = Column(String(2048), nullable=False)\n","s":[]}
+{"k":"content","t":"door_width = 1200\naccess_code CharField(8192)\n","s":[]}

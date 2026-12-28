@@ -5,6 +5,29 @@ the `dev-strap` plugin omnilog was split out of. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning is
 [SemVer](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0]
+
+Rebuilt as a record that can be checked and replayed.
+
+### Changed
+
+- **Works on Windows, Mac and Linux**, with nothing to install. One small program, built
+  for each system, replaces the PowerShell scripts.
+- **The true command is recorded, with secrets removed.** 1.x logged only the model's own
+  description, which could mislead, and let secrets in descriptions and patterns through.
+- **New log**: `.claude/.omnilog/log.jsonl`, signed and chained, with file contents beside
+  it. Logs from 1.x are left as they are.
+- `path:` and `OMNILOG_FILE` values that end in `.md` now mean the same name with `.jsonl`.
+
+### Added
+
+- `omnilog verify`, `replay`, `show`, `anchor` and `status`.
+- Files before and after each call, results, session and agent ids, and changes that no
+  recorded call explains.
+- A fingerprint outside the machine (`anchor:`).
+- Marks in the log when logging is switched off and on, and a list of calls that Claude
+  Code made and no hook reported.
+
 ## [1.1.0]
 
 ### Changed

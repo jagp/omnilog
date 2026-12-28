@@ -1,20 +1,57 @@
-# Runs omnilog's test suite (tests/run-all.ps1) on every push and pull request.
-# omnilog targets Windows PowerShell 5.1, so it runs on a Windows runner.
+# Tests omnilog on the three systems it runs on, times what a tool call waits for, and
+# proves that the programs in bin/ are what the source builds to.
 name: ci
 
 on:
   push:
+    branches: [main, develop]
   pull_request:
+
+# A newer push to the same pull request makes the older run pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   test:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
-      - name: Git identity (some tests commit into throwaway repos)
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Vet
+        run: go vet ./...
+      - name: Tests
+        run: go test ./...
+      - name: The committed program starts, by the name the hooks use
+        run: bin/omnilog version
+      - name: Waiting time per call, with the committed program
         run: |
-          git config --global user.name "omnilog tests"
-          git config --global user.email "tests@omnilog.invalid"
-      - name: Test suite
-        shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/run-all.ps1
+          prog=bin/omnilog
+          if [ "$RUNNER_OS" = Windows ]; then prog=bin/omnilog.exe; fi
+          PY=$(command -v python3 || command -v python)
+          "$PY" tests/speed.py $prog 1000 60 | tee -a "$GITHUB_STEP_SUMMARY"
+          "$PY" tests/speed.py $prog 10000 30 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  same-as-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Rebuild and compare
+        run: |
+          scripts/build.sh /tmp/built
+          for f in /tmp/built/*; do cmp "$f" "bin/$(basename "$f")"; done

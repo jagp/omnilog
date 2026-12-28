@@ -1,0 +1,178 @@
+{
+"id": "slugify",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status && git log --oneline | head -5 && ls -la && cat package.json && ls test* 2>/dev/null; find . -path ./node_modules -prune -o -type f -print | grep -v '^./.git/' | head -50",
+"description": "Inspect repo structure and package.json"
+}
+],
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "cat overridable-replacements.js && echo ---- && cat index.js && echo ---- && cat index.d.ts && echo ---- && cat readme.md",
+"description": "Read main source, typings and readme"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "grep -n \"customReplacements\\|overridable\\|Overridable\\|slugifyWithCounter\\|import\" test.js; echo ---; grep -rn \"overridable\\|customReplacements\" --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.omnilog . ; echo ---; cat .github/workflows/main.yml; cat node_modules/@sindresorhus/transliterate/package.json | grep '\"version\"'; ls node_modules/.bin | grep -i ava",
+"description": "Find all references to old names and test imports"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "sed -n 115,160p test.js; echo ...; sed -n 335,360p test.js; echo ---; tail -20 test.js; node --version; (npx ava 2>&1 | tail -15)",
+"description": "Read relevant test sections and run baseline ava"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "git mv overridable-replacements.js default-replacements.js && cat > default-replacements.js <<'EOF'\nconst defaultReplacements = [\n\t['&', ' and '],\n\t['🦄', ' unicorn '],\n\t['♥', ' love '],\n];\n\nexport default defaultReplacements;\nEOF\nsed -i 's#\"overridable-replacements.js\"#\"default-replacements.js\"#' package.json && git diff --stat",
+"description": "Rename default replacements file and update files list"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0005",
+{
+"replace_all": false,
+"file_path": "{{P}}/index.js",
+"old_string": "import builtinOverridableReplacements from './overridable-replacements.js';",
+"new_string": "import defaultReplacements from './default-replacements.js';"
+}
+],
+[
+"Edit",
+"toolu_s0006",
+{
+"replace_all": false,
+"file_path": "{{P}}/index.js",
+"old_string": "export default function slugify(string, options) {\n\tif (typeof string !== 'string') {\n\t\tthrow new TypeError(`Expected a string, got \\`${typeof string}\\``);\n\t}\n\n\toptions = {\n\t\tseparator: '-',\n\t\tlowercase: true,\n\t\tdecamelize: true,\n\t\tcustomReplacements: [],\n\t\tpreserveLeadingUnderscore: false,\n\t\tpreserveTrailingDash: false,\n\t\tpreserveCharacters: [],\n\t\ttransliterate: true,\n\t\t...options,\n\t};\n\n\tconst shouldPrependUnderscore = options.preserveLeadingUnderscore && string.startsWith('_');\n\tconst shouldAppendDash = options.preserveTrailingDash && string.endsWith('-');\n\n\tif (options.transliterate) {\n\t\tconst customReplacements = new Map([\n\t\t\t...builtinOverridableReplacements,\n\t\t\t...options.customReplacements,\n\t\t]);\n\n\t\tstring = transliterate(string, {customReplacements, locale: options.locale});\n\t} else if (options.customReplacements.length > 0) {\n\t\t// Apply custom replacements even when transliteration is disabled\n\t\tfor (const [key, value] of options.customReplacements) {\n\t\t\tstring = string.replaceAll(key, value);\n\t\t}\n\t}",
+"new_string": "let hasWarnedAboutCustomReplacements = false;\n\n// `customReplacements` is the deprecated name of the `replacements` option. Warn once per process, as Node does for its own deprecations.\nconst getReplacements = options => {\n\tif (options.customReplacements !== undefined && !hasWarnedAboutCustomReplacements) {\n\t\thasWarnedAboutCustomReplacements = true;\n\t\tprocess.emitWarning('The `customReplacements` option is deprecated. Use `replacements` instead.', 'DeprecationWarning', 'SLUGIFY_DEP_CUSTOM_REPLACEMENTS');\n\t}\n\n\treturn options.replacements ?? options.customReplacements ?? [];\n};\n\nexport default function slugify(string, options) {\n\tif (typeof string !== 'string') {\n\t\tthrow new TypeError(`Expected a string, got \\`${typeof string}\\``);\n\t}\n\n\toptions = {\n\t\tseparator: '-',\n\t\tlowercase: true,\n\t\tdecamelize: true,\n\t\tpreserveLeadingUnderscore: false,\n\t\tpreserveTrailingDash: false,\n\t\tpreserveCharacters: [],\n\t\ttransliterate: true,\n\t\t...options,\n\t};\n\n\tconst replacements = getReplacements(options);\n\tconst shouldPrependUnderscore = options.preserveLeadingUnderscore && string.startsWith('_');\n\tconst shouldAppendDash = options.preserveTrailingDash && string.endsWith('-');\n\n\tif (options.transliterate) {\n\t\tconst transliterateReplacements = new Map([\n\t\t\t...defaultReplacements,\n\t\t\t...replacements,\n\t\t]);\n\n\t\tstring = transliterate(string, {customReplacements: transliterateReplacements, locale: options.locale});\n\t} else if (replacements.length > 0) {\n\t\t// Apply replacements even when transliteration is disabled\n\t\tfor (const [key, value] of replacements) {\n\t\t\tstring = string.replaceAll(key, value);\n\t\t}\n\t}"
+}
+],
+[
+"Edit",
+"toolu_s0007",
+{
+"replace_all": false,
+"file_path": "{{P}}/index.js",
+"old_string": "\treturn countable;\n}",
+"new_string": "\treturn countable;\n}\n\nexport {slugifyWithCounter as createSlugger};"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0008",
+{
+"command": "python3 - <<'EOF'\nimport re\np='index.d.ts'\ns=open(p,encoding='utf8').read()\nstart=s.index('\\t/**\\n\\tAdd your own custom replacements.')\nend=s.index('\\treadonly customReplacements?: ReadonlyArray<[string, string]>;\\n')+len('\\treadonly customReplacements?: ReadonlyArray<[string, string]>;\\n')\nnew='''\\t/**\n\\tAdd your own replacements.\n\n\\tThe replacements are run on the original string before any other transformations.\n\n\\tThis only overrides a default replacement if you set an item with the same key, like `&`.\n\n\\tAdd a leading and trailing space to the replacement to have it separated by dashes.\n\n\\t@default [ ['&', ' and '], ['🦄', ' unicorn '], ['♥', ' love '] ]\n\n\\t@example\n\\t```\n\\timport slugify from '@sindresorhus/slugify';\n\n\\tslugify('Foo@unicorn', {\n\\t\\treplacements: [\n\\t\\t\\t['@', 'at']\n\\t\\t]\n\\t});\n\\t//=> 'fooatunicorn'\n\n\\tslugify('foo@unicorn', {\n\\t\\treplacements: [\n\\t\\t\\t['@', ' at ']\n\\t\\t]\n\\t});\n\\t//=> 'foo-at-unicorn'\n\n\\tslugify('I love 🐶', {\n\\t\\treplacements: [\n\\t\\t\\t['🐶', 'dogs']\n\\t\\t]\n\\t});\n\\t//=> 'i-love-dogs'\n\\t```\n\\t*/\n\\treadonly replacements?: ReadonlyArray<[string, string]>;\n\n\\t/**\n\\tAdd your own replacements.\n\n\\t@deprecated Use the `replacements` option instead. This still works, but emits a deprecation warning.\n\\t*/\n\\treadonly customReplacements?: ReadonlyArray<[string, string]>;\n'''\ns=s[:start]+new+s[end:]\ns=s.replace('export function slugifyWithCounter(): CountableSlugify;','export function slugifyWithCounter(): CountableSlugify;\\n\\n/**\\nAlias of `slugifyWithCounter()`.\\n*/\\nexport {slugifyWithCounter as createSlugger};')\nopen(p,'w',encoding='utf8').write(s)\nEOF\ngit diff index.d.ts | head -120; tail -5 index.d.ts",
+"description": "Update index.d.ts with replacements, deprecated alias, createSlugger"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0009",
+{
+"command": "python3 - <<'EOF'\np='readme.md'\ns=open(p,encoding='utf8').read()\ndef rep(old,new,count=1):\n    global s\n    assert s.count(old)==count,(s.count(old),old[:60])\n    s=s.replace(old,new)\nrep('##### customReplacements\\n\\nType: `Array<string[]>`\\\\\\nDefault:','##### replacements\\n\\nType: `Array<string[]>`\\\\\\nDefault:')\nrep('Add your own custom replacements.\\n\\nThe replacements are run on the original string before any other transformations.\\n\\nThis only overrides a default replacement if you set an item with the same key, like `&`.\\n\\n```js',\n    'Add your own replacements.\\n\\nThe replacements are run on the original string before any other transformations.\\n\\nThis only overrides a default replacement if you set an item with the same key, like `&`.\\n\\n```js')\nrep('\\tcustomReplacements: [','\\treplacements: [',3)\nrep('customReplacements: [\\n\\t\\t[\\'@\\'','replacements: [\\n\\t\\t[\\'@\\'',0) if False else None\nrep('''##### preserveLeadingUnderscore''','''> [!NOTE]\n> The option was previously named `customReplacements`. That name still works, but is deprecated and emits a `DeprecationWarning` the first time it is used. Use `replacements` instead.\n\n##### preserveLeadingUnderscore''')\nrep('''### slugifyWithCounter()\n\nReturns a new instance of `slugify(string, options?)` with a counter to handle multiple occurrences of the same string.\n''','''### slugifyWithCounter()\n\nReturns a new instance of `slugify(string, options?)` with a counter to handle multiple occurrences of the same string.\n\nIt is also available as `createSlugger()`, which is an alias of the same function.\n''')\nopen(p,'w',encoding='utf8').write(s)\nEOF\ngrep -n \"customReplacements\\|replacements\\|createSlugger\" readme.md",
+"description": "Update readme for replacements option and createSlugger alias"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0010",
+{
+"command": "python3 - <<'EOF'\np='test.js'\ns=open(p,encoding='utf8').read()\ndef rep(old,new,count=1):\n    global s\n    assert s.count(old)==count,(s.count(old),old[:70])\n    s=s.replace(old,new)\nrep(\"import slugify, {slugifyWithCounter} from './index.js';\",\"import slugify, {createSlugger, slugifyWithCounter} from './index.js';\")\nrep(\"test('custom replacements', t => {\",\"test('replacements option', t => {\")\nrep(\"\\t\\tcustomReplacements: [\",\"\\t\\treplacements: [\",5)\nrep(\"{transliterate: false, customReplacements: [['&', ' and ']]}\",\"{transliterate: false, replacements: [['&', ' and ']]}\")\nrep(\"test('lowercase option', t => {\", \"\"\"// Runs `callback` and returns the deprecation warnings it emitted, without printing them.\nconst captureWarnings = callback => {\n\tconst warnings = [];\n\tconst {emitWarning} = process;\n\tprocess.emitWarning = (message, type, code) => {\n\t\twarnings.push({message, type, code});\n\t};\n\n\ttry {\n\t\tcallback();\n\t} finally {\n\t\tprocess.emitWarning = emitWarning;\n\t}\n\n\treturn warnings;\n};\n\n// Each module instance keeps its own \"already warned\" state, so these tests import a fresh copy.\ntest.serial('customReplacements is a deprecated alias of replacements', async t => {\n\tconst {default: freshSlugify} = await import('./index.js?customReplacements-alias');\n\n\tconst warnings = captureWarnings(() => {\n\t\tt.is(freshSlugify('foo | bar', {customReplacements: [['|', ' or ']]}), 'foo-or-bar');\n\t\tt.is(freshSlugify('a | b', {customReplacements: [['|', ' or ']]}), 'a-or-b');\n\t});\n\n\t// Warns only once per process\n\tt.deepEqual(warnings, [{\n\t\tmessage: 'The `customReplacements` option is deprecated. Use `replacements` instead.',\n\t\ttype: 'DeprecationWarning',\n\t\tcode: 'SLUGIFY_DEP_CUSTOM_REPLACEMENTS',\n\t}]);\n});\n\ntest.serial('customReplacements still applies when transliteration is disabled', async t => {\n\tconst {default: freshSlugify} = await import('./index.js?customReplacements-no-transliterate');\n\n\tconst warnings = captureWarnings(() => {\n\t\tt.is(freshSlugify('foo | bar', {transliterate: false, customReplacements: [['|', ' or ']]}), 'foo-or-bar');\n\t});\n\n\tt.is(warnings.length, 1);\n});\n\ntest.serial('replacements option does not emit a deprecation warning', async t => {\n\tconst {default: freshSlugify} = await import('./index.js?replacements-no-warning');\n\n\tconst warnings = captureWarnings(() => {\n\t\tt.is(freshSlugify('foo | bar', {replacements: [['|', ' or ']]}), 'foo-or-bar');\n\t\tt.is(freshSlugify('foo & bar'), 'foo-and-bar');\n\t});\n\n\tt.deepEqual(warnings, []);\n});\n\ntest.serial('replacements takes precedence over customReplacements', async t => {\n\tconst {default: freshSlugify} = await import('./index.js?replacements-precedence');\n\n\tcaptureWarnings(() => {\n\t\tt.is(freshSlugify('foo | bar', {\n\t\t\treplacements: [['|', ' pipe ']],\n\t\t\tcustomReplacements: [['|', ' or ']],\n\t\t}), 'foo-pipe-bar');\n\t});\n});\n\ntest('createSlugger is an alias of slugifyWithCounter', t => {\n\tt.is(createSlugger, slugifyWithCounter);\n\n\tconst slugger = createSlugger();\n\tt.is(slugger('foo bar'), 'foo-bar');\n\tt.is(slugger('foo bar'), 'foo-bar-2');\n\n\tslugger.reset();\n\tt.is(slugger('foo bar'), 'foo-bar');\n});\n\ntest('lowercase option', t => {\"\"\")\nopen(p,'w',encoding='utf8').write(s)\nEOF\ngrep -n \"customReplacements\" test.js | head -30; npx ava 2>&1 | tail -40",
+"description": "Update tests and add alias, deprecation, and createSlugger tests"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0011",
+{
+"command": "(ls node_modules/.bin/tsc >/dev/null 2>&1 && cat > /tmp/slugify-typecheck.ts <<'EOF'\nimport slugify, {createSlugger, slugifyWithCounter} from '{{P}}/index.js';\nslugify('a', {replacements: [['a', 'b']]});\nslugify('a', {customReplacements: [['a', 'b']]});\nconst s: ReturnType<typeof createSlugger> = createSlugger();\nconst t: typeof slugifyWithCounter = createSlugger;\nvoid s; void t;\nEOF\nnode_modules/.bin/tsc --noEmit --strict --module nodenext --moduleResolution nodenext --skipLibCheck /tmp/slugify-typecheck.ts && echo TSC_OK || echo TSC_FAILED); npm pack --dry-run 2>&1 | grep -E \"default-replacements|overridable|index\\.|package.json\" ; git status --short",
+"description": "Typecheck d.ts exports and verify npm pack file list"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0012",
+{
+"command": "rm -f /tmp/slugify-typecheck.ts; cd {{P}} && git diff --stat HEAD -M",
+"description": "Remove scratch file and show final diff stat"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

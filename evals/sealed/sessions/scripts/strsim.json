@@ -1,0 +1,155 @@
+{
+"id": "strsim",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status --short && ls -la && cat Cargo.toml && wc -l src/*.rs && cat src/lib.rs",
+"description": "Inspect repo state and read source"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "git status --short; ls -a; cat Cargo.toml; wc -l src/*.rs; ls .claude; which cargo rustfmt; cargo --version",
+"description": "Check repo state, manifest, and toolchain"
+}
+],
+[
+"Read",
+"toolu_s0002",
+{
+"file_path": "{{P}}/src/lib.rs"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "cat Cargo.toml.orig | head -30 && ls tests benches .claude && grep -n \"edition\" Cargo.toml.orig Cargo.toml; cat .editorconfig; git log --oneline | head -3; (cargo test 2>&1 | tail -n 40) ; cargo test 2>&1 | grep -E \"^test \" | sort > /tmp/baseline_tests.txt; wc -l < /tmp/baseline_tests.txt",
+"description": "Check edition, targets, and baseline test run"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "grep -nE \"^(pub )?(fn|struct|impl|type|enum|const|mod|#\\[cfg|macro_rules|/// |#\\[derive|#\\[test\\]|\\}$)\" src/lib.rs | awk -F: '$1>=44' | grep -vE \"^\\S+:\\s*$\" | head -400 | tr '\\n' ' ' | fold -w 4000",
+"description": "Map top-level item line numbers in lib.rs"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0005",
+{
+"command": "mkdir -p /tmp/strsim_split && cat > /tmp/strsim_split/split.py <<'PYEOF'\nimport re, sys\n\nSRC = '/tmp/strsim_split/orig_lib.rs'\nDST = '{{P}}/src/'\n\nsrc = open(SRC).read().split('\\n')\n\ndef L(a, b):\n    \"\"\"1-based inclusive line slice.\"\"\"\n    return src[a - 1:b]\n\ndef join_blocks(blocks):\n    out = []\n    for b in blocks:\n        if out:\n            out.append('')\n        out.extend(b)\n    return '\\n'.join(out).rstrip('\\n') + '\\n'\n\n# ---- non-test code, by original line ranges ----\nhamming_code = L(51, 86)\njaro_code = join_blocks([L(88, 164), L(177, 188), L(190, 211), L(213, 223)])\nhelpers_code = L(166, 175)\nlevenshtein_code = join_blocks([L(225, 271), L(273, 290)])\nosa_code = L(292, 337)\ndamerau_code = L(339, 702)\nsorensen_code = L(704, 754)\nerror_code = L(32, 49)\nmacro_code = [l[4:] if l.startswith('    ') else l for l in L(760, 773)]\n\n# ---- test chunks: split tests region (775..1306) at each #[test] or helper fn ----\ntest_lines = L(775, 1306)\nstarts = []\nfor idx, line in enumerate(test_lines):\n    if line == '    #[test]' or line.startswith('    fn assert_hamming_dist'):\n        starts.append(idx)\nchunks = []\nfor n, s in enumerate(starts):\n    e = starts[n + 1] if n + 1 < len(starts) else len(test_lines)\n    body = test_lines[s:e]\n    while body and body[-1] == '':\n        body.pop()\n    if test_lines[s].startswith('    fn assert_hamming_dist'):\n        name = 'assert_hamming_dist'\n    else:\n        m = re.match(r'    fn (\\w+)\\(', test_lines[s + 1])\n        name = m.group(1)\n    chunks.append((name, body))\n\ndef bucket(name):\n    if name.startswith('bigrams') or name.startswith('sorensen_'):\n        return 'sorensen'\n    if name.startswith('hamming_') or name == 'assert_hamming_dist':\n        return 'hamming'\n    if name.startswith('normalized_levenshtein') or name.startswith('levenshtein_'):\n        return 'levenshtein'\n    if name.startswith('osa_'):\n        return 'osa'\n    if name.startswith('damerau_') or name.startswith('normalized_damerau'):\n        return 'damerau'\n    if name.startswith('jaro') or name.startswith('generic_jaro'):\n        return 'jaro'\n    raise SystemExit('unbucketed test: ' + name)\n\nbuckets = {}\nfor name, body in chunks:\n    buckets.setdefault(bucket(name), []).append((name, body))\n\ntotal = sum(len(v) for v in buckets.values())\nassert total == len(chunks), (total, len(chunks))\nprint('test chunks:', len(chunks), {k: len(v) for k, v in buckets.items()})\n\ndef tests_module(key):\n    items = [body for _, body in buckets.get(key, [])]\n    lines = ['#[cfg(test)]', 'mod tests {', '    use super::*;', '']\n    for i, body in enumerate(items):\n        if i:\n            lines.append('')\n        lines.extend(body)\n    lines.append('}')\n    return lines\n\ndef write(name, parts):\n    text = '\\n'.join(parts).rstrip('\\n') + '\\n'\n    open(DST + name, 'w').write(text)\n    print('wrote', name)\n\n# ---- hamming ----\nhamming_new_fn = '''/// Calculates a normalized score of the Hamming algorithm between 0.0 and\n/// 1.0 (inclusive), where 1.0 means the strings are the same. Returns an error\n/// if the strings have different lengths.\n///\n/// ```\n/// use strsim::{normalized_hamming, StrSimError::DifferentLengthArgs};\n///\n/// assert!((normalized_hamming(\"hamming\", \"hammers\").unwrap() - 4.0 / 7.0).abs() < 0.00001);\n/// assert!((normalized_hamming(\"\", \"\").unwrap() - 1.0).abs() < 0.00001);\n/// assert_eq!(Err(DifferentLengthArgs), normalized_hamming(\"hamming\", \"ham\"));\n/// ```\npub fn normalized_hamming(a: &str, b: &str) -> Result<f64, StrSimError> {\n    let len = a.chars().count();\n    let dist = hamming(a, b)?;\n    if len == 0 {\n        return Ok(1.0);\n    }\n    Ok(1.0 - (dist as f64) / (len as f64))\n}'''.split('\\n')\n\nhamming_new_tests = '''    #[test]\n    fn normalized_hamming_empty() {\n        assert_delta!(1.0, normalized_hamming(\"\", \"\").unwrap());\n    }\n\n    #[test]\n    fn normalized_hamming_same() {\n        assert_delta!(1.0, normalized_hamming(\"hamming\", \"hamming\").unwrap());\n    }\n\n    #[test]\n    fn normalized_hamming_diff() {\n        assert_delta!(4.0 / 7.0, normalized_hamming(\"hamming\", \"hammers\").unwrap());\n    }\n\n    #[test]\n    fn normalized_hamming_all_different() {\n        assert_delta!(0.0, normalized_hamming(\"abc\", \"xyz\").unwrap());\n    }\n\n    #[test]\n    fn normalized_hamming_diff_multibyte() {\n        assert_delta!(5.0 / 7.0, normalized_hamming(\"hamming\", \"h香mmüng\").unwrap());\n    }\n\n    #[test]\n    fn normalized_hamming_unequal_length() {\n        assert_eq!(\n            Err(StrSimError::DifferentLengthArgs),\n            normalized_hamming(\"ham\", \"hamming\")\n        );\n        assert_eq!(Err(StrSimError::DifferentLengthArgs), normalized_hamming(\"\", \"a\"));\n    }'''.split('\\n')\n\nhamming_tests = tests_module('hamming')\n# insert the new normalized_hamming tests just before the closing brace of mod tests\nhamming_tests = hamming_tests[:-1] + [''] + hamming_new_tests + ['}']\n\nwrite('hamming.rs', [\n    'use crate::HammingResult;',\n    'use crate::StrSimError;',\n    '',\n] + hamming_code + [''] + hamming_new_fn + [''] + hamming_tests)\n\n# ---- helpers ----\nwrite('helpers.rs', [\n    'use std::str::Chars;',\n    '',\n] + helpers_code)\n\n# ---- jaro ----\nwrite('jaro.rs', [\n    'use std::cmp::{max, min};',\n    '',\n    'use crate::helpers::StringWrapper;',\n    '',\n] + jaro_code.split('\\n') + [''] + tests_module('jaro'))\n\n# ---- levenshtein (+ osa, damerau submodules) ----\nwrite('levenshtein.rs', [\n    'mod damerau;',\n    'mod osa;',\n    '',\n    'pub use self::damerau::{damerau_levenshtein, generic_damerau_levenshtein, normalized_damerau_levenshtein};',\n    'pub use self::osa::osa_distance;',\n    '',\n    'use std::cmp::min;',\n    '',\n    'use crate::helpers::StringWrapper;',\n    '',\n] + levenshtein_code.split('\\n') + [''] + tests_module('levenshtein'))\n\nwrite('levenshtein/osa.rs', [\n    'use std::char;',\n    'use std::cmp::min;',\n    'use std::mem;',\n    '',\n] + osa_code + [''] + tests_module('osa'))\n\nwrite('levenshtein/damerau.rs', [\n    'use std::cmp::{max, min};',\n    'use std::collections::HashMap;',\n    'use std::convert::TryFrom;',\n    'use std::hash::Hash;',\n    'use std::mem;',\n    '',\n] + damerau_code + [''] + tests_module('damerau'))\n\n# ---- sorensen_dice ----\nwrite('sorensen_dice.rs', [\n    'use std::char;',\n    'use std::collections::HashMap;',\n    '',\n] + sorensen_code + [''] + tests_module('sorensen'))\n\n# ---- lib.rs ----\nlib_head = L(1, 20)  # crate doc + lint attributes, kept verbatim\nwrite('lib.rs', lib_head + [''] + ['#[cfg(test)]'] + macro_code + [\n    '',\n    'mod hamming;',\n    'mod helpers;',\n    'mod jaro;',\n    'mod levenshtein;',\n    'mod sorensen_dice;',\n    '',\n    'pub use self::hamming::{generic_hamming, hamming, normalized_hamming};',\n    'pub use self::jaro::{generic_jaro, generic_jaro_winkler, jaro, jaro_winkler};',\n    'pub use self::levenshtein::{',\n    '    damerau_levenshtein, generic_damerau_levenshtein, generic_levenshtein, levenshtein,',\n    '    normalized_damerau_levenshtein, normalized_levenshtein, osa_distance,',\n    '};',\n    'pub use self::sorensen_dice::sorensen_dice;',\n    '',\n] + error_code)\nPYEOF\ncd {{P}} && git show HEAD:src/lib.rs > /tmp/strsim_split/orig_lib.rs && python3 /tmp/strsim_split/split.py && mkdir -p src/levenshtein && ls src src/levenshtein",
+"description": "Write split script and generate module files"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0006",
+{
+"command": "mkdir -p src/levenshtein && python3 /tmp/strsim_split/split.py && wc -l src/*.rs src/levenshtein/*.rs && cargo test 2>&1 | grep -E \"^(error|warning)|test result|panicked\" | head -40",
+"description": "Generate module files and run cargo test"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0007",
+{
+"command": "cd /tmp/strsim_split && python3 - <<'EOF'\np='/tmp/strsim_split/split.py'\ns=open(p).read()\ns=s.replace(\"write('lib.rs', lib_head + [''] + ['#[cfg(test)]']\",\n \"write('lib.rs', lib_head + ['use std::error::Error;', 'use std::fmt::{self, Display, Formatter};', ''] + ['#[cfg(test)]']\")\ns=s.replace(\"write('helpers.rs', [\\n    'use std::str::Chars;',\\n    '',\\n] + helpers_code)\",\n \"write('helpers.rs', [\\n    'use std::str::Chars;',\\n    '',\\n] + [l.replace('struct StringWrapper<\\\\'a>(&\\\\'a str);', 'pub(crate) struct StringWrapper<\\\\'a>(pub(crate) &\\\\'a str);') for l in helpers_code])\")\nopen(p,'w').write(s)\nEOF\ncd {{P}} && python3 /tmp/strsim_split/split.py >/dev/null && cat src/helpers.rs && cargo test 2>&1 | grep -E \"^(error|warning)|test result|panicked|-->\" | head -40",
+"description": "Fix imports and visibility, rerun cargo test"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0008",
+{
+"command": "echo \"--- fmt check (baseline lib.rs was at HEAD) ---\" && (cargo fmt --version && cargo fmt --check >/tmp/strsim_split/fmt.txt 2>&1; echo \"fmt exit $?\"; head -c 1500 /tmp/strsim_split/fmt.txt) ; echo \"--- test name diff ---\"; cargo test 2>&1 | grep -E \"^test \" | sort > /tmp/strsim_split/after_tests.txt; diff /tmp/strsim_split/../baseline_tests.txt /tmp/strsim_split/after_tests.txt 2>/dev/null || diff /tmp/baseline_tests.txt /tmp/strsim_split/after_tests.txt; echo \"--- doc-comment multiset diff (original vs new) ---\"; git show HEAD:src/lib.rs | grep -E \"^\\s*///|^\\s*//!\" | sort > /tmp/strsim_split/doc_old.txt; cat src/*.rs src/levenshtein/*.rs | grep -E \"^\\s*///|^\\s*//!\" | sort > /tmp/strsim_split/doc_new.txt; diff /tmp/strsim_split/doc_old.txt /tmp/strsim_split/doc_new.txt; echo \"--- public signatures ---\"; diff <(git show HEAD:src/lib.rs | grep -E \"^pub \") <(cat src/*.rs src/levenshtein/*.rs | grep -E \"^pub \" | sed 's/^pub use .*/&/' | grep -vE \"^pub use\"); echo \"--- clippy ---\"; cargo clippy --version 2>/dev/null && cargo clippy --all-targets 2>&1 | grep -E \"^(warning|error)\" | sort | uniq -c | head -20",
+"description": "Check fmt, test names, docs, public API, clippy"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0009",
+{
+"command": "cargo fmt && cargo fmt --check && echo \"fmt clean\" ; cargo test 2>&1 | grep -E \"test result|^error|^warning: unused\" ; echo \"--- clippy --lib, new tree ---\"; cargo clippy --lib 2>&1 | grep -E \"^(warning|error)|-->\" | grep -v manifest; rm -rf /tmp/strsim_base && mkdir -p /tmp/strsim_base && git archive HEAD | tar -x -C /tmp/strsim_base && echo \"--- clippy --lib, HEAD ---\" && (cd /tmp/strsim_base && cargo clippy --lib 2>&1 | grep -E \"^(warning|error)|-->\" | grep -v manifest)",
+"description": "Apply fmt, rerun tests, compare clippy with HEAD"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0010",
+{
+"command": "git status --short && wc -l src/*.rs src/levenshtein/*.rs && rm -rf /tmp/strsim_base",
+"description": "Show changed files and line counts"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}
