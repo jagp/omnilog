@@ -1,0 +1,512 @@
+{
+"id": "todotxt",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status --short | head && git log --oneline | head -5 && ls && ls tests | head -80 && wc -l todo.sh && head -40 CHANGELOG.md",
+"description": "Inspect repo layout, tests, and changelog"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "cat tests/t1950-report.sh tests/t1310-listcon.sh | head -150; cat tests/test-lib.sh | head -60; grep -n \"report\\|listcon\\|listproj\" todo.sh | head -80",
+"description": "Read sample tests and find report/listcon references"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "sed -n 60,110p todo.sh; sed -n 160,330p todo.sh",
+"description": "Read usage and help text in todo.sh"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "sed -n 790,830p todo.sh; grep -n \"^[a-zA-Z_]*()\" todo.sh | head -80; sed -n 1360,1400p todo.sh; sed -n 1470,1500p todo.sh",
+"description": "Read dispatch, list helpers and report action"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "sed -n 1052,1068p todo.sh; grep -n \"report\\|listcon\\|shorthelp\" todo_completion USAGE.md README.md tests/t6*.sh tests/t2100-help.sh tests/t2120-shorthelp.sh | head -60; grep -n \"SOURCEVAR\\|TODO_FILE=\\|DONE_FILE=\\|sed()\" -A3 todo.sh | head -40; grep -n \"^ *\\\"\\?[a-z]*\\\"\\? *)\\|^\\\"[a-z|]*\\\"\" todo.sh | head -80",
+"description": "Inspect helpers, completion, usage docs and dispatch cases"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0005",
+{
+"command": "cat todo_completion; echo ----; grep -n \"awk\" todo.sh | head; echo ----; sed -n 560,600p todo.sh; echo ----; cat tests/Makefile | head -30; echo ----; cat tests/t2120-shorthelp.sh; echo ----; sed -n 1,40p tests/t2110-help-action.sh; echo ----; grep -rn \"stats\\|listcon\" tests/t6000-completion.sh | head; echo; cat Makefile | head -60",
+"description": "Read completion file, option parsing, tests and Makefile"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0006",
+{
+"command": "grep -n \"^test\" -A8 Makefile; grep -n \"getopts\" todo.sh; (cd tests && timeout 900 ./aggregate-results.sh >/dev/null 2>&1; true); ls tests | grep -i result; (cd tests && for t in t*.sh; do ./$t >/dev/null 2>&1 && echo \"PASS $t\" || echo \"FAIL $t\"; done) > /tmp/baseline.txt 2>&1; grep -c PASS /tmp/baseline.txt; grep FAIL /tmp/baseline.txt; git status --short",
+"description": "Find test target and record baseline test results"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0007",
+{
+"command": "grep -n \"test_todo_session\\|^test_\\|die()\" -A12 tests/test-lib.sh | sed -n 1,80p; sed -n 375,381p todo.sh; sed -n 1321,1331p todo.sh; sed -n 1305,1321p todo.sh; sed -n 100,103p todo.sh",
+"description": "Read test helper functions and help dispatch"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0008",
+{
+"replace_all": false,
+"file_path": "{{P}}/todo.sh",
+"old_string": "hasCustomAction()",
+"new_string": "_stats()\n{\n    # Count open and done tasks in total and per priority, project and\n    # context. A task in done.txt, or one in todo.txt marked \"x \", is done.\n    # Each project or context is counted once per task, even if repeated.\n    # Pass \"1\" as $1 to get CSV output instead of the plain report.\n    local csv=$1\n    local tab=$'\\t'\n\n    # Stage 1 emits one row per key: section, sort key, label, open, done.\n    # Sections are 0 (total), 1 (priority), 2 (project), 3 (context).\n    DONE_PATH=\"$DONE_FILE\" awk -v OFS='\\t' '\n        BEGIN { doneFile = ENVIRON[\"DONE_PATH\"] }\n        /^[[:space:]]*$/ { next }\n        {\n            isDone = (FILENAME == doneFile || $0 ~ /^x /)\n            state = isDone ? \"done\" : \"open\"\n            totals[state]++\n\n            priKey = \"[\"                 # sorts after A-Z\n            priLabel = \"(no priority)\"\n            if (!isDone && $0 ~ /^\\([A-Z]\\) /) {\n                priKey = substr($0, 2, 1)\n                priLabel = \"(\" priKey \")\"\n            }\n            rows[\"1\" SUBSEP priKey SUBSEP priLabel] = 1\n            count[\"1\" SUBSEP priKey SUBSEP priLabel SUBSEP state]++\n\n            for (i = 1; i <= NF; i++) {\n                w = $i\n                sigil = substr(w, 1, 1)\n                if (length(w) < 2 || (sigil != \"+\" && sigil != \"@\")) continue\n                if (seen[NR, w]++) continue\n                section = (sigil == \"+\") ? \"2\" : \"3\"\n                rows[section SUBSEP w SUBSEP w] = 1\n                count[section SUBSEP w SUBSEP w SUBSEP state]++\n            }\n        }\n        END {\n            print \"0\\t\\ttotal\\t\" totals[\"open\"] + 0 \"\\t\" totals[\"done\"] + 0\n            for (r in rows) {\n                split(r, p, SUBSEP)\n                print p[1] \"\\t\" p[2] \"\\t\" p[3] \"\\t\" count[r SUBSEP \"open\"] + 0 \"\\t\" count[r SUBSEP \"done\"] + 0\n            }\n        }\n    ' \"$TODO_FILE\" \"$DONE_FILE\" \\\n        | LC_ALL=C sort -t \"$tab\" -k1,1 -k2,2 \\\n        | awk -F '\\t' -v csv=\"$csv\" '\n        function csvField(s) {\n            if (s ~ /[\",]/) { gsub(/\"/, \"\\\"\\\"\", s); return \"\\\"\" s \"\\\"\" }\n            return s\n        }\n        $1 == \"0\" { total = $4 \"\\t\" $5; next }\n        {\n            body[$1] = body[$1] (csv == \"1\" \\\n                ? \"priority,projectcontext,\"  \\\n                : \"\")\n        }\n        END { }\n        ' 2>/dev/null\n}\n\nhasCustomAction()"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0009",
+{
+"replace_all": false,
+"file_path": "{{P}}/todo.sh",
+"old_string": "        | awk -F '\\t' -v csv=\"$csv\" '\n        function csvField(s) {\n            if (s ~ /[\",]/) { gsub(/\"/, \"\\\"\\\"\", s); return \"\\\"\" s \"\\\"\" }\n            return s\n        }\n        $1 == \"0\" { total = $4 \"\\t\" $5; next }\n        {\n            body[$1] = body[$1] (csv == \"1\" \\\n                ? \"priority,projectcontext,\"  \\\n                : \"\")\n        }\n        END { }\n        ' 2>/dev/null\n}",
+"new_string": "        | awk -F '\\t' -v csv=\"$csv\" '\n        function csvField(s) {\n            if (s ~ /[\",]/) { gsub(/\"/, \"\\\"\\\"\", s); return \"\\\"\" s \"\\\"\" }\n            return s\n        }\n        BEGIN {\n            sectionName[1] = \"Priorities\"; csvType[1] = \"priority\"\n            sectionName[2] = \"Projects\";   csvType[2] = \"project\"\n            sectionName[3] = \"Contexts\";   csvType[3] = \"context\"\n        }\n        $1 == \"0\" { openTotal = $4; doneTotal = $5; next }\n        {\n            n[$1]++\n            if (csv == \"1\")\n                body[$1] = body[$1] csvType[$1] \",\" csvField($3) \",\" $4 \",\" $5 \"\\n\"\n            else\n                body[$1] = body[$1] sprintf(\"  %-20s %5d open %5d done\\n\", $3, $4, $5)\n        }\n        END {\n            if (csv == \"1\") {\n                print \"type,name,open,done\"\n                print \"total,,\" openTotal \",\" doneTotal\n                for (s = 1; s <= 3; s++) printf \"%s\", body[s]\n            } else {\n                print \"Open tasks: \" openTotal\n                print \"Done tasks: \" doneTotal\n                for (s = 1; s <= 3; s++) {\n                    print \"\"\n                    print sectionName[s] \":\"\n                    if (n[s]) printf \"%s\", body[s]\n                    else print \"  (none)\"\n                }\n            }\n        }\n    '\n}"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0010",
+{
+"replace_all": false,
+"file_path": "{{P}}/todo.sh",
+"old_string": "\"deduplicate\")\n    if [ \"$TODOTXT_PRESERVE_LINE_NUMBERS\" = 0 ]; then",
+"new_string": "\"stats\")\n    shift # was \"stats\"; new $1 may be -c\n    statsCSV=0\n    if [ \"$1\" = \"-c\" ]; then\n        statsCSV=1\n        shift\n    fi\n    [ $# -eq 0 ] || die \"usage: $TODO_SH stats [-c]\"\n    _stats \"$statsCSV\"\n    ;;\n\n\"deduplicate\")\n    if [ \"$TODOTXT_PRESERVE_LINE_NUMBERS\" = 0 ]; then"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0011",
+{
+"replace_all": false,
+"file_path": "{{P}}/todo.sh",
+"old_string": "\t\t    report\n\t\t    shorthelp\n\n\t\t  Actions can be added",
+"new_string": "\t\t    report\n\t\t    shorthelp\n\t\t    stats [-c]\n\n\t\t  Actions can be added"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0012",
+{
+"replace_all": false,
+"file_path": "{{P}}/todo.sh",
+"old_string": "\t\t    shorthelp\n\t\t      List the one-line usage of all built-in and add-on actions.\n\n\tEndActionsHelp",
+"new_string": "\t\t    shorthelp\n\t\t      List the one-line usage of all built-in and add-on actions.\n\n\t\t    stats [-c]\n\t\t      Shows the number of open and done tasks, in total and per\n\t\t      priority, per project (+) and per context (@). Each section\n\t\t      is sorted by name. Done tasks are those in done.txt and\n\t\t      those marked with \"x \" in todo.txt. Nothing is archived.\n\t\t      With -c, prints CSV (type,name,open,done) instead.\n\n\tEndActionsHelp"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0013",
+{
+"command": "mkdir -p /tmp/st && cd /tmp/st && rm -f * && printf 'export TODO_DIR=\"/tmp/st/d\"\\nexport TODOTXT_VERBOSE=1\\n' > cfg && mkdir -p d && cat > d/todo.txt <<'EOF'\n(B) smell the uppercase Roses +flowers @outside\nstop and think @outside +flowers\n(A) call mom +family @phone\nx 2009-02-13 done item +flowers @home\nmake the coffee +home @home +home\n+lone @x,y\nEOF\ncat > d/done.txt <<'EOF'\nx 2009-01-01 archived +family @phone\nEOF\nS={{P}}/todo.sh; $S -d cfg stats; echo \"rc=$?\"; echo ---; $S -d cfg stats -c; echo \"rc=$?\"; $S -d cfg stats extra; echo \"rc=$?\"; $S -d cfg stats -x; echo \"rc=$?\"; md5sum d/*; $S -d cfg -c stats | head -2",
+"description": "Manually exercise the new stats action in a scratch dir"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0014",
+{
+"command": "rm -rf /tmp/st && mkdir -p /tmp/st/d && cd /tmp/st && printf 'export TODO_DIR=\"/tmp/st/d\"\\nexport TODOTXT_VERBOSE=1\\n' > cfg && cat > d/todo.txt <<'EOF'\n(B) smell the uppercase Roses +flowers @outside\nstop and think @outside +flowers\n(A) call mom +family @phone\nx 2009-02-13 done item +flowers @home\nmake the coffee +home @home +home\n+lone @x,y\nEOF\ncat > d/done.txt <<'EOF'\nx 2009-01-01 archived +family @phone\nEOF\nS={{P}}/todo.sh; $S -d cfg stats; echo \"rc=$?\"; echo ---; $S -d cfg stats -c; echo \"rc=$?\"; $S -d cfg stats extra; echo \"rc=$?\"; $S -d cfg stats -x; echo \"rc=$?\"; md5sum d/*; $S -d cfg -c stats | head -2",
+"description": "Manually exercise the new stats action in a scratch dir"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0015",
+{
+"command": "sed -n 190,215p USAGE.md; grep -n \"^##\\|^###\" USAGE.md | head -60",
+"description": "Read USAGE.md report and shorthelp sections"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0016",
+{
+"command": "sed -n 130,140p USAGE.md && sed -n 218,224p USAGE.md",
+"description": "Read listcon section and -c option docs"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0017",
+{
+"replace_all": false,
+"file_path": "{{P}}/USAGE.md",
+"old_string": "```shell\ntodo.sh shorthelp\n```\n\n",
+"new_string": "```shell\ntodo.sh shorthelp\n```\n\n### `stats`\nShows the number of open and done tasks, in total and per priority, per project (+)\nand per context (@). Each section is sorted by name. Done tasks are those in done.txt\nand those marked with `x ` in todo.txt. Nothing is archived.\n\nWith `-c`, the output is CSV with the columns `type,name,open,done`. The `-c` after\n`stats` is the CSV flag; the global `-c` option (color mode) must come before the action.\n\n```shell\ntodo.sh stats [-c]\n```\n\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0018",
+{
+"command": "python3 - <<'EOF'\nimport re\np='todo_completion'\ns=open(p).read()\na='mv prepend prep pri p replace report shorthelp\"'\nassert s.count(a)==1\ns=s.replace(a,'mv prepend prep pri p replace report shorthelp stats\"')\nb='''            help)\n                completions=\"$COMMANDS $(eval TODOTXT_VERBOSE=0 \"$_todo_sh\" command listaddons 2>/dev/null)\";;\n'''\nassert s.count(b)==1\ns=s.replace(b,b+'''            stats)\n                completions=\"-c\";;\n''')\nopen(p,'w').write(s)\nEOF\ngit diff --stat; grep -n \"stats\" todo_completion",
+"description": "Add stats to bash completion command list"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0019",
+{
+"replace_all": false,
+"file_path": "{{P}}/CHANGELOG.md",
+"old_string": "## [Unreleased]\n",
+"new_string": "## [Unreleased]\n\n### Added\n- `stats` action shows the number of open and done tasks, in total and per priority, project and context, sorted by name; `stats -c` prints CSV\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0020",
+{
+"command": "grep -rn \"usage: \" tests/*.sh | head -5; grep -n \"TODO_SH=\" todo.sh; grep -n \"test_todo_session ()\" -A25 tests/test-lib.sh | head -50; grep -n \"done.txt\\|DONE_FILE\" tests/test-lib.sh | head",
+"description": "Check usage-message conventions and test helper setup"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0021",
+{
+"command": "grep -n \"TODO_SH\" todo.sh | head -5; grep -n \"TODO_SH\\|todo.sh\" tests/test-lib.sh | head; grep -n \"test_expect_success\\|test_expect_output\" -A6 tests/test-lib.sh | sed -n 1,20p; sed -n 1,30p tests/t1300-ls.sh",
+"description": "Check how TODO_SH and test_expect helpers are defined"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0022",
+{
+"command": "grep -ln \"test_cmp\" tests/*.sh | head -3; grep -n \"^test_cmp\" -A3 tests/test-lib.sh; grep -rn \"cat > expect\" tests/*.sh | head -3",
+"description": "Check for test_cmp helper and expect-file conventions"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Write",
+"toolu_s0023",
+{
+"file_path": "{{P}}/tests/t2300-stats.sh",
+"content": "#!/usr/bin/env bash\n\ntest_description='stats functionality\n\nThis test checks the counts of open and done tasks in total and per\npriority, project and context, in plain and CSV output.\n'\n. ./test-lib.sh\n\ntest_expect_success 'stats with empty files' '\n    : > todo.txt &&\n    : > done.txt &&\n    cat > expect <<-EOF &&\n\tOpen tasks: 0\n\tDone tasks: 0\n\n\tPriorities:\n\t  (none)\n\n\tProjects:\n\t  (none)\n\n\tContexts:\n\t  (none)\n\tEOF\n    todo.sh stats > output &&\n    test_cmp expect output\n'\n\ntest_expect_success 'stats -c with empty files' '\n    : > todo.txt &&\n    : > done.txt &&\n    cat > expect <<-EOF &&\n\ttype,name,open,done\n\ttotal,,0,0\n\tEOF\n    todo.sh stats -c > output &&\n    test_cmp expect output\n'\n\ncat > todo.txt <<EOF\n(B) smell the uppercase Roses +flowers @outside\nstop and think @outside +flowers\n(A) call mom +family @phone\nx 2009-02-13 done item +flowers @home\nmake the coffee +home @home +home\n+lone @x,y\nEOF\ncat > done.txt <<EOF\nx 2009-01-01 archived +family @phone\nEOF\ncp todo.txt todo.txt.orig\n\ntest_expect_success 'stats counts open and done tasks' '\n    cat > expect <<-EOF &&\n\tOpen tasks: 5\n\tDone tasks: 2\n\n\tPriorities:\n\t  (A)                      1 open     0 done\n\t  (B)                      1 open     0 done\n\t  (no priority)            3 open     2 done\n\n\tProjects:\n\t  +family                  1 open     1 done\n\t  +flowers                 2 open     1 done\n\t  +home                    1 open     0 done\n\t  +lone                    1 open     0 done\n\n\tContexts:\n\t  @home                    1 open     1 done\n\t  @outside                 2 open     0 done\n\t  @phone                   1 open     1 done\n\t  @x,y                     1 open     0 done\n\tEOF\n    todo.sh stats > output &&\n    test_cmp expect output\n'\n\ntest_expect_success 'stats -c outputs CSV' '\n    cat > expect <<-EOF &&\n\ttype,name,open,done\n\ttotal,,5,2\n\tpriority,(A),1,0\n\tpriority,(B),1,0\n\tpriority,(no priority),3,2\n\tproject,+family,1,1\n\tproject,+flowers,2,1\n\tproject,+home,1,0\n\tproject,+lone,1,0\n\tcontext,@home,1,1\n\tcontext,@outside,2,0\n\tcontext,@phone,1,1\n\tcontext,\"@x,y\",1,0\n\tEOF\n    todo.sh stats -c > output &&\n    test_cmp expect output\n'\n\ntest_expect_success 'stats does not change or archive files' '\n    todo.sh stats >/dev/null &&\n    todo.sh stats -c >/dev/null &&\n    test_cmp todo.txt.orig todo.txt &&\n    cat > expect <<-EOF &&\n\tx 2009-01-01 archived +family @phone\n\tEOF\n    test_cmp expect done.txt\n'\n\ntest_todo_session 'stats rejects unknown arguments' <<'EOF'\n>>> todo.sh stats extra\nusage: todo.sh stats [-c]\n=== 1\n\n>>> todo.sh stats -x\nusage: todo.sh stats [-c]\n=== 1\nEOF\n\ntest_done\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0024",
+{
+"command": "cd {{P}}/tests && ./t2300-stats.sh -v 2>&1 | tail -40; echo \"rc=$?\"",
+"description": "Run the new stats test verbosely"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0025",
+{
+"command": "ls -l t1300-ls.sh t2100-help.sh t2300-stats.sh && chmod +x t2300-stats.sh && ./t2300-stats.sh 2>&1 | tail -30; echo \"rc=${PIPESTATUS[0]}\"",
+"description": "Make new test executable and run it"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0026",
+{
+"command": "for t in t*.sh; do ./$t >/tmp/out-$t.log 2>&1 && echo \"PASS $t\" || echo \"FAIL $t\"; done > /tmp/after.txt 2>&1; grep -c PASS /tmp/after.txt; grep FAIL /tmp/after.txt; diff <(sort /tmp/baseline.txt) <(sort /tmp/after.txt)",
+"description": "Run full test suite and diff against baseline"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0027",
+{
+"command": "cd /tmp && for t in t6000-completion.sh t6050-completion-addons.sh t6100-completion-help.sh; do echo \"== $t\"; grep -n \"FAIL\\|expected\\|got\" -A12 /tmp/out-$t.log | head -60; done",
+"description": "Inspect completion test failure output"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0028",
+{
+"command": "cd {{P}}/tests && grep -n \"^shorthelp$\\|shorthelp\" t6*.sh",
+"description": "Locate shorthelp entries in completion tests"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0029",
+{
+"command": "cd {{P}}/tests && grep -n \"report\" t6000-completion.sh t6050-completion-addons.sh t6100-completion-help.sh | head; grep -n \"COMMANDS\\|readonly\" t6000-completion.sh | head",
+"description": "Find where the completion tests list actions"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0030",
+{
+"command": "sed -n 1,30p t6000-completion.sh; grep -n \"completion-test-lib\\|source\\|^\\. \" t6000-completion.sh t6100-completion-help.sh | head; grep -n \"report\\|shorthelp\" completion-test-lib.sh | head",
+"description": "Read completion test setup and helper library"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0031",
+{
+"command": "python3 - <<'EOF'\np='completion-test-lib.sh'\ns=open(p).read()\na='replace report shorthelp\\''\nassert s.count(a)==1, s.count(a)\ns=s.replace(a,'replace report shorthelp stats\\'')\nopen(p,'w').write(s)\nEOF\ngit diff completion-test-lib.sh | tail -4; for t in t6000-completion.sh t6050-completion-addons.sh t6100-completion-help.sh; do ./$t >/tmp/o.log 2>&1 && echo \"PASS $t\" || { echo \"FAIL $t\"; cat /tmp/o.log | head -30; }; done",
+"description": "Add stats to completion test action list and rerun"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0032",
+{
+"command": "python3 - <<'EOF'\np='t6000-completion.sh'\ns=open(p).read()\na=\"test_todo_completion 'nothing after action' 'todo.sh archive ' ''\\n\"\nassert s.count(a)==1\ns=s.replace(a,a+\"test_todo_completion 'option after stats action' 'todo.sh stats ' '-c'\\n\")\nopen(p,'w').write(s)\nEOF\n./t6000-completion.sh 2>&1 | tail -3",
+"description": "Add completion test for stats option and run it"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0033",
+{
+"command": "for t in t*.sh; do ./$t >/tmp/out-$t.log 2>&1 && echo \"PASS $t\" || echo \"FAIL $t\"; done > /tmp/after.txt 2>&1; echo \"pass: $(grep -c PASS /tmp/after.txt)\"; grep FAIL /tmp/after.txt; diff <(sort /tmp/baseline.txt) <(sort /tmp/after.txt); cd .. && ./todo.sh -d /dev/null shorthelp 2>/dev/null | head -0; cd /tmp/st && {{P}}/todo.sh -d cfg help stats; {{P}}/todo.sh -d cfg shorthelp | tail -4; {{P}}/todo.sh -d cfg -h | sed -n '/Built-in/,$p' | head -0",
+"description": "Rerun full suite, diff baseline, and check help output"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0034",
+{
+"command": "git status --short && git diff --stat && cd /tmp/st && {{P}}/todo.sh -d cfg shorthelp | grep stats; rm -rf /tmp/st",
+"description": "Check git status and confirm shorthelp lists stats"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

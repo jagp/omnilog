@@ -1,0 +1,7 @@
+# The launcher runs on systems that do not accept CRLF; the programs must stay byte for byte.
+* text=auto
+*.sh text eol=lf
+bin/omnilog text eol=lf
+bin/omnilog-* binary
+bin/omnilog.exe binary
+evals/sealed/** -text

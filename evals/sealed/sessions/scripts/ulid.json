@@ -1,0 +1,184 @@
+{
+"id": "ulid",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status --short && git log --oneline | head -5 && find . -path ./.git -prune -o -type f -print | head -100 && cat go.mod 2>/dev/null && ls cmd/ulid && cat cmd/ulid/*.go",
+"description": "Inspect repo layout and ulid command source"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "which go python3 jq; go version; cat .gitignore; grep -n \"^func \" ulid.go | head -50; ls testdata 2>/dev/null; go build ./... && go test ./... 2>&1 | tail -5",
+"description": "Check tools, exported API, and baseline build/test"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "grep -n \"func (.*) \\(IntLong\\|BoolLong\\|Getopt\\)(\" $(go env GOMODCACHE)/github.com/pborman/getopt/v2@v2.2.0/*.go | head; grep -n \"Args\\b\" $(go env GOMODCACHE)/github.com/pborman/getopt/v2@v2.2.0/getopt.go | head -5",
+"description": "Check getopt API for int and bool long flags"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0003",
+{
+"replace_all": false,
+"file_path": "{{P}}/cmd/ulid/main.go",
+"old_string": "import (\n\tcryptorand \"crypto/rand\"\n\t\"fmt\"\n\tmathrand \"math/rand\"\n\t\"os\"\n\t\"strings\"\n\t\"time\"\n\n\t\"github.com/oklog/ulid\"\n\tgetopt \"github.com/pborman/getopt/v2\"\n)",
+"new_string": "import (\n\tcryptorand \"crypto/rand\"\n\t\"encoding/json\"\n\t\"fmt\"\n\tmathrand \"math/rand\"\n\t\"os\"\n\t\"strings\"\n\t\"time\"\n\n\t\"github.com/oklog/ulid\"\n\tgetopt \"github.com/pborman/getopt/v2\"\n)"
+}
+],
+[
+"Edit",
+"toolu_s0004",
+{
+"replace_all": false,
+"file_path": "{{P}}/cmd/ulid/main.go",
+"old_string": "\tfs := getopt.New()\n\tvar (\n\t\tformat = fs.StringLong(\"format\", 'f', \"default\", \"when parsing, show times in this format: default, rfc3339, unix, ms\", \"<format>\")\n\t\tlocal  = fs.BoolLong(\"local\", 'l', \"when parsing, show local time instead of UTC\")\n\t\tquick  = fs.BoolLong(\"quick\", 'q', \"when generating, use non-crypto-grade entropy\")\n\t\tzero   = fs.BoolLong(\"zero\", 'z', \"when generating, fix entropy to all-zeroes\")\n\t\thelp   = fs.BoolLong(\"help\", 'h', \"print this help text\")\n\t)\n\tif err := fs.Getopt(os.Args, nil); err != nil {\n\t\tfmt.Fprintf(os.Stderr, \"%v\\n\", err)\n\t\tos.Exit(1)\n\t}\n\tif *help {\n\t\tfs.PrintUsage(os.Stderr)\n\t\tos.Exit(0)\n\t}",
+"new_string": "\tfs := getopt.New()\n\tvar (\n\t\tformat = fs.StringLong(\"format\", 'f', \"default\", \"when parsing, show times in this format: default, rfc3339, unix, ms\", \"<format>\")\n\t\tlocal  = fs.BoolLong(\"local\", 'l', \"when parsing, show local time instead of UTC\")\n\t\tquick  = fs.BoolLong(\"quick\", 'q', \"when generating, use non-crypto-grade entropy\")\n\t\tzero   = fs.BoolLong(\"zero\", 'z', \"when generating, fix entropy to all-zeroes\")\n\t\tcount  = fs.IntLong(\"count\", 'n', 1, \"when generating, print this many ULIDs\", \"<n>\")\n\t\tasJSON = fs.BoolLong(\"json\", 0, \"when generating, print a JSON array of {ulid, time} objects\")\n\t\thelp   = fs.BoolLong(\"help\", 'h', \"print this help text\")\n\t)\n\t// getopt parses \"-json\" as the bundled short flags -j -s -o -n, so accept\n\t// the single-dash spelling by rewriting it to the long form first.\n\targs := make([]string, len(os.Args))\n\tfor i, a := range os.Args {\n\t\tif a == \"-json\" {\n\t\t\ta = \"--json\"\n\t\t}\n\t\targs[i] = a\n\t}\n\tif err := fs.Getopt(args, nil); err != nil {\n\t\tfmt.Fprintf(os.Stderr, \"%v\\n\", err)\n\t\tos.Exit(1)\n\t}\n\tif *help {\n\t\tfs.PrintUsage(os.Stderr)\n\t\tos.Exit(0)\n\t}\n\tif *count < 1 {\n\t\tfmt.Fprintf(os.Stderr, \"invalid --count %d: must be at least 1\\n\", *count)\n\t\tos.Exit(1)\n\t}"
+}
+],
+[
+"Edit",
+"toolu_s0005",
+{
+"replace_all": false,
+"file_path": "{{P}}/cmd/ulid/main.go",
+"old_string": "\tswitch args := fs.Args(); len(args) {\n\tcase 0:\n\t\tgenerate(*quick, *zero)\n\tdefault:\n\t\tparse(args[0], *local, formatFunc)\n\t}\n}\n\nfunc generate(quick, zero bool) {\n\tentropy := cryptorand.Reader\n\tif quick {\n\t\tseed := time.Now().UnixNano()\n\t\tsource := mathrand.NewSource(seed)\n\t\tentropy = mathrand.New(source)\n\t}\n\tif zero {\n\t\tentropy = zeroReader{}\n\t}\n\n\tid, err := ulid.New(ulid.Timestamp(time.Now()), entropy)\n\tif err != nil {\n\t\tfmt.Fprintf(os.Stderr, \"%v\\n\", err)\n\t\tos.Exit(1)\n\t}\n\n\tfmt.Fprintf(os.Stdout, \"%s\\n\", id)\n}",
+"new_string": "\tswitch args := fs.Args(); len(args) {\n\tcase 0:\n\t\tgenerate(*quick, *zero, *count, *asJSON)\n\tdefault:\n\t\tif *asJSON || fs.IsSet(\"count\") {\n\t\t\tfmt.Fprintf(os.Stderr, \"--count and --json only apply when generating\\n\")\n\t\t\tos.Exit(1)\n\t\t}\n\t\tparse(args[0], *local, formatFunc)\n\t}\n}\n\nfunc generate(quick, zero bool, count int, asJSON bool) {\n\tentropy := cryptorand.Reader\n\tif quick {\n\t\tseed := time.Now().UnixNano()\n\t\tsource := mathrand.NewSource(seed)\n\t\tentropy = mathrand.New(source)\n\t}\n\tif zero {\n\t\tentropy = zeroReader{}\n\t}\n\n\tids := make([]ulid.ULID, 0, count)\n\tfor i := 0; i < count; i++ {\n\t\tid, err := ulid.New(ulid.Timestamp(time.Now()), entropy)\n\t\tif err != nil {\n\t\t\tfmt.Fprintf(os.Stderr, \"%v\\n\", err)\n\t\t\tos.Exit(1)\n\t\t}\n\t\tids = append(ids, id)\n\t}\n\n\tif !asJSON {\n\t\tfor _, id := range ids {\n\t\t\tfmt.Fprintf(os.Stdout, \"%s\\n\", id)\n\t\t}\n\t\treturn\n\t}\n\n\ttype entry struct {\n\t\tULID string `json:\"ulid\"`\n\t\tTime string `json:\"time\"`\n\t}\n\tout := make([]entry, len(ids))\n\tfor i, id := range ids {\n\t\tout[i] = entry{\n\t\t\tULID: id.String(),\n\t\t\tTime: time.UnixMilli(int64(id.Time())).UTC().Format(\"2006-01-02T15:04:05.000Z07:00\"),\n\t\t}\n\t}\n\tenc := json.NewEncoder(os.Stdout)\n\tenc.SetIndent(\"\", \"  \")\n\tif err := enc.Encode(out); err != nil {\n\t\tfmt.Fprintf(os.Stderr, \"%v\\n\", err)\n\t\tos.Exit(1)\n\t}\n}"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0006",
+{
+"command": "gofmt -l cmd/ && go vet ./cmd/ulid && go build -o /tmp/ulidbin ./cmd/ulid && /tmp/ulidbin -n 3 && /tmp/ulidbin -json -n 2 && /tmp/ulidbin --json && /tmp/ulidbin -n 0; /tmp/ulidbin -n 2 01ARZ3NDEKTSV4RRFFQ69G5FAV; /tmp/ulidbin -f rfc3339 01ARZ3NDEKTSV4RRFFQ69G5FAV",
+"description": "Vet, build, and exercise new flags"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0007",
+{
+"command": "mkdir -p /tmp/gen && cd {{P}} && /tmp/ulidbin -json -n 200 > /tmp/gen/ids.json && /tmp/ulidbin -n 500 > testdata/ulids.txt 2>/dev/null || (mkdir -p testdata && /tmp/ulidbin -n 500 > testdata/ulids.txt); cat > /tmp/gen/users.py <<'EOF'\nimport json, random, sys\n\nids_path, out_path = sys.argv[1], sys.argv[2]\nrng = random.SystemRandom()\nfirst = [\"Alice\", \"Bruno\", \"Chen\", \"Dara\", \"Eli\", \"Fatima\", \"Goran\", \"Hana\", \"Ivan\", \"Jun\",\n         \"Kofi\", \"Lena\", \"Mateo\", \"Nadia\", \"Omar\", \"Priya\", \"Quinn\", \"Rosa\", \"Sven\", \"Tara\",\n         \"Uma\", \"Viktor\", \"Wen\", \"Ximena\", \"Yusuf\", \"Zoe\"]\nlast = [\"Adler\", \"Bauer\", \"Castro\", \"Dimitrov\", \"Okafor\", \"Fischer\", \"Garcia\", \"Haddad\", \"Ito\",\n        \"Jensen\", \"Kim\", \"Lindqvist\", \"Moreau\", \"Nguyen\", \"Ortiz\", \"Patel\", \"Reyes\", \"Silva\",\n        \"Tanaka\", \"Varga\", \"Walsh\", \"Yilmaz\", \"Zhou\", \"Brooks\", \"Novak\", \"Hughes\"]\n\nwith open(ids_path, encoding=\"utf-8\") as f:\n    entries = json.load(f)\n\nseen = set()\nusers = []\nfor e in entries:\n    f_, l_ = rng.choice(first), rng.choice(last)\n    base = f\"{f_.lower()}.{l_.lower()}\"\n    email = f\"{base}@example.com\"\n    n = 2\n    while email in seen:\n        email = f\"{base}{n}@example.com\"\n        n += 1\n    seen.add(email)\n    users.append({\n        \"id\": e[\"ulid\"],\n        \"name\": f\"{f_} {l_}\",\n        \"email\": email,\n        \"signup_at\": e[\"time\"],\n    })\n\nwith open(out_path, \"w\", encoding=\"utf-8\") as f:\n    json.dump(users, f, indent=2)\n    f.write(\"\\n\")\nEOF\npython3 -I /tmp/gen/users.py /tmp/gen/ids.json testdata/users.json && jq 'length' testdata/users.json && jq '.[0]' testdata/users.json && wc -l testdata/ulids.txt && head -2 testdata/ulids.txt",
+"description": "Generate ULID inputs and build users and ulids data files"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0008",
+{
+"command": "head -20 ulid_test.go",
+"description": "Check existing test package and imports"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Write",
+"toolu_s0009",
+{
+"file_path": "{{P}}/testdata_test.go",
+"content": "package ulid_test\n\nimport (\n\t\"bufio\"\n\t\"encoding/json\"\n\t\"os\"\n\t\"testing\"\n\t\"time\"\n\n\t\"github.com/oklog/ulid\"\n)\n\n// The files in testdata/ were generated with cmd/ulid (see the -n and -json\n// flags). This test checks that every id in them parses, is unique, and that\n// the signup times recorded for users match the time encoded in their ids.\n\nfunc TestTestdataUlidsTxt(t *testing.T) {\n\tf, err := os.Open(\"testdata/ulids.txt\")\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tdefer f.Close()\n\n\tseen := make(map[ulid.ULID]int)\n\tsc := bufio.NewScanner(f)\n\tline := 0\n\tfor sc.Scan() {\n\t\tline++\n\t\ts := sc.Text()\n\t\tid, err := ulid.ParseStrict(s)\n\t\tif err != nil {\n\t\t\tt.Fatalf(\"testdata/ulids.txt:%d: %q does not parse: %v\", line, s, err)\n\t\t}\n\t\tif prev, ok := seen[id]; ok {\n\t\t\tt.Fatalf(\"testdata/ulids.txt:%d: %s duplicates line %d\", line, s, prev)\n\t\t}\n\t\tseen[id] = line\n\t}\n\tif err := sc.Err(); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif len(seen) != 500 {\n\t\tt.Errorf(\"testdata/ulids.txt: got %d ids, want 500\", len(seen))\n\t}\n}\n\nfunc TestTestdataUsersJSON(t *testing.T) {\n\traw, err := os.ReadFile(\"testdata/users.json\")\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tvar users []struct {\n\t\tID       string    `json:\"id\"`\n\t\tName     string    `json:\"name\"`\n\t\tEmail    string    `json:\"email\"`\n\t\tSignupAt time.Time `json:\"signup_at\"`\n\t}\n\tif err := json.Unmarshal(raw, &users); err != nil {\n\t\tt.Fatalf(\"testdata/users.json: %v\", err)\n\t}\n\tif len(users) != 200 {\n\t\tt.Errorf(\"testdata/users.json: got %d users, want 200\", len(users))\n\t}\n\n\tids := make(map[ulid.ULID]int)\n\temails := make(map[string]int)\n\tfor i, u := range users {\n\t\tid, err := ulid.ParseStrict(u.ID)\n\t\tif err != nil {\n\t\t\tt.Fatalf(\"user %d: id %q does not parse: %v\", i, u.ID, err)\n\t\t}\n\t\tif prev, ok := ids[id]; ok {\n\t\t\tt.Fatalf(\"user %d: id %s duplicates user %d\", i, u.ID, prev)\n\t\t}\n\t\tids[id] = i\n\n\t\tif u.Name == \"\" {\n\t\t\tt.Errorf(\"user %d: empty name\", i)\n\t\t}\n\t\tif prev, ok := emails[u.Email]; ok {\n\t\t\tt.Errorf(\"user %d: email %s duplicates user %d\", i, u.Email, prev)\n\t\t}\n\t\temails[u.Email] = i\n\t\tif len(u.Email) < len(\"@example.com\") || u.Email[len(u.Email)-len(\"@example.com\"):] != \"@example.com\" {\n\t\t\tt.Errorf(\"user %d: email %q is not at example.com\", i, u.Email)\n\t\t}\n\n\t\t// The signup time must equal the millisecond time encoded in the id.\n\t\twant := ulid.Time(id.Time()).UTC()\n\t\tif !u.SignupAt.UTC().Equal(want) {\n\t\t\tt.Errorf(\"user %d: signup_at %s does not match ulid time %s\",\n\t\t\t\ti, u.SignupAt.UTC().Format(time.RFC3339Nano), want.Format(time.RFC3339Nano))\n\t\t}\n\t}\n}\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0010",
+{
+"command": "python3 -I - <<'EOF'\np=\"testdata_test.go\"\ns=open(p).read()\ns=s.replace('\\t\"os\"\\n\\t\"testing\"','\\t\"os\"\\n\\t\"strings\"\\n\\t\"testing\"',1)\ns=s.replace('if len(u.Email) < len(\"@example.com\") || u.Email[len(u.Email)-len(\"@example.com\"):] != \"@example.com\" {','if !strings.HasSuffix(u.Email, \"@example.com\") {',1)\nopen(p,\"w\").write(s)\nEOF\ngofmt -l . ; go vet . && go test -v -run Testdata . 2>&1 | tail -8 && go test ./... 2>&1 | tail -3",
+"description": "Format, vet, and run the new testdata tests"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0011",
+{
+"command": "rm -rf /tmp/mut && cp -r {{P}} /tmp/mut && cd /tmp/mut && jq '.[5].signup_at=\"2020-01-01T00:00:00.000Z\" | .[7].email=\"dup@example.com\" | .[8].id=\"01ARZ3NDEKTSV4RRFFQ69G5FAV\"' testdata/users.json > t.json && mv t.json testdata/users.json && go test -run Testdata . 2>&1 | head -20; cd / && rm -rf /tmp/mut; cd {{P}} && grep -n -i \"usage\\|-zero\\|--quick\" README.md | head; git status --short",
+"description": "Mutation-check the test on a scratch copy and review status"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0012",
+{
+"command": "sed -n 36,60p README.md",
+"description": "Read README usage section"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

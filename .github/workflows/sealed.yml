@@ -1,0 +1,134 @@
+# The final check: sets that separate agents prepared and sealed before the build was frozen.
+# Each set was scored once on Linux, by its maker. This runs the same files, unchanged, against
+# the same frozen build on GitHub's machines; the sessions run on the commit itself. evals/sealed/README.md says how to read it.
+name: sealed
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Commit whose programs are scored
+        default: dcd85765ce93a922a02fcbec6a30ecb2dc2a17a5
+  push:
+    paths:
+      - evals/sealed/**/*.py
+      - evals/sealed/**/*.json
+      - evals/sealed/**/*.dat
+      - .github/workflows/sealed.yml
+
+permissions:
+  contents: read
+
+env:
+  BUILD: ${{ inputs.build || 'dcd85765ce93a922a02fcbec6a30ecb2dc2a17a5' }}
+  PYTHONUTF8: "1"
+
+jobs:
+  score:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'sealed scores')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BUILD }}
+          path: frozen
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Altered logs
+        run: |
+          prog=frozen/bin/omnilog
+          if [ "$RUNNER_OS" = Windows ]; then prog=frozen/bin/omnilog.exe; fi
+          python -c "import hashlib;print(hashlib.sha256(open('evals/sealed/tamper/score.py','rb').read()).hexdigest())"
+          python evals/sealed/tamper/score.py "$prog" --out tamper-${{ matrix.os }}.json | tee tamper-${{ matrix.os }}.txt
+      - name: Planted secrets
+        if: always()
+        run: |
+          prog=frozen/bin/omnilog
+          if [ "$RUNNER_OS" = Windows ]; then prog=frozen/bin/omnilog.exe; fi
+          python evals/sealed/secrets/score.py "$prog" --out secrets-${{ matrix.os }}.json | tee secrets-${{ matrix.os }}.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sealed-${{ matrix.os }}
+          path: |
+            tamper-*
+            secrets-*
+
+  secrets-again:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'sealed scores')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: e9f8194bc50d8f3976faa2c3528641185431d046
+          path: frozen
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The second set of planted secrets, on the build that followed the first
+        run: |
+          prog=frozen/bin/omnilog
+          if [ "$RUNNER_OS" = Windows ]; then prog=frozen/bin/omnilog.exe; fi
+          python evals/sealed/secrets2/score.py "$prog" --out secrets2-${{ matrix.os }}.json
+          python -c "import json,sys;[print('leak', d['id'], d['how'], d['kind'], d['carriers']) for d in json.load(open(sys.argv[1]))['details'] if d['state'] not in ('removed',)]" secrets2-${{ matrix.os }}.json
+
+  sessions:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'sealed sessions')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        part: [1/2, 2/2]
+        build: ["${{ github.event.pull_request.head.sha || github.sha }}"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.build }}
+          path: frozen
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm install -g @anthropic-ai/claude-code@2.1.358
+      - name: Recorded sessions, played, recorded and replayed here
+        run: |
+          python evals/sealed/sessions/run_ci.py --plugin "$PWD/frozen" --work "$RUNNER_TEMP/sessions" --minutes 30 --part ${{ matrix.part }} 2>&1 | tee sessions.txt || true
+      - name: Steps of the replays that differ
+        run: |
+          cd "$RUNNER_TEMP/sessions"
+          for d in */; do
+            if grep -q '!!\|now differs' "$d/replay1.txt" 2>/dev/null; then echo "=== $d"; cut -c1-700 "$d/replay1.txt" | grep -A1 '!!\|now differs' | head -40; fi
+            if grep -q '"match": false' "$d/replay1.json" 2>/dev/null; then
+              prog="$GITHUB_WORKSPACE/frozen/bin/omnilog"; if [ "$RUNNER_OS" = Windows ]; then prog="$prog.exe"; fi
+              rm -rf "$RUNNER_TEMP/look"; mkdir -p "$RUNNER_TEMP/look"; cp -r "$d/git-at-start" "$RUNNER_TEMP/look/.git"
+              CLAUDE_CONFIG_DIR="$PWD/$d/config" timeout 300 "$prog" replay --here --over --quiet --into "$RUNNER_TEMP/look" "$d/project" 2>/dev/null | head -5 || true
+              diff -r -x .git -x .omnilog -x '*.jar' -x '*.class' "$d/project" "$RUNNER_TEMP/look" | cut -c1-200 | head -40 || true
+            fi
+          done

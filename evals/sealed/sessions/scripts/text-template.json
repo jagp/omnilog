@@ -1,0 +1,450 @@
+{
+"id": "text-template",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status && git log --oneline | head -5 && ls -la && find . -path ./.git -prune -o -type f -print | head -200 && cat Makefile.PL 2>/dev/null; cat Build.PL 2>/dev/null; cat cpanfile 2>/dev/null",
+"description": "Inspect repo state and layout"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "wc -l lib/Text/Template.pm && cat MANIFEST && cat t/01-basic.t | head -60 && cat t/14-broken.t | head -30 && perl -v | head -2 && prove -l 2>&1 | tail -5",
+"description": "Read manifest, a test, and run baseline tests"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "grep -n \"sub \\|\\$lines\\|LINES\\|\\\\\\\\n\\|split\\|readline\\|<\\$fh>\\|binmode\\|DELIM\\|=head\\|=item\\|=back\" lib/Text/Template.pm | head -250",
+"description": "Locate subs, line handling, and POD sections"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "sed -n 1,225p lib/Text/Template.pm",
+"description": "Read constructor, source loading, and tokenizer"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "sed -n 225,425p lib/Text/Template.pm",
+"description": "Read fill_in and file loading code"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0005",
+{
+"command": "mkdir -p /tmp/crlf && cd /tmp/crlf && cat > /tmp/crlf/run.pl <<'EOF'\nuse lib '{{P}}/lib';\nuse Text::Template;\nmy $src = \"line1\\r\\nline2 {\\$x}\\r\\n{1/0}\\r\\nline4\\r\\n{\\n  my \\$y = 5;\\n  die 'boom'\\n}\\r\\nend\\r\\n\";\nmy $t = Text::Template->new(TYPE => 'STRING', SOURCE => $src) or die $Text::Template::ERROR;\nmy $out = $t->fill_in(BROKEN => sub { my %a=@_; \"[ERR at $a{lineno}: $a{error}]\" }, HASH => {x => 'X'});\n$out =~ s/\\r/\\\\r/g; $out =~ s/\\n/\\\\n\\n/g; print $out, \"\\n\";\nmy $t2 = Text::Template->new(TYPE => 'STRING', SOURCE => \"a\\n{1/0}\\nb\\n{die 'boom'}\\n\") ;\nmy $o2 = $t2->fill_in(BROKEN => sub { my %a=@_; \"[ERR at $a{lineno}: $a{error}]\" }); print $o2;\nEOF\nperl run.pl; echo ---; perl -e 'use lib \"{{P}}/lib\"; use Text::Template; my $t=Text::Template->new(TYPE=>\"STRING\",SOURCE=>\"a\\r\\n{die qq{boom}}\\r\\n\"); print $t->fill_in(BROKEN=>sub{my %a=@_; \"[$a{lineno}: $a{error}]\"}), \"\\n\";'",
+"description": "Reproduce CRLF line-number and output behaviour"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0006",
+{
+"command": "cd /tmp/crlf && cat > cmp.pl <<'EOF'\nuse lib '{{P}}/lib';\nuse Text::Template;\nmy $base = \"a {\\$x}\\n{1/0}\\nmid\\n{\\n  my \\$y = 5;\\n  die 'boom' if \\$y;\\n  # comment here\\n}\\nlast {die 'z'}\\n{ my \\$h = <<EOT;\\nhd\\nEOT\\n}\\n{ warn qq{w\\\\n}; 'done' }\\n\";\nfor my $eol (\"\\n\", \"\\r\\n\") {\n  (my $src = $base) =~ s/\\n/$eol/g;\n  my $t = Text::Template->new(TYPE => 'STRING', SOURCE => $src) or die $Text::Template::ERROR;\n  local $SIG{__WARN__} = sub { print \"WARN: $_[0]\" };\n  my $out = $t->fill_in(BROKEN => sub { my %a=@_; \"[ERR L$a{lineno}: $a{error}]\" }, HASH => {x => 'X'});\n  $out =~ s/\\r//g;\n  print \"== \", ($eol eq \"\\n\" ? \"LF\" : \"CRLF\"), \"\\n$out\\n\";\n}\nEOF\nperl cmp.pl",
+"description": "Compare LF and CRLF rendering of same template"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0007",
+{
+"command": "cd /tmp/crlf && perl -e 'use lib \"{{P}}/lib\"; use Text::Template; my $t=Text::Template->new(TYPE=>\"STRING\",SOURCE=>\"a\\r\\n{qq{x\\\\n}}\\r\\nb {1/0}\\r\\n\"); my $o=$t->fill_in(BROKEN=>sub{my %a=@_; \"[$a{lineno}: $a{error}]\"}); $o =~ s/\\r/<CR>/g; $o =~ s/\\n/<LF>\\n/g; print $o, \"\\n\";'; cd {{P}} && sed -n 763,870p lib/Text/Template.pm && cat t/00-version.t | head -20",
+"description": "Show mixed line endings in output and read new() POD"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0008",
+{
+"replace_all": false,
+"file_path": "{{P}}/lib/Text/Template.pm",
+"old_string": "    my $broken = _param('broken', %a);\n    unless (defined $source) {\n      require Carp;\n      Carp::croak(\"Usage: $ {pack}::new(TYPE => ..., SOURCE => ...)\");\n    }\n    unless ($LEGAL_TYPE{$stype}) {\n      require Carp;\n      Carp::croak(\"Illegal value `$stype' for TYPE parameter\");\n    }\n    my $self = {TYPE => $stype,\n\t\tPREPEND => $prepend,\n                UNTAINT => $untaint,\n                BROKEN => $broken,",
+"new_string": "    my $broken = _param('broken', %a);\n    my $crlf = _param('crlf', %a);\n    unless (defined $source) {\n      require Carp;\n      Carp::croak(\"Usage: $ {pack}::new(TYPE => ..., SOURCE => ...)\");\n    }\n    unless ($LEGAL_TYPE{$stype}) {\n      require Carp;\n      Carp::croak(\"Illegal value `$stype' for TYPE parameter\");\n    }\n    $crlf = 'keep' unless defined $crlf;\n    unless ($crlf =~ /^(?:keep|strip)\\z/i) {\n      require Carp;\n      Carp::croak(\"Illegal value `$crlf' for CRLF parameter\");\n    }\n    my $self = {TYPE => $stype,\n\t\tPREPEND => $prepend,\n                UNTAINT => $untaint,\n                BROKEN => $broken,\n                CRLF => lc $crlf,"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0009",
+{
+"replace_all": false,
+"file_path": "{{P}}/lib/Text/Template.pm",
+"old_string": "  my @tokens;\n  my $delim_pats = shift() || $self->{DELIM};\n\n  \n",
+"new_string": "  my @tokens;\n  my $delim_pats = shift() || $self->{DELIM};\n\n  # With CRLF => 'strip', turn Windows line endings into plain \"\\n\"\n  # before tokenizing, so that output and line numbers use one\n  # convention throughout.  The default, 'keep', leaves the text alone.\n  if ($self->{CRLF} eq 'strip') {\n    $self->{SOURCE} =~ s/\\r\\n/\\n/g;\n  }\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0010",
+{
+"replace_all": false,
+"file_path": "{{P}}/lib/Text/Template.pm",
+"old_string": "=item C<BROKEN>\n\nThis option is passed along to the C<fill_in> call unless it is\noverridden in the arguments to C<fill_in>.  See L<C<BROKEN>> below.\n\n=back\n\n=head2 C<compile>",
+"new_string": "=item C<BROKEN>\n\nThis option is passed along to the C<fill_in> call unless it is\noverridden in the arguments to C<fill_in>.  See L<C<BROKEN>> below.\n\n=item C<CRLF>\n\nControls how Windows line endings (C<\"\\r\\n\">) in the template source\nare handled.  The value must be C<keep> or C<strip> (case-insensitive);\nany other value makes C<new> fail with an error.\n\n=over 4\n\n=item C<keep> (the default)\n\nThe template is used exactly as read.  Text parts of the output keep\ntheir C<\"\\r\\n\"> line endings.  Line numbers are counted from the\nC<\"\\n\"> characters, so they are the same as for the LF-only version of\nthe template.\n\n=item C<strip>\n\nEvery C<\"\\r\\n\"> in the template source is changed to C<\"\\n\"> before\nthe template is parsed.  The output then uses C<\"\\n\"> throughout, as\ndo any messages you produce from C<BROKEN> handlers and any text\nreturned by program fragments.  Without this, a Windows template\nproduces output with mixed line endings: the template text has\nC<\"\\r\\n\"> while everything else has C<\"\\n\">.\n\n\tnew Text::Template ( TYPE => 'FILE', SOURCE => $filename,\n\t                     CRLF => 'strip' );\n\nA lone C<\"\\r\"> that is not followed by C<\"\\n\"> is left alone.\nOnly the C<SOURCE> text is changed; C<source> still returns the text\nas it was read.\n\n=back\n\n=back\n\n=head2 C<compile>"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0011",
+{
+"replace_all": false,
+"file_path": "{{P}}/lib/Text/Template.pm",
+"old_string": "A lone C<\"\\r\"> that is not followed by C<\"\\n\"> is left alone.\nOnly the C<SOURCE> text is changed; C<source> still returns the text\nas it was read.",
+"new_string": "A lone C<\"\\r\"> that is not followed by C<\"\\n\"> is left alone."
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Write",
+"toolu_s0012",
+{
+"file_path": "{{P}}/t/15-crlf.t",
+"content": "#!perl\n#\n# Tests of the CRLF option: how Windows line endings in the template\n# source are handled, and how they affect output and line numbers.\n#\n\nuse strict;\nuse warnings;\nuse Test::More tests => 17;\nuse File::Temp qw(tempfile);\nuse Text::Template;\n\n# The same template, written with LF and with CRLF line endings.\n# Line 3 has an error, line 5 starts a multi-line program fragment\n# whose `die` is on line 7.\nmy $lf = \"a {\\$x}\\n\"\n       . \"{1/0}\\n\"\n       . \"mid\\n\"\n       . \"{\\n\"\n       . \"  my \\$y = 5;\\n\"\n       . \"  die 'boom' if \\$y;\\n\"\n       . \"}\\n\"\n       . \"end\\n\";\n(my $crlf = $lf) =~ s/\\n/\\r\\n/g;\n\nmy $hash = { x => 'X' };\n\n# Collect what the BROKEN handler saw, so line numbers can be compared.\nsub render {\n  my ($src, @opts) = @_;\n  my @errors;\n  my $t = Text::Template->new(TYPE => 'STRING', SOURCE => $src, @opts)\n    or die $Text::Template::ERROR;\n  my $out = $t->fill_in(\n    HASH   => $hash,\n    BROKEN => sub {\n      my %a = @_;\n      push @errors, [$a{lineno}, $a{error}];\n      \"[ERR]\";\n    },\n  );\n  return ($out, \\@errors);\n}\n\n# 1. Illegal CRLF values are rejected.\n{\n  my $t = eval { Text::Template->new(TYPE => 'STRING', SOURCE => 'x', CRLF => 'bogus') };\n  ok(!$t, 'invalid CRLF value makes new() fail');\n  like($@, qr/Illegal value `bogus' for CRLF parameter/,\n       'error message names the bad CRLF value');\n}\n\n# 2. The default is 'keep': output is the same as an explicit 'keep'.\nmy ($out_default, $err_default) = render($crlf);\nmy ($out_keep,    $err_keep)    = render($crlf, CRLF => 'keep');\nis($out_default, $out_keep, \"default behaves like CRLF => 'keep'\");\n\n# 3. 'keep' leaves the CRLF in the text parts of the output.\nlike($out_keep, qr/\\Aa X\\r\\n/, \"'keep' preserves CRLF in text output\");\n\n# 4. 'keep' and 'strip' both count lines the same way as the LF version.\nmy (undef, $err_lf) = render($lf);\nis_deeply($err_default, $err_lf,\n          \"'keep' reports the same error lines as the LF template\");\n\nmy ($out_strip, $err_strip) = render($crlf, CRLF => 'strip');\nis_deeply($err_strip, $err_lf,\n          \"'strip' reports the same error lines as the LF template\");\n\n# 5. The line numbers themselves are what we expect.\nis_deeply([ map { $_->[0] } @$err_strip ], [2, 4],\n          \"error lines are 2 and 4, where the fragments start\");\nlike($err_strip->[1][1], qr/boom at template line 6\\./,\n     \"die inside a multi-line fragment reports the line of the die\");\n\n# 6. 'strip' removes every CR from the output, and the output matches\n#    the LF rendering.\nunlike($out_strip, qr/\\r/, \"'strip' leaves no CR in the output\");\nmy ($out_lf) = render($lf);\nis($out_strip, $out_lf, \"'strip' output equals the LF rendering\");\n\n# 7. 'strip' and 'keep' differ only in the line endings of the text.\n(my $keep_as_lf = $out_keep) =~ s/\\r\\n/\\n/g;\nis($out_strip, $keep_as_lf,\n   \"'strip' output equals 'keep' output with CRLF turned into LF\");\n\n# 8. Case does not matter.\nmy ($out_upper) = render($crlf, CRLF => 'STRIP');\nis($out_upper, $out_strip, \"CRLF => 'STRIP' is accepted\");\n\n# 9. A lone CR that is not followed by LF is not touched.\n{\n  my ($out) = render(\"a\\rb {'c'}\\r\\n\", CRLF => 'strip');\n  is($out, \"a\\rb c\\n\", \"lone CR is kept under 'strip'\");\n}\n\n# 10. FILE templates: the option applies to text read from a file.\n{\n  my ($fh, $fn) = tempfile(UNLINK => 1);\n  binmode $fh;\n  print {$fh} $crlf;\n  close $fh;\n\n  my $t = Text::Template->new(TYPE => 'FILE', SOURCE => $fn,\n                              CRLF => 'strip')\n    or die $Text::Template::ERROR;\n  my $out = $t->fill_in(HASH => $hash, BROKEN => sub { \"[ERR]\" });\n  is($out, $out_lf, \"CRLF => 'strip' works for TYPE => 'FILE'\");\n}\n\n# 11. fill_in_string passes the option through to new().\n{\n  my $out = Text::Template::fill_in_string($crlf,\n                                           HASH => $hash,\n                                           CRLF => 'strip',\n                                           BROKEN => sub { \"[ERR]\" });\n  is($out, $out_lf, \"CRLF => 'strip' works through fill_in_string\");\n}\n\n# 12. Templates with no CRs are unaffected by 'strip'.\n{\n  my ($out_a) = render($lf, CRLF => 'strip');\n  is($out_a, $out_lf, \"'strip' does nothing to an LF-only template\");\n}\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0013",
+{
+"replace_all": false,
+"file_path": "{{P}}/t/15-crlf.t",
+"old_string": "# The same template, written with LF and with CRLF line endings.\n# Line 3 has an error, line 5 starts a multi-line program fragment\n# whose `die` is on line 7.",
+"new_string": "# The same template, written with LF and with CRLF line endings.\n# Line 2 has an error; line 4 starts a multi-line program fragment\n# whose `die` is on line 6."
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0014",
+{
+"replace_all": false,
+"file_path": "{{P}}/t/15-crlf.t",
+"old_string": "use Test::More tests => 17;",
+"new_string": "use Test::More tests => 16;"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0015",
+{
+"command": "prove -lv t/15-crlf.t 2>&1 | tail -30",
+"description": "Run the new CRLF test verbosely"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Write",
+"toolu_s0016",
+{
+"file_path": "{{P}}/bin/tt-render",
+"content": "#!/usr/bin/perl\n#\n# tt-render - fill in a Text::Template template from a data file\n#\n# Uses only modules that ship with Perl.\n\nuse strict;\nuse warnings;\n\nuse FindBin;\nuse lib \"$FindBin::Bin/../lib\";\n\nuse Getopt::Long qw(GetOptions);\nuse Pod::Usage qw(pod2usage);\nuse JSON::PP ();\nuse Text::Template;\n\nmy ($format, $output, $help) = ('auto', undef, 0);\nGetOptions(\n    'format=s' => \\$format,\n    'output|o=s' => \\$output,\n    'help|h'   => \\$help,\n) or pod2usage(-exitval => 2, -verbose => 0);\npod2usage(-exitval => 0, -verbose => 1) if $help;\n\npod2usage(-msg => 'expected TEMPLATE and DATA', -exitval => 2, -verbose => 0)\n    unless @ARGV == 2;\nmy ($template_file, $data_file) = @ARGV;\n\nunless ($format =~ /\\A(?:auto|json|kv)\\z/) {\n    pod2usage(-msg => \"unknown --format '$format'\", -exitval => 2, -verbose => 0);\n}\n\n# Read everything as UTF-8 text, so that the template, the data and the\n# output agree on encoding.\nmy $template = read_text($template_file);\nmy $data     = load_data($data_file, $format);\n\nmy $failed = 0;\nmy $t = Text::Template->new(TYPE => 'STRING', SOURCE => $template)\n    or die \"tt-render: $Text::Template::ERROR\\n\";\n\nmy $text = $t->fill_in(\n    HASH     => $data,\n    filename => $template_file,\n    BROKEN   => sub {\n        my %a = @_;\n        $failed++;\n        my $err = $a{error};\n        $err =~ s/\\s+\\z//;\n        warn \"tt-render: $template_file line $a{lineno}: $err\\n\";\n        return \"[ERROR: $err]\";\n    },\n);\ndie \"tt-render: rendering failed\\n\" unless defined $text;\n\nif (defined $output) {\n    open my $out, '>:encoding(UTF-8)', $output\n        or die \"tt-render: cannot write $output: $!\\n\";\n    print {$out} $text or die \"tt-render: write to $output failed: $!\\n\";\n    close $out or die \"tt-render: write to $output failed: $!\\n\";\n} else {\n    binmode STDOUT, ':encoding(UTF-8)';\n    print $text;\n}\n\nexit($failed ? 1 : 0);\n\nsub read_text {\n    my ($file) = @_;\n    open my $fh, '<:encoding(UTF-8)', $file\n        or die \"tt-render: cannot open $file: $!\\n\";\n    local $/;\n    my $text = <$fh>;\n    close $fh;\n    return $text;\n}\n\nsub load_data {\n    my ($file, $format) = @_;\n    my $text = read_text($file);\n\n    if ($format eq 'auto') {\n        if ($file =~ /\\.json\\z/i) {\n            $format = 'json';\n        } elsif ($text =~ /\\A\\s*[{\\[]/) {\n            $format = 'json';\n        } else {\n            $format = 'kv';\n        }\n    }\n\n    return $format eq 'json'\n        ? load_json($file, $text)\n        : load_kv($file, $text);\n}\n\nsub load_json {\n    my ($file, $text) = @_;\n    my $data = eval { JSON::PP->new->decode($text) };\n    if ($@) {\n        my $err = $@;\n        $err =~ s/\\s+\\z//;\n        die \"tt-render: $file: invalid JSON: $err\\n\";\n    }\n    unless (ref $data eq 'HASH') {\n        die \"tt-render: $file: top level of JSON data must be an object\\n\";\n    }\n    return $data;\n}\n\n# key=value format: one pair per line.  Blank lines and lines starting\n# with '#' are ignored.  The value is everything after the first '='.\n# Keys must be Perl identifiers so templates can use them as $key.\nsub load_kv {\n    my ($file, $text) = @_;\n    my %data;\n    my $lineno = 0;\n    for my $line (split /\\n/, $text, -1) {\n        $lineno++;\n        $line =~ s/\\r\\z//;\n        next if $line =~ /\\A\\s*(?:#|\\z)/;\n        my ($key, $value) = split /=/, $line, 2;\n        unless (defined $value) {\n            die \"tt-render: $file line $lineno: expected key=value\\n\";\n        }\n        $key =~ s/\\A\\s+|\\s+\\z//g;\n        unless ($key =~ /\\A[A-Za-z_]\\w*\\z/) {\n            die \"tt-render: $file line $lineno: '$key' is not a valid name\\n\";\n        }\n        $data{$key} = $value;\n    }\n    return \\%data;\n}\n\n__END__\n\n=head1 NAME\n\ntt-render - fill in a Text::Template template from a data file\n\n=head1 SYNOPSIS\n\n  tt-render [--format=auto|json|kv] [--output=FILE] TEMPLATE DATA\n  tt-render --help\n\n=head1 DESCRIPTION\n\nReads a L<Text::Template> template from TEMPLATE, reads the values for\nit from DATA, and prints the filled-in result to standard output.\n\nInside the template, each key of the data is available as a variable\nof the same name: a key C<name> is used as C<{$name}>.\n\n=head1 DATA FORMATS\n\n=over 4\n\n=item JSON\n\nThe data file holds one JSON object.  Its values can be strings,\nnumbers, arrays or nested objects, so a template can use them as\nC<$name>, C<$person-E<gt>{...}> and so on, depending on what you put\nin the file.\n\n  {\"name\": \"Alice\", \"amount\": 12.50}\n\n=item key=value\n\nOne pair per line.  The key is everything before the first C<=>, and\nthe value is everything after it.  Blank lines and lines beginning\nwith C<#> are ignored.  Keys must be valid Perl identifiers.\n\n  # letter data\n  name=Alice\n  amount=12.50\n\n=back\n\nBy default the format is taken from the file name: C<.json> means JSON,\nand anything else is read as JSON if its first non-blank character is\nC<{> or C<[>, and as key=value otherwise.  Use C<--format> to choose\nexplicitly.\n\n=head1 OPTIONS\n\n=over 4\n\n=item B<--format=>I<auto|json|kv>\n\nThe data format.  The default is C<auto>.\n\n=item B<-o>, B<--output=>I<FILE>\n\nWrite the result to FILE instead of standard output.\n\n=item B<-h>, B<--help>\n\nShow this help.\n\n=back\n\n=head1 ERRORS\n\nIf a program fragment in the template dies, the error is reported on\nstandard error with its template line number, the fragment in the\noutput is replaced by C<[ERROR: ...]>, and the exit status is 1.\n\nProblems with the template or data file stop the program with a\nmessage on standard error and exit status 2 or a non-zero status.\n\n=head1 ENCODING\n\nTemplates, data files and output are all read and written as UTF-8.\n\n=head1 SEE ALSO\n\nL<Text::Template>\n\n=cut\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0017",
+{
+"replace_all": false,
+"file_path": "{{P}}/bin/tt-render",
+"old_string": "die \"tt-render: rendering failed\\n\" unless defined $text;",
+"new_string": "# fill_in returns undef only when the template does not compile.\ndie \"tt-render: $template_file: $Text::Template::ERROR\\n\" unless defined $text;"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0018",
+{
+"replace_all": false,
+"file_path": "{{P}}/bin/tt-render",
+"old_string": "The data file holds one JSON object.  Its values can be strings,\nnumbers, arrays or nested objects, so a template can use them as\nC<$name>, C<$person-E<gt>{...}> and so on, depending on what you put\nin the file.\n\n  {\"name\": \"Alice\", \"amount\": 12.50}",
+"new_string": "The data file holds one JSON object.  Its values can be strings,\nnumbers, arrays or nested objects.  Each top-level key becomes a\ntemplate variable, so the values are used as C<$name>, C<@list>\n(for an array, written as C<$list-E<gt>[0]> or C<@{$list}>) and so on.\n\n  {\"name\": \"Alice\", \"amount\": 12.50}"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0019",
+{
+"replace_all": false,
+"file_path": "{{P}}/bin/tt-render",
+"old_string": "If a program fragment in the template dies, the error is reported on\nstandard error with its template line number, the fragment in the\noutput is replaced by C<[ERROR: ...]>, and the exit status is 1.\n\nProblems with the template or data file stop the program with a\nmessage on standard error and exit status 2 or a non-zero status.",
+"new_string": "If a program fragment in the template dies, the error is reported on\nstandard error with its template line number, the fragment in the\noutput is replaced by C<[ERROR: ...]>, and the exit status is 1.\n\nIf the template does not compile, or the template or data file cannot\nbe read or parsed, the program prints a message on standard error and\nexits with a non-zero status.  Usage errors exit with status 2."
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0020",
+{
+"command": "mkdir -p {{P}}/examples/letters && cd {{P}}/examples && cat > letter.tmpl <<'EOF'\n{$date}\n\n{$name}\n{$street}\n{$city}\n\nDear {$first_name},\n\nYour account reference: {$reference}\n\n{ $balance > 0\n    ? sprintf(\"Our records show an outstanding balance of USD %.2f. Please pay by %s.\", $balance, $due_date)\n    : \"Your account is up to date. Thank you for your custom.\" }\n\nYours sincerely,\n\nThe Accounts Team\nExample Utilities Ltd.\nEOF\ncat > people.json <<'EOF'\n[\n  {\n    \"name\": \"Alice Example\",\n    \"first_name\": \"Alice\",\n    \"street\": \"1 High Street\",\n    \"city\": \"Springfield\",\n    \"date\": \"2 March 2026\",\n    \"reference\": \"ACC-1001\",\n    \"balance\": 120.5,\n    \"due_date\": \"30 March 2026\"\n  },\n  {\n    \"name\": \"Bob Sample\",\n    \"first_name\": \"Bob\",\n    \"street\": \"22 Mill Lane\",\n    \"city\": \"Riverton\",\n    \"date\": \"2 March 2026\",\n    \"reference\": \"ACC-1002\",\n    \"balance\": 0,\n    \"due_date\": \"30 March 2026\"\n  },\n  {\n    \"name\": \"Carla Demo\",\n    \"first_name\": \"Carla\",\n    \"street\": \"7 Station Road\",\n    \"city\": \"Hillcrest\",\n    \"date\": \"2 March 2026\",\n    \"reference\": \"ACC-1003\",\n    \"balance\": 45.99,\n    \"due_date\": \"30 March 2026\"\n  },\n  {\n    \"name\": \"Dev Placeholder\",\n    \"first_name\": \"Dev\",\n    \"street\": \"90 Park Avenue\",\n    \"city\": \"Lakeside\",\n    \"date\": \"2 March 2026\",\n    \"reference\": \"ACC-1004\",\n    \"balance\": 0,\n    \"due_date\": \"30 March 2026\"\n  },\n  {\n    \"name\": \"Eve Fixture\",\n    \"first_name\": \"Eve\",\n    \"street\": \"5 Harbour View\",\n    \"city\": \"Westport\",\n    \"date\": \"2 March 2026\",\n    \"reference\": \"ACC-1005\",\n    \"balance\": 310,\n    \"due_date\": \"30 March 2026\"\n  }\n]\nEOF\ncat > render-letters.pl <<'EOF'\n#!/usr/bin/perl\n#\n# Render letter.tmpl once for each person in people.json, writing\n# examples/letters/<name>.txt.  Each letter is produced by running\n# bin/tt-render, which reads one data file per letter.\n#\n# Usage (from anywhere):  perl examples/render-letters.pl\n\nuse strict;\nuse warnings;\n\nuse FindBin;\nuse File::Path qw(make_path);\nuse File::Spec;\nuse File::Temp qw(tempfile);\nuse JSON::PP ();\n\nmy $here      = $FindBin::Bin;\nmy $tt_render = File::Spec->catfile($here, File::Spec->updir, 'bin', 'tt-render');\nmy $template  = File::Spec->catfile($here, 'letter.tmpl');\nmy $people_fn = File::Spec->catfile($here, 'people.json');\nmy $outdir    = File::Spec->catdir($here, 'letters');\n\nmake_path($outdir);\n\nopen my $in, '<:encoding(UTF-8)', $people_fn\n    or die \"cannot open $people_fn: $!\\n\";\nmy $people = JSON::PP->new->decode(do { local $/; <$in> });\nclose $in;\n\nfor my $person (@$people) {\n    (my $slug = lc $person->{name}) =~ s/[^a-z0-9]+/-/g;\n    $slug =~ s/\\A-+|-+\\z//g;\n\n    # tt-render takes a data file, so give it one person at a time.\n    my ($fh, $data_fn) = tempfile(SUFFIX => '.json', UNLINK => 1);\n    binmode $fh;\n    print {$fh} JSON::PP->new->utf8->encode($person);\n    close $fh or die \"cannot write temporary data file: $!\\n\";\n\n    my $out_fn = File::Spec->catfile($outdir, \"$slug.txt\");\n    system($^X, $tt_render, '--output', $out_fn, $template, $data_fn) == 0\n        or die \"tt-render failed for $person->{name}\\n\";\n    print \"wrote $out_fn\\n\";\n}\nEOF\nchmod +x render-letters.pl ../bin/tt-render && cd .. && perl examples/render-letters.pl && echo ---- && cat examples/letters/alice-example.txt && echo ---- && cat examples/letters/bob-sample.txt",
+"description": "Create letter template, data, driver; render letters"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0021",
+{
+"command": "cd /tmp/crlf && printf 'name=Zoë\\n# comment\\n\\namount = 12.50\\nnote=a=b\\r\\n' > d.kv && printf 'Hi {$name}, {$amount}, {$note}\\n' > t.tmpl && perl {{P}}/bin/tt-render t.tmpl d.kv; echo \"exit=$?\"; printf '{\"list\":[\"x\",\"y\"],\"n\":3}' > d.json && printf 'L={$list->[1]} {$n}\\n' > t2.tmpl && perl {{P}}/bin/tt-render t2.tmpl d.json; echo \"exit=$?\"; printf 'ok {1/0} after\\n' > t3.tmpl; perl {{P}}/bin/tt-render t3.tmpl d.json; echo \"exit=$?\"; printf 'x {\\n' > t4.tmpl; perl {{P}}/bin/tt-render t4.tmpl d.json; echo \"exit=$?\"; printf 'bad line\\n' > d2.kv; perl {{P}}/bin/tt-render t.tmpl d2.kv; echo \"exit=$?\"; printf '[1,2]' > d3.json; perl {{P}}/bin/tt-render t.tmpl d3.json; echo \"exit=$?\"; perl {{P}}/bin/tt-render t.tmpl; echo \"exit=$?\"; perl {{P}}/bin/tt-render --format=yaml t.tmpl d.kv >/dev/null; echo \"exit=$?\"; perl {{P}}/bin/tt-render --help | head -5; podchecker {{P}}/bin/tt-render",
+"description": "Exercise tt-render formats, errors and POD"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0022",
+{
+"command": "sed -n '/^sub _install_hash/,/^}/p' lib/Text/Template.pm",
+"description": "Read _install_hash to see how values are exposed"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0023",
+{
+"replace_all": false,
+"file_path": "{{P}}/bin/tt-render",
+"old_string": "numbers, arrays or nested objects.  Each top-level key becomes a\ntemplate variable, so the values are used as C<$name>, C<@list>\n(for an array, written as C<$list-E<gt>[0]> or C<@{$list}>) and so on.\n\n  {\"name\": \"Alice\", \"amount\": 12.50}",
+"new_string": "numbers, arrays or objects.  Each top-level key becomes a template\nvariable of the matching kind: a string or number is C<$key>, an array\nis C<@key>, and an object is C<%key>.\n\n  {\"name\": \"Alice\", \"amount\": 12.50, \"items\": [\"pen\", \"pad\"]}\n\nso the template can say C<{$name}> and C<{join \", \", @items}>."
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Write",
+"toolu_s0024",
+{
+"file_path": "{{P}}/t/16-tt-render.t",
+"content": "#!perl\n#\n# Tests for bin/tt-render, the command-line front end.\n#\n\nuse strict;\nuse warnings;\nuse Test::More tests => 14;\nuse File::Temp qw(tempfile tempdir);\nuse File::Spec;\n\nmy $script = File::Spec->catfile('bin', 'tt-render');\nok(-f $script, \"$script exists\");\n\nmy $dir = tempdir(CLEANUP => 1);\n\nsub write_file {\n  my ($name, $content) = @_;\n  my $path = File::Spec->catfile($dir, $name);\n  open my $fh, '>:raw', $path or die \"cannot write $path: $!\";\n  print {$fh} $content;\n  close $fh;\n  return $path;\n}\n\n# Run the script; returns (stdout+stderr, exit status).\nsub run_tt {\n  my @args = map { /\\A[\\w.\\/-]+\\z/ ? $_ : do { (my $q = $_) =~ s/'/'\\\\''/g; \"'$q'\" } } @_;\n  my $cmd = join ' ', $^X, $script, @args, '2>&1';\n  my $out = `$cmd`;\n  return ($out, $? >> 8);\n}\n\nmy $tmpl = write_file('letter.tmpl', \"Dear {\\$name}, you owe {\\$amount}.\\n\");\n\n# 1. key=value data\n{\n  my $data = write_file('data.kv', \"name=Alice\\namount=12.50\\n\");\n  my ($out, $status) = run_tt($tmpl, $data);\n  is($out, \"Dear Alice, you owe 12.50.\\n\", 'key=value data is rendered');\n  is($status, 0, 'exit status 0 on success');\n}\n\n# 2. JSON data, detected from the .json extension\n{\n  my $data = write_file('data.json', '{\"name\": \"Bob\", \"amount\": 3}');\n  my ($out, $status) = run_tt($tmpl, $data);\n  is($out, \"Dear Bob, you owe 3.\\n\", 'JSON data is rendered');\n  is($status, 0, 'JSON: exit status 0');\n}\n\n# 3. JSON detected from content when the extension is not .json\n{\n  my $data = write_file('data.txt', '  {\"name\": \"Carla\", \"amount\": 7}');\n  my ($out) = run_tt($tmpl, $data);\n  is($out, \"Dear Carla, you owe 7.\\n\", 'JSON detected from content');\n}\n\n# 4. --format overrides detection\n{\n  my $data = write_file('data-json-as-kv.txt', \"name=Dev\\namount=1\\n\");\n  my ($out) = run_tt('--format=kv', $tmpl, $data);\n  is($out, \"Dear Dev, you owe 1.\\n\", '--format=kv is honoured');\n}\n\n# 5. --output writes to a file instead of stdout\n{\n  my $data = write_file('data2.kv', \"name=Eve\\namount=0\\n\");\n  my $outfile = File::Spec->catfile($dir, 'letter-eve.txt');\n  my ($out, $status) = run_tt('--output', $outfile, $tmpl, $data);\n  is($out, '', 'nothing on stdout with --output');\n  open my $fh, '<:raw', $outfile or die \"cannot read $outfile: $!\";\n  local $/;\n  my $text = <$fh>;\n  is($text, \"Dear Eve, you owe 0.\\n\", '--output writes the result to the file');\n}\n\n# 6. CRLF key=value data is read without the CR\n{\n  my $data = write_file('crlf.kv', \"name=Frank\\r\\namount=9\\r\\n\");\n  my ($out) = run_tt($tmpl, $data);\n  is($out, \"Dear Frank, you owe 9.\\n\", 'CRLF in key=value data is ignored');\n}\n\n# 7. A program fragment that dies: message, [ERROR] in output, status 1\n{\n  my $bad = write_file('bad.tmpl', \"a {1/0} b\\n\");\n  my $data = write_file('data3.kv', \"x=1\\n\");\n  my ($out, $status) = run_tt($bad, $data);\n  like($out, qr/bad\\.tmpl line 1: Illegal division by zero/,\n       'error is reported with file and line');\n  like($out, qr/a \\[ERROR: Illegal division by zero at template line 1\\.\\] b/,\n       'failing fragment is replaced in the output');\n  is($status, 1, 'exit status 1 when a fragment fails');\n}\n\n# 8. Bad input is refused with a non-zero status\n{\n  my ($out, $status) = run_tt($tmpl);\n  like($out, qr/expected TEMPLATE and DATA/, 'missing DATA argument is a usage error');\n  is($status, 2, 'usage error exits with status 2');\n}\n\n{\n  my $data = write_file('bad.json', '{\"name\": ');\n  my ($out, $status) = run_tt($tmpl, $data);\n  like($out, qr/invalid JSON/, 'invalid JSON is reported');\n  isnt($status, 0, 'invalid JSON gives a non-zero status');\n}\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0025",
+{
+"command": "sed -i 's/tests => 14;/tests => 17;/' t/16-tt-render.t && prove -lv t/16-tt-render.t 2>&1 | tail -25",
+"description": "Fix plan count and run tt-render test"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0026",
+{
+"command": "perl -0pi -e 's|t/14-broken.t\\n|t/14-broken.t\\nt/15-crlf.t\\nt/16-tt-render.t\\nbin/tt-render\\nexamples/letter.tmpl\\nexamples/people.json\\nexamples/render-letters.pl\\nexamples/letters/alice-example.txt\\nexamples/letters/bob-sample.txt\\nexamples/letters/carla-demo.txt\\nexamples/letters/dev-placeholder.txt\\nexamples/letters/eve-fixture.txt\\n|' MANIFEST && git diff --stat && prove -l 2>&1 | tail -4 && git status --short",
+"description": "Update MANIFEST, run full test suite, show status"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0027",
+{
+"command": "git diff lib/Text/Template.pm | head -60 && podchecker lib/Text/Template.pm && git diff MANIFEST | tail -5",
+"description": "Review module diff and POD syntax"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0028",
+{
+"replace_all": false,
+"file_path": "{{P}}/lib/Text/Template.pm",
+"old_string": "the template is parsed.  The output then uses C<\"\\n\"> throughout, as\ndo any messages you produce from C<BROKEN> handlers and any text\nreturned by program fragments.  Without this, a Windows template\nproduces output with mixed line endings: the template text has\nC<\"\\r\\n\"> while everything else has C<\"\\n\">.",
+"new_string": "the template is parsed, so the text parts of the output use C<\"\\n\">.\nText produced by program fragments and by C<BROKEN> handlers is not\nchanged; it is whatever those return, normally C<\"\\n\">.  Without this\noption, a Windows template produces output with mixed line endings:\nthe template text has C<\"\\r\\n\"> while everything else has C<\"\\n\">."
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0029",
+{
+"command": "podchecker lib/Text/Template.pm 2>&1 | tail -1 && prove -l 2>&1 | tail -3 && git status --short && ls examples/letters && rm -rf /tmp/crlf",
+"description": "Final POD check, full test run, and status"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

@@ -1,12 +1,19 @@
 {
   "name": "omnilog",
-  "version": "1.1.0",
-  "description": "Append-only action log for Claude Code: hooks write one ASCII line to .claude/.omnilog/.omnilog.md per tool call, per response (with real token cost), and per subagent finish.",
+  "version": "2.0.0",
+  "description": "A trustworthy record of what a coding agent did: every action signed and chained, secrets removed, files before and after, and replay that ends with identical files. Windows, Mac and Linux.",
   "author": {
     "name": "Jared Parmenter",
     "email": "jared.parmenter@gmail.com"
   },
   "homepage": "https://github.com/jagp/omnilog",
   "license": "MIT",
-  "keywords": ["logging", "hooks", "audit", "token-cost", "powershell"]
+  "keywords": [
+    "logging",
+    "hooks",
+    "audit",
+    "tamper-evident",
+    "replay",
+    "redaction"
+  ]
 }

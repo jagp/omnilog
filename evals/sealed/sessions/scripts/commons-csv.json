@@ -1,0 +1,304 @@
+{
+"id": "commons-csv",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status --short && git log --oneline -3 && ls && grep -n \"printRecord\\|public void println\\|printRecords(final Object\" src/main/java/org/apache/commons/csv/CSVPrinter.java | head -50 && grep -n \"toMap\\|public .*(\" src/main/java/org/apache/commons/csv/CSVRecord.java | head -60",
+"description": "Inspect repo state and relevant methods"
+}
+],
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "sed -n 1,80p src/changes/changes.xml | head -80; ls ~/.m2 2>/dev/null | head; which mvn java",
+"description": "Inspect changes.xml and tooling"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "sed -n 80,120p src/changes/changes.xml; echo ----; sed -n 320,375p src/main/java/org/apache/commons/csv/CSVRecord.java; echo ----; sed -n 325,372p src/main/java/org/apache/commons/csv/CSVPrinter.java; echo ----; sed -n 1,50p src/main/java/org/apache/commons/csv/CSVRecord.java | grep -n import; grep -n \"^import\" src/main/java/org/apache/commons/csv/CSVPrinter.java",
+"description": "Read changes section and method bodies"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "sed -n 285,312p src/main/java/org/apache/commons/csv/CSVRecord.java; grep -n \"<version>\" pom.xml | head -3; ls src/test/java/org/apache/commons/csv/ | grep -i \"CSVRecord\\|CSVPrinter\"; grep -n \"void testToMap\\|void testPrintRecord\\b\\|void testPrintRecordObject\\|void testPrintRecordsOther\" src/test/java/org/apache/commons/csv/CSVRecordTest.java src/test/java/org/apache/commons/csv/CSVPrinterTest.java",
+"description": "Read putIn and find existing test patterns"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "sed -n 355,395p src/test/java/org/apache/commons/csv/CSVRecordTest.java; grep -n \"^import\" src/test/java/org/apache/commons/csv/CSVRecordTest.java; grep -n \"void testPrintRecord\\|void testPrintRecords\" src/test/java/org/apache/commons/csv/CSVPrinterTest.java | head -5; grep -n \"createHeaderMap\\|headerMap.put\\|null\" src/main/java/org/apache/commons/csv/CSVParser.java | grep -i header | head",
+"description": "View existing toMap tests and header map handling"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0005",
+{
+"replace_all": false,
+"file_path": "{{P}}/src/main/java/org/apache/commons/csv/CSVPrinter.java",
+"old_string": "    public void printRecord(final Object... values) throws IOException {\n        printRecord(Arrays.asList(values));\n    }\n",
+"new_string": "    public void printRecord(final Object... values) throws IOException {\n        printRecord(Arrays.asList(values));\n    }\n\n    /**\n     * Prints the given values as a single record of delimiter-separated values followed by the record separator, but\n     * only if the given condition is {@code true}. If the condition is {@code false}, nothing is written.\n     *\n     * <p>\n     * This is a convenience for conditionally printing a record without an {@code if} statement at the call site:\n     * </p>\n     *\n     * <pre>\n     * printer.printRecordIf(includeRow, id, name, email);\n     * </pre>\n     *\n     * <p>\n     * When printed, the values are quoted as needed, and quotes and newLine characters are escaped. The record separator\n     * is added after the record, so there is no need to call {@link #println()}.\n     * </p>\n     *\n     * @param condition\n     *            {@code true} to print the record, {@code false} to print nothing.\n     * @param values\n     *            values to output if the condition is {@code true}.\n     * @throws IOException\n     *             If an I/O error occurs\n     * @see #printRecord(Object...)\n     * @since 1.15.0\n     */\n    public void printRecordIf(final boolean condition, final Object... values) throws IOException {\n        if (condition) {\n            printRecord(values);\n        }\n    }\n"
+}
+],
+[
+"Edit",
+"toolu_s0006",
+{
+"replace_all": false,
+"file_path": "{{P}}/src/main/java/org/apache/commons/csv/CSVRecord.java",
+"old_string": "    public Map<String, String> toMap() {\n        return putIn(new LinkedHashMap<>(values.length));\n    }\n",
+"new_string": "    public Map<String, String> toMap() {\n        return putIn(new LinkedHashMap<>(values.length));\n    }\n\n    /**\n     * Copies this record into a new {@link TreeMap} of header name to record value, sorted by header name. If multiple\n     * instances of a header name exist, then only the last occurrence is mapped.\n     *\n     * <p>\n     * Editing the map does not update this instance.\n     * </p>\n     *\n     * @return A new TreeMap sorted by header name. The map is empty if the record has no headers.\n     * @see #toMap()\n     * @since 1.15.0\n     */\n    public TreeMap<String, String> toMapSorted() {\n        return putIn(new TreeMap<>());\n    }\n"
+}
+],
+[
+"Edit",
+"toolu_s0007",
+{
+"replace_all": false,
+"file_path": "{{P}}/src/main/java/org/apache/commons/csv/CSVRecord.java",
+"old_string": "import java.util.Map;\nimport java.util.stream.Collectors;",
+"new_string": "import java.util.Map;\nimport java.util.TreeMap;\nimport java.util.stream.Collectors;"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0008",
+{
+"command": "sed -n 1905,1932p src/test/java/org/apache/commons/csv/CSVPrinterTest.java; grep -n \"recordWithHeader\\s*=\\|EnumHeader\\|setUp\\|BeforeEach\" src/test/java/org/apache/commons/csv/CSVRecordTest.java | head; grep -n \"^import\" src/test/java/org/apache/commons/csv/CSVPrinterTest.java | grep -i \"stringwriter\\|TreeMap\\|assertEquals\"",
+"description": "Review printer test pattern and CSVRecordTest fixture"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0009",
+{
+"command": "sed -n 55,90p src/test/java/org/apache/commons/csv/CSVRecordTest.java; grep -n \"void testPrintRecordStream\" -B2 src/test/java/org/apache/commons/csv/CSVPrinterTest.java | head -2",
+"description": "View CSVRecordTest fixture details"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0010",
+{
+"replace_all": false,
+"file_path": "{{P}}/src/test/java/org/apache/commons/csv/CSVRecordTest.java",
+"old_string": "    @Test\n    void testToString() {\n        assertNotNull(recordWithHeader.toString());",
+"new_string": "    @Test\n    void testToMapSorted() {\n        final TreeMap<String, String> map = recordWithHeader.toMapSorted();\n        validateMap(map, true);\n        assertEquals(new TreeMap<>(recordWithHeader.toMap()), map);\n    }\n\n    @Test\n    void testToMapSortedOrdersByHeaderName() throws Exception {\n        try (CSVParser parser = CSVParser.parse(\"1,2,3\", CSVFormat.DEFAULT.withHeader(\"C\", \"A\", \"B\"))) {\n            final CSVRecord rec = parser.iterator().next();\n            final TreeMap<String, String> map = rec.toMapSorted();\n            assertEquals(List.of(\"A\", \"B\", \"C\"), List.copyOf(map.keySet()));\n            assertEquals(List.of(\"2\", \"3\", \"1\"), List.copyOf(map.values()));\n        }\n    }\n\n    @Test\n    void testToMapSortedLastDuplicateHeaderWins() throws Exception {\n        try (CSVParser parser = CSVParser.parse(\"1,2\", CSVFormat.DEFAULT.withHeader(\"B\", \"A\", \"B\"))) {\n            final TreeMap<String, String> map = parser.iterator().next().toMapSorted();\n            assertEquals(2, map.size());\n            assertEquals(\"2\", map.get(\"B\"));\n        }\n    }\n\n    @Test\n    void testToMapSortedWithNoHeader() throws Exception {\n        try (CSVParser parser = CSVParser.parse(\"a,b\", CSVFormat.newFormat(','))) {\n            final TreeMap<String, String> map = parser.iterator().next().toMapSorted();\n            assertNotNull(map, \"Map is not null.\");\n            assertTrue(map.isEmpty(), \"Map is empty.\");\n        }\n    }\n\n    @Test\n    void testToMapSortedWithShortRecord() throws Exception {\n        try (CSVParser parser = CSVParser.parse(\"a,b\", CSVFormat.DEFAULT.withHeader(\"A\", \"B\", \"C\"))) {\n            final TreeMap<String, String> map = parser.iterator().next().toMapSorted();\n            assertEquals(2, map.size());\n            assertEquals(\"a\", map.get(\"A\"));\n            assertEquals(\"b\", map.get(\"B\"));\n            assertNull(map.get(\"C\"));\n        }\n    }\n\n    @Test\n    void testToString() {\n        assertNotNull(recordWithHeader.toString());"
+}
+],
+[
+"Edit",
+"toolu_s0011",
+{
+"replace_all": false,
+"file_path": "{{P}}/src/test/java/org/apache/commons/csv/CSVPrinterTest.java",
+"old_string": "    @Test\n    void testPrintRecordStream() throws IOException {",
+"new_string": "    @Test\n    void testPrintRecordIfFalse() throws IOException {\n        final StringWriter sw = new StringWriter();\n        try (CSVPrinter printer = CSVFormat.DEFAULT.print(sw)) {\n            printer.printRecordIf(false, \"a\", \"b\");\n            assertEquals(0, printer.getRecordCount());\n        }\n        assertEquals(\"\", sw.toString());\n    }\n\n    @Test\n    void testPrintRecordIfTrue() throws IOException {\n        final StringWriter sw = new StringWriter();\n        try (CSVPrinter printer = CSVFormat.DEFAULT.print(sw)) {\n            printer.printRecordIf(true, \"a\", \"b,c\", 3);\n            assertEquals(1, printer.getRecordCount());\n        }\n        assertEquals(\"a,\\\"b,c\\\",3\\r\\n\", sw.toString());\n    }\n\n    @Test\n    void testPrintRecordIfMixed() throws IOException {\n        final StringWriter sw = new StringWriter();\n        try (CSVPrinter printer = CSVFormat.DEFAULT.print(sw)) {\n            for (int i = 1; i <= 4; i++) {\n                printer.printRecordIf(i % 2 == 0, i, \"even\");\n            }\n        }\n        assertEquals(\"2,even\\r\\n4,even\\r\\n\", sw.toString());\n    }\n\n    @Test\n    void testPrintRecordIfNoValues() throws IOException {\n        final StringWriter sw = new StringWriter();\n        try (CSVPrinter printer = CSVFormat.DEFAULT.print(sw)) {\n            printer.printRecordIf(true);\n        }\n        assertEquals(\"\\r\\n\", sw.toString());\n    }\n\n    @Test\n    void testPrintRecordStream() throws IOException {"
+}
+],
+[
+"Edit",
+"toolu_s0012",
+{
+"replace_all": false,
+"file_path": "{{P}}/src/changes/changes.xml",
+"old_string": "      <action type=\"add\" issue=\"CSV-325\" dev=\"ggregory\" due-to=\"Ruiqi Dong, Gary Gregory\">Add CSVParser.Builder.setByteOffset(long) (#604).</action>\n",
+"new_string": "      <action type=\"add\" issue=\"CSV-325\" dev=\"ggregory\" due-to=\"Ruiqi Dong, Gary Gregory\">Add CSVParser.Builder.setByteOffset(long) (#604).</action>\n      <action type=\"add\" dev=\"ggregory\" due-to=\"Gary Gregory\">Add CSVPrinter.printRecordIf(boolean, Object...).</action>\n      <action type=\"add\" dev=\"ggregory\" due-to=\"Gary Gregory\">Add CSVRecord.toMapSorted().</action>\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0013",
+{
+"replace_all": false,
+"file_path": "{{P}}/src/changes/changes.xml",
+"old_string": "      <action type=\"add\" dev=\"ggregory\" due-to=\"Ruiqi Dong, Gary Gregory\" issue=\"CSV-325\">Add CSVParser.Builder.setByteOffset(long) (#604).</action>\n",
+"new_string": "      <action type=\"add\" dev=\"ggregory\" due-to=\"Ruiqi Dong, Gary Gregory\" issue=\"CSV-325\">Add CSVParser.Builder.setByteOffset(long) (#604).</action>\n      <action type=\"add\" dev=\"ggregory\" due-to=\"Gary Gregory\">Add CSVPrinter.printRecordIf(boolean, Object...).</action>\n      <action type=\"add\" dev=\"ggregory\" due-to=\"Gary Gregory\">Add CSVRecord.toMapSorted().</action>\n"
+}
+],
+[
+"Edit",
+"toolu_s0014",
+{
+"replace_all": false,
+"file_path": "{{P}}/src/test/java/org/apache/commons/csv/CSVRecordTest.java",
+"old_string": "        try (CSVParser parser = CSVParser.parse(\"1,2\", CSVFormat.DEFAULT.withHeader(\"B\", \"A\", \"B\"))) {\n            final TreeMap<String, String> map = parser.iterator().next().toMapSorted();\n            assertEquals(2, map.size());\n            assertEquals(\"2\", map.get(\"B\"));",
+"new_string": "        try (CSVParser parser = CSVParser.parse(\"1,2,3\", CSVFormat.DEFAULT.withHeader(\"B\", \"A\", \"B\"))) {\n            final TreeMap<String, String> map = parser.iterator().next().toMapSorted();\n            assertEquals(2, map.size());\n            assertEquals(\"2\", map.get(\"A\"));\n            assertEquals(\"3\", map.get(\"B\"));"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0015",
+{
+"command": "timeout 590 mvn -o test -Dtest=CSVRecordTest,CSVPrinterTest -Dsurefire.failIfNoSpecifiedTests=false -Drat.skip -Dcheckstyle.skip -Djapicmp.skip -Dspotbugs.skip -Dpmd.skip -Dcpd.skip -Dspotless.check.skip -Dmaven.javadoc.skip=true -Djacoco.skip=true -Denforcer.skip=true 2>&1 | tail -80",
+"description": "Run CSVRecordTest and CSVPrinterTest with Maven",
+"timeout": 600000
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0016",
+{
+"command": "timeout 590 mvn test -Dtest=CSVRecordTest,CSVPrinterTest -Dsurefire.failIfNoSpecifiedTests=false -Drat.skip -Dcheckstyle.skip -Djapicmp.skip -Dspotbugs.skip -Dpmd.skip -Dcpd.skip -Dspotless.check.skip -Dmaven.javadoc.skip=true -Djacoco.skip=true -Denforcer.skip=true 2>&1 | grep -v \"^Picked up\" | tail -80",
+"description": "Run the two test classes with Maven online",
+"timeout": 600000
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0017",
+{
+"replace_all": false,
+"file_path": "{{P}}/src/test/java/org/apache/commons/csv/CSVRecordTest.java",
+"old_string": "            assertEquals(List.of(\"A\", \"B\", \"C\"), List.copyOf(map.keySet()));\n            assertEquals(List.of(\"2\", \"3\", \"1\"), List.copyOf(map.values()));",
+"new_string": "            assertEquals(\"[A, B, C]\", map.keySet().toString());\n            assertEquals(\"[2, 3, 1]\", map.values().toString());"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0018",
+{
+"command": "timeout 590 mvn test -Dtest=CSVRecordTest,CSVPrinterTest -Dsurefire.failIfNoSpecifiedTests=false -Drat.skip -Dcheckstyle.skip -Djapicmp.skip -Dspotbugs.skip -Dpmd.skip -Dcpd.skip -Dspotless.check.skip -Dmaven.javadoc.skip=true -Djacoco.skip=true -Denforcer.skip=true 2>&1 | grep -v \"^Picked up\\|Progress\\|Download\" | grep \"Tests run\\|FAIL\\|ERROR\\|BUILD\" | head -60",
+"description": "Rerun the two test classes with Maven",
+"timeout": 600000
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0019",
+{
+"command": "sed -n 440,460p src/test/java/org/apache/commons/csv/CSVRecordTest.java",
+"description": "View validateMap helper"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0020",
+{
+"replace_all": false,
+"file_path": "{{P}}/src/test/java/org/apache/commons/csv/CSVRecordTest.java",
+"old_string": "        final TreeMap<String, String> map = recordWithHeader.toMapSorted();\n        validateMap(map, true);",
+"new_string": "        final TreeMap<String, String> map = recordWithHeader.toMapSorted();\n        // TreeMap does not permit null keys, so containsKey(null) would throw.\n        validateMap(map, false);"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0021",
+{
+"command": "timeout 590 mvn test -Dtest=CSVRecordTest,CSVPrinterTest -Dsurefire.failIfNoSpecifiedTests=false -Drat.skip -Dcheckstyle.skip -Djapicmp.skip -Dspotbugs.skip -Dpmd.skip -Dcpd.skip -Dspotless.check.skip -Dmaven.javadoc.skip=true -Djacoco.skip=true -Denforcer.skip=true 2>&1 | grep -v \"^Picked up\\|Progress\\|Download\" | grep \"Tests run\\|FAIL\\|ERROR\\|BUILD\" | head -30; git status --short",
+"description": "Rerun tests and check git status",
+"timeout": 600000
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

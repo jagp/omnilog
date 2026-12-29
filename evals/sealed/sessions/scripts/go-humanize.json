@@ -1,0 +1,148 @@
+{
+"id": "go-humanize",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status && git log --oneline | head -5 && ls && cat go.mod && cat times.go && cat comma_fuzz_test.go && ls *_test.go && go version",
+"description": "Inspect repo state, times.go, and fuzz test style"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "head -60 times_test.go && grep -n \"Time\\|time\" README.markdown | head -60 && git log -1 --format='%an <%ae>'; cat common_test.go | head -30",
+"description": "Read times test style and README time section"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "sed -n 20,40p README.markdown",
+"description": "Show README times section"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "python3 - <<'EOF'\nimport re\np='times.go'\ns=open(p).read()\ns=s.replace('import (\\n\\t\"fmt\"\\n\\t\"math\"\\n\\t\"sort\"\\n\\t\"strings\"\\n\\t\"time\"\\n)',\n'import (\\n\\t\"errors\"\\n\\t\"fmt\"\\n\\t\"math\"\\n\\t\"sort\"\\n\\t\"strconv\"\\n\\t\"strings\"\\n\\t\"time\"\\n)',1)\ns+='''\n// ErrInvalidDuration is wrapped by the error returned from ParseDuration\n// when its input cannot be interpreted.\nvar ErrInvalidDuration = errors.New(\"humanize: invalid duration\")\n\n// durationUnits maps the unit words accepted by ParseDuration to their\n// lengths, using the same constants as the rest of this file.\nvar durationUnits = map[string]time.Duration{\n\t\"second\": time.Second, \"seconds\": time.Second,\n\t\"minute\": time.Minute, \"minutes\": time.Minute,\n\t\"hour\": time.Hour, \"hours\": time.Hour,\n\t\"day\": Day, \"days\": Day,\n\t\"week\": Week, \"weeks\": Week,\n\t\"month\": Month, \"months\": Month,\n\t\"year\": Year, \"years\": Year,\n}\n\n// ParseDuration parses a relative time string into a time.Duration. It\n// is the reverse of Time and RelTime.\n//\n// The input is one or more \"<count> <unit>\" pairs, optionally followed\n// by \"ago\" (negative) or \"from now\" (positive, the default). Units are\n// second, minute, hour, day, week, month and year, singular or plural,\n// and are measured with the Day, Week, Month and Year constants. Words\n// are case-insensitive, and counts must be non-negative integers. The\n// word \"now\" on its own is zero.\n//\n// ParseDuration(\"3 days\") -> 72h\n// ParseDuration(\"1 week 2 hours\") -> 170h\n// ParseDuration(\"5 minutes ago\") -> -5m\n// ParseDuration(\"2 months from now\") -> 1440h\n//\n// Input that cannot be interpreted, or whose value overflows\n// time.Duration, returns an error that wraps ErrInvalidDuration.\nfunc ParseDuration(s string) (time.Duration, error) {\n\tinvalid := func() (time.Duration, error) {\n\t\treturn 0, fmt.Errorf(\"%w: %q\", ErrInvalidDuration, s)\n\t}\n\n\tfields := strings.Fields(strings.ToLower(s))\n\tif len(fields) == 1 && fields[0] == \"now\" {\n\t\treturn 0, nil\n\t}\n\n\tsign := time.Duration(1)\n\tswitch {\n\tcase len(fields) >= 1 && fields[len(fields)-1] == \"ago\":\n\t\tsign = -1\n\t\tfields = fields[:len(fields)-1]\n\tcase len(fields) >= 2 && fields[len(fields)-2] == \"from\" && fields[len(fields)-1] == \"now\":\n\t\tfields = fields[:len(fields)-2]\n\t}\n\n\tif len(fields) == 0 || len(fields)%2 != 0 {\n\t\treturn invalid()\n\t}\n\n\tvar total time.Duration\n\tfor i := 0; i < len(fields); i += 2 {\n\t\tcount := fields[i]\n\t\tif count == \"\" || strings.Trim(count, \"0123456789\") != \"\" {\n\t\t\treturn invalid()\n\t\t}\n\t\tn, err := strconv.ParseInt(count, 10, 64)\n\t\tif err != nil {\n\t\t\treturn invalid()\n\t\t}\n\t\tunit, ok := durationUnits[fields[i+1]]\n\t\tif !ok {\n\t\t\treturn invalid()\n\t\t}\n\t\tif n > math.MaxInt64/int64(unit) {\n\t\t\treturn invalid()\n\t\t}\n\t\td := time.Duration(n) * unit\n\t\tif total > math.MaxInt64-d {\n\t\t\treturn invalid()\n\t\t}\n\t\ttotal += d\n\t}\n\treturn sign * total, nil\n}\n'''\nopen(p,'w').write(s)\nEOF\ngofmt -l . ; go vet . && echo OK",
+"description": "Add ParseDuration to times.go and vet"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "cat >> times_test.go <<'EOF'\n\nfunc TestParseDuration(t *testing.T) {\n\ttests := []struct {\n\t\tname    string\n\t\tin      string\n\t\twant    time.Duration\n\t\twantErr bool\n\t}{\n\t\t// Single units, singular and plural, default to the future.\n\t\t{\"second\", \"1 second\", time.Second, false},\n\t\t{\"seconds\", \"12 seconds\", 12 * time.Second, false},\n\t\t{\"minutes\", \"15 minutes\", 15 * time.Minute, false},\n\t\t{\"hour\", \"1 hour\", time.Hour, false},\n\t\t{\"day\", \"1 day\", Day, false},\n\t\t{\"days\", \"3 days\", 3 * Day, false},\n\t\t{\"week\", \"1 week\", Week, false},\n\t\t{\"month\", \"2 months\", 2 * Month, false},\n\t\t{\"year\", \"1 year\", Year, false},\n\t\t{\"zero\", \"0 seconds\", 0, false},\n\n\t\t// Explicit direction.\n\t\t{\"from now\", \"2 months from now\", 2 * Month, false},\n\t\t{\"ago\", \"5 minutes ago\", -5 * time.Minute, false},\n\t\t{\"ago with compound\", \"1 week 2 hours ago\", -(Week + 2*time.Hour), false},\n\t\t{\"from now with compound\", \"1 hour 30 minutes from now\", 90 * time.Minute, false},\n\t\t{\"compound year and month ago\", \"1 year 1 month ago\", -(Year + Month), false},\n\n\t\t// Compound values add up.\n\t\t{\"compound\", \"1 week 2 hours\", Week + 2*time.Hour, false},\n\t\t{\"repeated unit\", \"1 day 2 days\", 3 * Day, false},\n\n\t\t// \"now\" is the zero duration, as RelTime prints for tiny gaps.\n\t\t{\"now\", \"now\", 0, false},\n\t\t{\"now upper case\", \"NOW\", 0, false},\n\n\t\t// Case and whitespace are not significant.\n\t\t{\"upper case\", \"3 Days Ago\", -3 * Day, false},\n\t\t{\"extra whitespace\", \"  3   days\\t\", 3 * Day, false},\n\n\t\t// Largest value that still fits in time.Duration.\n\t\t{\"max years\", \"296 years\", 296 * Year, false},\n\t\t{\"overflow years\", \"297 years\", 0, true},\n\t\t{\"overflow seconds\", \"9223372036854775807 seconds\", 0, true},\n\t\t{\"overflow sum\", \"296 years 1 year\", 0, true},\n\n\t\t// Nonsense input.\n\t\t{\"empty\", \"\", 0, true},\n\t\t{\"blank\", \"   \", 0, true},\n\t\t{\"ago only\", \"ago\", 0, true},\n\t\t{\"from now only\", \"from now\", 0, true},\n\t\t{\"now ago\", \"now ago\", 0, true},\n\t\t{\"number only\", \"3\", 0, true},\n\t\t{\"unit only\", \"days\", 0, true},\n\t\t{\"unknown unit\", \"3 fortnights\", 0, true},\n\t\t{\"unit without space\", \"3days\", 0, true},\n\t\t{\"word number\", \"three days\", 0, true},\n\t\t{\"negative count\", \"-3 days\", 0, true},\n\t\t{\"explicit plus\", \"+3 days\", 0, true},\n\t\t{\"fractional count\", \"1.5 hours\", 0, true},\n\t\t{\"hex count\", \"0x10 seconds\", 0, true},\n\t\t{\"underscore count\", \"1_000 days\", 0, true},\n\t\t{\"trailing word\", \"3 days later\", 0, true},\n\t\t{\"ago and from now\", \"3 days ago from now\", 0, true},\n\t\t{\"from now then ago\", \"3 days from now ago\", 0, true},\n\t\t{\"double ago\", \"3 days ago ago\", 0, true},\n\t\t{\"odd number of fields\", \"2 days 1\", 0, true},\n\t\t{\"prose\", \"a long while ago\", 0, true},\n\t}\n\tfor _, tt := range tests {\n\t\tt.Run(tt.name, func(t *testing.T) {\n\t\t\tgot, err := ParseDuration(tt.in)\n\t\t\tif tt.wantErr {\n\t\t\t\tif err == nil {\n\t\t\t\t\tt.Fatalf(\"ParseDuration(%q) = %v, want error\", tt.in, got)\n\t\t\t\t}\n\t\t\t\tif !errors.Is(err, ErrInvalidDuration) {\n\t\t\t\t\tt.Fatalf(\"ParseDuration(%q) error = %v, want ErrInvalidDuration\", tt.in, err)\n\t\t\t\t}\n\t\t\t\treturn\n\t\t\t}\n\t\t\tif err != nil {\n\t\t\t\tt.Fatalf(\"ParseDuration(%q) error = %v\", tt.in, err)\n\t\t\t}\n\t\t\tif got != tt.want {\n\t\t\t\tt.Errorf(\"ParseDuration(%q) = %v, want %v\", tt.in, got, tt.want)\n\t\t\t}\n\t\t})\n\t}\n}\nEOF\nsed -i 's/^import (\\n\\t\"math\"/X/' times_test.go && python3 - <<'EOF'\np='times_test.go'\ns=open(p).read()\ns=s.replace('import (\\n\\t\"math\"\\n\\t\"testing\"\\n\\t\"time\"\\n)','import (\\n\\t\"errors\"\\n\\t\"math\"\\n\\t\"testing\"\\n\\t\"time\"\\n)',1)\nopen(p,'w').write(s)\nEOF\ngo test -run 'TestParseDuration' -v . 2>&1 | tail -15",
+"description": "Add table tests for ParseDuration and run them"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0005",
+{
+"command": "cat > times_fuzz_test.go <<'EOF'\n//go:build go1.18\n// +build go1.18\n\npackage humanize_test\n\nimport (\n\t\"errors\"\n\t\"strings\"\n\t\"testing\"\n\n\t\"github.com/dustin/go-humanize\"\n)\n\nfunc FuzzParseDuration(f *testing.F) {\n\tf.Add(\"3 days\")\n\tf.Add(\"1 week 2 hours\")\n\tf.Add(\"5 minutes ago\")\n\tf.Add(\"2 months from now\")\n\tf.Add(\"now\")\n\tf.Add(\"296 years\")\n\tf.Add(\"9223372036854775807 seconds\")\n\tf.Add(\"\")\n\tf.Add(\"ago\")\n\tf.Add(\"from now\")\n\tf.Add(\"3 days ago from now\")\n\tf.Add(\"-3 days\")\n\tf.Add(\"1.5 hours\")\n\tf.Add(\"3days\")\n\n\tf.Fuzz(func(t *testing.T, s string) {\n\t\td, err := humanize.ParseDuration(s)\n\t\tif err != nil {\n\t\t\tif !errors.Is(err, humanize.ErrInvalidDuration) {\n\t\t\t\tt.Fatalf(\"%q: error %v does not wrap ErrInvalidDuration\", s, err)\n\t\t\t}\n\t\t\treturn\n\t\t}\n\n\t\t// Only the \"ago\" suffix may make a result negative, and any\n\t\t// accepted input that is not \"ago\" must not be in the past.\n\t\twords := strings.Fields(strings.ToLower(s))\n\t\tago := len(words) > 0 && words[len(words)-1] == \"ago\"\n\t\tif ago && d > 0 {\n\t\t\tt.Fatalf(\"%q: got %v, want non-positive for ago\", s, d)\n\t\t}\n\t\tif !ago && d < 0 {\n\t\t\tt.Fatalf(\"%q: got %v, want non-negative\", s, d)\n\t\t}\n\t})\n}\nEOF\ngofmt -l .; go vet . && (go test -run='^$' -fuzz=FuzzParseDuration -fuzztime=20s . > /tmp/fuzz.log 2>&1; echo \"EXIT $?\" >> /tmp/fuzz.log) &\necho started",
+"description": "Write fuzz test and start 20s fuzz run in background"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0006",
+{
+"command": "python3 - <<'EOF'\np='README.markdown'\ns=open(p).read()\nold='''Thanks to Kyle Lemons for the time implementation from an IRC\nconversation one day. It's pretty neat.\n'''\nnew='''Thanks to Kyle Lemons for the time implementation from an IRC\nconversation one day. It's pretty neat.\n\n`ParseDuration` is the reverse: it takes a relative time string and\nreturns a `time.Duration`. It accepts one or more `<count> <unit>` pairs\n(units: second, minute, hour, day, week, month, year, singular or plural),\noptionally followed by `ago` for a negative value or `from now` for a\npositive one (the default). Units use the `Day`, `Week`, `Month` and `Year`\nconstants from this package, so `1 month` is 30 days and `1 year` is 12 months.\n\nExample:\n\n```go\nd, err := humanize.ParseDuration(\"1 week 2 hours\")     // 170h0m0s\nd, err = humanize.ParseDuration(\"5 minutes ago\")       // -5m0s\nd, err = humanize.ParseDuration(\"2 months from now\")   // 1440h0m0s\n_, err = humanize.ParseDuration(\"three days\")          // err wraps humanize.ErrInvalidDuration\n```\n\nInput that cannot be interpreted, or whose value overflows\n`time.Duration`, returns an error that wraps `ErrInvalidDuration`.\n'''\nassert s.count(old)==1\ns=s.replace(old,new)\nopen(p,'w').write(s)\nEOF\nsleep 5; cat /tmp/fuzz.log",
+"description": "Add ParseDuration section to README"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0007",
+{
+"command": "sleep 20; cat /tmp/fuzz.log | tail -20; cd {{P}} && git status --short",
+"description": "Wait for fuzz run to finish and check status"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0008",
+{
+"command": "python3 - <<'EOF'\np='README.markdown'\ns=open(p).read()\ns=s.replace(\"constants from this package, so `1 month` is 30 days and `1 year` is 12 months.\",\n\"constants from this package, so `1 month` is 30 days and `1 year` is 12 months (360 days).\")\nopen(p,'w').write(s)\nEOF\ngofmt -l .; go vet ./... && go test ./... 2>&1 | tail -3 && git diff --stat && git status --short",
+"description": "Tidy README wording and run full test suite"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0009",
+{
+"command": "git add times.go times_test.go times_fuzz_test.go && git commit -q -F - <<'EOF'\nAdd ParseDuration, the reverse of Time and RelTime\n\nParseDuration turns strings like \"3 days\", \"1 week 2 hours\",\n\"5 minutes ago\" and \"2 months from now\" into a time.Duration, using the\nDay, Week, Month and Year constants. Invalid input and overflow return\nan error wrapping ErrInvalidDuration.\n\nAdds table tests and a fuzz test.\nEOF\ngit add README.markdown && git commit -q -F - <<'EOF'\nDocument ParseDuration in the README\nEOF\ngit status --short && git log --oneline | head -3",
+"description": "Create the code and docs commits"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

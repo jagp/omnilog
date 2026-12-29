@@ -1,0 +1,421 @@
+{
+"id": "parson",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status && git log --oneline | head -5 && ls -la && cat Makefile && cat CMakeLists.txt && wc -l parson.c parson.h tests.c README.md",
+"description": "Inspect repo state, build files, and sizes"
+}
+],
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "grep -n \"json_object_\\(set\\|get\\|remove\\|dotset\\|dotget\\|has\\)\" parson.h | head -60; grep -n \"json_object_set_value\\|^static.*json_object_\\|parson_free\\|json_object_init\\|json_object_remove_internal\\|json_object_get_value_at\" parson.c | head -80",
+"description": "Survey build files and parson API"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "sed -n 2085,2135p parson.c && sed -n 2176,2240p parson.c && sed -n 2280,2300p parson.c && sed -n 125,200p parson.h",
+"description": "Read set/dotset implementation and header section"
+}
+],
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "cat README.md && cat .gitignore && cat meson.build package.json && ls tests .github/* .claude && cat .github/workflows/* | head -80",
+"description": "Read README, gitignore, and CI config"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "grep -n \"deep_copy\\|json_value_get_object\\b\\|json_object_get_count\\|json_value_get_type(const\" parson.h parson.c | head; grep -n \"^static void\\|^int main\\|^#if\\|^#endif\\|^#define\\|TESTS_MAIN\\|^}\" tests.c | head -120; grep -n \"json_object_clear\\|dotremove\" tests.c | head",
+"description": "Locate helpers and test structure"
+}
+],
+[
+"Bash",
+"toolu_s0005",
+{
+"command": "which gcc g++ clang cmake meson; gcc --version | head -1; echo 'int main(void){return 0;}' > /tmp/t.c && gcc -fsanitize=address,undefined /tmp/t.c -o /tmp/t && /tmp/t && echo SAN_OK; sed -n 1,30p tests.c; sed -n 880,945p tests.c",
+"description": "Check tools, sanitizer support, and test file layout"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0006",
+{
+"command": "sed -n 96,150p tests.c; grep -n \"^void test_\\|^static void test_\\|test_json_object\" tests.c | head -80; sed -n 755,800p tests.c",
+"description": "Read test runner and an object test example"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0007",
+{
+"command": "make all 2>&1 | tail -15; echo EXIT=$?; git status --short",
+"description": "Run baseline make all before changes"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0008",
+{
+"command": "grep -n \"json_object_clear\" parson.h parson.c && sed -n 2298,2315p parson.c && sed -n 192,200p parson.h",
+"description": "Locate json_object_clear for placement"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0009",
+{
+"command": "sed -n 2315,2318p parson.c",
+"description": "Show lines after json_object_clear"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0010",
+{
+"replace_all": false,
+"file_path": "{{P}}/parson.h",
+"old_string": "/* Removes all name-value pairs in object */\nJSON_Status json_object_clear(JSON_Object *object);\n",
+"new_string": "/* Removes all name-value pairs in object */\nJSON_Status json_object_clear(JSON_Object *object);\n\n/* Copies all name-value pairs from source into target. Existing names in target are overwritten.\n * Values are deep copied, so source is left unchanged and remains owned by the caller.\n * If deep is non-zero, a value that is an object in both target and source is merged recursively\n * instead of being replaced. Returns JSONFailure on NULL arguments or allocation failure, in which\n * case target may be partially merged. */\nJSON_Status json_object_merge(JSON_Object *target, const JSON_Object *source, int deep);\n"
+}
+],
+[
+"Edit",
+"toolu_s0011",
+{
+"replace_all": false,
+"file_path": "{{P}}/parson.c",
+"old_string": "    object->count = 0;\n    for (i = 0; i < object->cell_capacity; i++) {\n        object->cells[i] = OBJECT_INVALID_IX;\n    }\n    return JSONSuccess;\n}\n",
+"new_string": "    object->count = 0;\n    for (i = 0; i < object->cell_capacity; i++) {\n        object->cells[i] = OBJECT_INVALID_IX;\n    }\n    return JSONSuccess;\n}\n\nJSON_Status json_object_merge(JSON_Object *target, const JSON_Object *source, int deep) {\n    size_t i = 0;\n    size_t count = 0;\n    const char *name = NULL;\n    JSON_Value *source_value = NULL;\n    JSON_Value *target_value = NULL;\n    JSON_Value *copy = NULL;\n    JSON_Status status = JSONFailure;\n\n    if (target == NULL || source == NULL) {\n        return JSONFailure;\n    }\n    if (target == source) {\n        return JSONSuccess;\n    }\n    count = json_object_get_count(source);\n    for (i = 0; i < count; i++) {\n        name = json_object_get_name(source, i);\n        source_value = json_object_get_value_at(source, i);\n        if (name == NULL || source_value == NULL) {\n            return JSONFailure;\n        }\n        target_value = json_object_get_value(target, name);\n        if (deep && target_value != NULL &&\n            json_value_get_type(target_value) == JSONObject &&\n            json_value_get_type(source_value) == JSONObject) {\n            status = json_object_merge(json_value_get_object(target_value),\n                                       json_value_get_object(source_value), deep);\n            if (status != JSONSuccess) {\n                return JSONFailure;\n            }\n            continue;\n        }\n        copy = json_value_deep_copy(source_value);\n        if (copy == NULL) {\n            return JSONFailure;\n        }\n        status = json_object_set_value(target, name, copy);\n        if (status != JSONSuccess) {\n            json_value_free(copy);\n            return JSONFailure;\n        }\n    }\n    return JSONSuccess;\n}\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0012",
+{
+"command": "python3 - <<'EOF'\nimport re\np='tests.c'\ns=open(p).read()\ns=s.replace(\"void test_object_clear(void);\\n\",\"void test_object_clear(void);\\nvoid test_object_merge(void);\\n\",1)\ns=s.replace(\"    test_object_clear();\\n\\n    printf(\",\"    test_object_clear();\\n    test_object_merge();\\n\\n    printf(\",1)\nnew='''void test_object_merge(void) {\n    g_malloc_count = 0;\n    {\n        JSON_Value *target_val = json_parse_string(\"{\\\\\"a\\\\\":1,\\\\\"b\\\\\":2,\\\\\"n\\\\\":{\\\\\"x\\\\\":1}}\");\n        JSON_Value *source_val = json_parse_string(\"{\\\\\"b\\\\\":3,\\\\\"c\\\\\":{\\\\\"y\\\\\":2},\\\\\"n\\\\\":{\\\\\"z\\\\\":3}}\");\n        JSON_Object *target = json_value_get_object(target_val);\n        JSON_Object *source = json_value_get_object(source_val);\n        /* shallow: nested object in source replaces the one in target */\n        TEST(json_object_merge(target, source, 0) == JSONSuccess);\n        TEST(json_object_get_count(target) == 4);\n        TEST(json_object_get_number(target, \"a\") == 1);\n        TEST(json_object_get_number(target, \"b\") == 3);\n        TEST(json_object_dotget_number(target, \"c.y\") == 2);\n        TEST(json_object_dotget_number(target, \"n.z\") == 3);\n        TEST(json_object_dotget_number(target, \"n.x\") == 0);\n        TEST(json_object_has_value(target, \"x\") == 0);\n        /* source is unchanged */\n        TEST(json_object_get_count(source) == 3);\n        TEST(json_object_get_number(source, \"b\") == 3);\n        TEST(json_object_dotget_number(source, \"n.z\") == 3);\n        TEST(json_object_dotget_number(source, \"n.x\") == 0);\n        /* values were copied, so changing the copy leaves source alone */\n        TEST(json_object_dotset_number(target, \"c.y\", 99) == JSONSuccess);\n        TEST(json_object_dotget_number(source, \"c.y\") == 2);\n        json_value_free(target_val);\n        json_value_free(source_val);\n    }\n    TEST(g_malloc_count == 0);\n    {\n        JSON_Value *target_val = json_parse_string(\"{\\\\\"a\\\\\":1,\\\\\"n\\\\\":{\\\\\"x\\\\\":1,\\\\\"deep\\\\\":{\\\\\"p\\\\\":1,\\\\\"q\\\\\":1}}}\");\n        JSON_Value *source_val = json_parse_string(\"{\\\\\"n\\\\\":{\\\\\"y\\\\\":2,\\\\\"deep\\\\\":{\\\\\"q\\\\\":5,\\\\\"r\\\\\":{\\\\\"s\\\\\":true}}}}\");\n        JSON_Object *target = json_value_get_object(target_val);\n        JSON_Object *source = json_value_get_object(source_val);\n        /* deep: nested objects are merged recursively */\n        TEST(json_object_merge(target, source, 1) == JSONSuccess);\n        TEST(json_object_get_count(target) == 2);\n        TEST(json_object_get_number(target, \"a\") == 1);\n        TEST(json_object_dotget_number(target, \"n.x\") == 1);\n        TEST(json_object_dotget_number(target, \"n.y\") == 2);\n        TEST(json_object_dotget_number(target, \"n.deep.p\") == 1);\n        TEST(json_object_dotget_number(target, \"n.deep.q\") == 5);\n        TEST(json_object_dotget_boolean(target, \"n.deep.r.s\") == 1);\n        TEST(json_object_dotget_object(source, \"n.deep\") != NULL);\n        TEST(json_object_dotget_number(source, \"n.deep.q\") == 5);\n        TEST(json_object_has_value(json_value_get_object(json_object_dotget_value(source, \"n.deep.r\")), \"s\") == 1);\n        json_value_free(target_val);\n        json_value_free(source_val);\n    }\n    TEST(g_malloc_count == 0);\n    {\n        /* deep: a non-object in target is replaced by the object from source */\n        JSON_Value *target_val = json_parse_string(\"{\\\\\"n\\\\\":1,\\\\\"m\\\\\":{\\\\\"a\\\\\":1}}\");\n        JSON_Value *source_val = json_parse_string(\"{\\\\\"n\\\\\":{\\\\\"b\\\\\":2},\\\\\"m\\\\\":[1,2]}\");\n        JSON_Object *target = json_value_get_object(target_val);\n        JSON_Object *source = json_value_get_object(source_val);\n        TEST(json_object_merge(target, source, 1) == JSONSuccess);\n        TEST(json_object_dotget_number(target, \"n.b\") == 2);\n        TEST(json_object_get_value(target, \"m\") != NULL);\n        TEST(json_value_get_type(json_object_get_value(target, \"m\")) == JSONArray);\n        TEST(json_array_get_count(json_object_get_array(target, \"m\")) == 2);\n        json_value_free(target_val);\n        json_value_free(source_val);\n    }\n    TEST(g_malloc_count == 0);\n    {\n        /* merging into an empty object copies everything, merging an empty source changes nothing */\n        JSON_Value *target_val = json_value_init_object();\n        JSON_Value *source_val = json_parse_string(\"{\\\\\"a\\\\\":\\\\\"x\\\\\",\\\\\"o\\\\\":{\\\\\"b\\\\\":null}}\");\n        JSON_Value *empty_val = json_value_init_object();\n        JSON_Object *target = json_value_get_object(target_val);\n        TEST(json_object_merge(target, json_value_get_object(empty_val), 1) == JSONSuccess);\n        TEST(json_object_get_count(target) == 0);\n        TEST(json_object_merge(target, json_value_get_object(source_val), 1) == JSONSuccess);\n        TEST(STREQ(json_object_get_string(target, \"a\"), \"x\"));\n        TEST(json_value_get_type(json_object_get_value(target, \"o\")) == JSONObject);\n        TEST(json_value_get_type(json_object_dotget_value(target, \"o.b\")) == JSONNull);\n        json_value_free(target_val);\n        json_value_free(source_val);\n        json_value_free(empty_val);\n    }\n    TEST(g_malloc_count == 0);\n    {\n        /* merging an object into itself is a no-op */\n        JSON_Value *val = json_parse_string(\"{\\\\\"a\\\\\":{\\\\\"b\\\\\":1}}\");\n        JSON_Object *obj = json_value_get_object(val);\n        TEST(json_object_merge(obj, obj, 0) == JSONSuccess);\n        TEST(json_object_merge(obj, obj, 1) == JSONSuccess);\n        TEST(json_object_get_count(obj) == 1);\n        TEST(json_object_dotget_number(obj, \"a.b\") == 1);\n        json_value_free(val);\n    }\n    TEST(g_malloc_count == 0);\n    {\n        JSON_Value *val = json_parse_string(\"{\\\\\"a\\\\\":1}\");\n        JSON_Object *obj = json_value_get_object(val);\n        TEST(json_object_merge(NULL, obj, 0) == JSONFailure);\n        TEST(json_object_merge(obj, NULL, 1) == JSONFailure);\n        TEST(json_object_merge(NULL, NULL, 0) == JSONFailure);\n        TEST(json_object_get_count(obj) == 1);\n        json_value_free(val);\n    }\n    TEST(g_malloc_count == 0);\n}\n\n'''\ns=s.replace(\"void print_commits_info(const char *username\", new+\"void print_commits_info(const char *username\",1)\nopen(p,'w').write(s)\nEOF\ngrep -n \"test_object_merge\" tests.c; make all 2>&1 | grep -E \"warning|error|Tests (failed|passed)|FAIL\" ; echo done",
+"description": "Add merge tests to tests.c and run make all"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0013",
+{
+"command": "python3 - <<'EOF'\np='tests.c'\ns=open(p).read()\nstart=s.index(\"void test_object_merge(void) {\\n\")\nend=s.index(\"void print_commits_info(const char *username\", start)\nblock=s[start:end]\ns=s[:start]+s[end:]\nanchor=\"void print_commits_info(const char *username, const char *repo) {\"\nidx=s.index(anchor)\ns=s[:idx]+block+s[idx:]\nopen(p,'w').write(s)\nEOF\ngrep -n \"print_commits_info\\|void test_object_merge\" tests.c; make all 2>&1 | grep -E \"warning|error|Tests (failed|passed)|FAIL\" ; echo done",
+"description": "Move merge tests before real print_commits_info and rerun"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0014",
+{
+"command": "python3 - <<'EOF'\nmk = \"\"\"CC = gcc\nCFLAGS = -O0 -g -Wall -Wextra -std=c89 -pedantic-errors -DTESTS_MAIN\n\nCPPC = g++\nCPPFLAGS = -O0 -g -Wall -Wextra -DTESTS_MAIN \n\nSANITIZE_FLAGS = -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer\n\nLIB_CFLAGS = -O2 -Wall -Wextra -std=c89 -pedantic-errors\n\nall: test testcpp test_hash_collisions sanitize lib\n\n.PHONY: test testcpp test_hash_collisions sanitize lib\ntest: tests.c parson.c\n\\t$(CC) $(CFLAGS) -o $@ tests.c parson.c\n\\t./$@\n\ntestcpp: tests.c parson.c\n\\t$(CPPC) $(CPPFLAGS) -o $@ tests.c parson.c\n\\t./$@\n\ntest_hash_collisions: tests.c parson.c\n\\t$(CC) $(CFLAGS) -DPARSON_FORCE_HASH_COLLISIONS -o $@ tests.c parson.c\n\\t./$@\n\n# Runs the tests with AddressSanitizer and UndefinedBehaviorSanitizer; any report aborts the run.\ntest_sanitize: tests.c parson.c\n\\t$(CC) $(CFLAGS) $(SANITIZE_FLAGS) -o $@ tests.c parson.c\n\nsanitize: test_sanitize\n\\t./test_sanitize\n\n# Static library: libparson.a\nlibparson.a: parson.c parson.h\n\\t$(CC) $(LIB_CFLAGS) -c parson.c -o parson.o\n\\tar rcs $@ parson.o\n\\trm -f parson.o\n\nlib: libparson.a\n\nclean:\n\\trm -f test testcpp test_hash_collisions test_sanitize libparson.a *.o\n\"\"\"\nopen('Makefile','w').write(mk)\nEOF\ncat -A Makefile | grep -c '^I' ; make clean >/dev/null; make all 2>&1 | grep -vE \"^(\\./|#|Running|Testing)\" ; echo \"MAKE_EXIT=${PIPESTATUS[0]}\"",
+"description": "Rewrite Makefile with sanitize and lib targets, run make all"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0015",
+{
+"command": "./test_sanitize > /tmp/san.txt 2>&1; echo EXIT=$?; grep -c \"runtime error\" /tmp/san.txt; grep -E \"ERROR: AddressSanitizer|runtime error\" /tmp/san.txt | sort | uniq -c | head; grep -E \"^    #1 \" /tmp/san.txt | sed 's/.*in //' | sort | uniq -c | sort -rn | head -30; grep -n \"merge\" /tmp/san.txt | head -3; grep -E \"Tests (passed|failed)\" /tmp/san.txt",
+"description": "Classify sanitizer reports from the test run"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0016",
+{
+"command": "mkdir -p /tmp/orig_parson && cd {{P}} && git archive HEAD parson.c parson.h tests.c | tar -x -C /tmp/orig_parson && cd /tmp/orig_parson && mkdir -p tests && cp {{P}}/tests/* tests/ && gcc -O0 -g -Wall -Wextra -std=c89 -pedantic-errors -DTESTS_MAIN -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -o t_orig tests.c parson.c && ./t_orig > out.txt 2>&1; echo EXIT=$?; grep -c \"counted_malloc\" out.txt; grep -E \"SUMMARY\" out.txt; grep -c \"runtime error\" out.txt",
+"description": "Build original sources with sanitizers to compare"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0017",
+{
+"replace_all": false,
+"file_path": "{{P}}/Makefile",
+"old_string": "# Runs the tests with AddressSanitizer and UndefinedBehaviorSanitizer; any report aborts the run.\ntest_sanitize: tests.c parson.c\n\t$(CC) $(CFLAGS) $(SANITIZE_FLAGS) -o $@ tests.c parson.c\n\nsanitize: test_sanitize\n\t./test_sanitize",
+"new_string": "# Runs the tests with AddressSanitizer and UndefinedBehaviorSanitizer; any report aborts the run.\n# LeakSanitizer is disabled here: the existing tests leak ~2.5k allocations on purpose or by oversight,\n# and the test suite already checks allocations itself through g_malloc_count.\ntest_sanitize: tests.c parson.c\n\t$(CC) $(CFLAGS) $(SANITIZE_FLAGS) -o $@ tests.c parson.c\n\nsanitize: test_sanitize\n\tASAN_OPTIONS=detect_leaks=0 ./test_sanitize"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0018",
+{
+"replace_all": false,
+"file_path": "{{P}}/Makefile",
+"old_string": "# LeakSanitizer is disabled here: the existing tests leak ~2.5k allocations on purpose or by oversight,\n# and the test suite already checks allocations itself through g_malloc_count.",
+"new_string": "# LeakSanitizer is disabled here: the existing test code leaks ~2.5k allocations (pre-existing),\n# while the test suite checks allocations itself through g_malloc_count."
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0019",
+{
+"command": "make clean >/dev/null && make all > /tmp/mkall.txt 2>&1; echo MAKE_EXIT=$?; grep -E \"warning|error|runtime error|AddressSanitizer|Tests (failed|passed)\" /tmp/mkall.txt | sort | uniq -c; ls libparson.a && ar t libparson.a && nm libparson.a | grep json_object_merge",
+"description": "Clean build and run all Makefile targets"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0020",
+{
+"replace_all": false,
+"file_path": "{{P}}/CMakeLists.txt",
+"old_string": "set(PARSON_VERSION 1.5.4)\nadd_library(parson parson.c)",
+"new_string": "set(PARSON_VERSION 1.5.4)\n\noption(PARSON_SANITIZE \"Build with AddressSanitizer and UndefinedBehaviorSanitizer\" OFF)\noption(PARSON_LIB \"Also build a static library named libparson.a\" OFF)\n\nif(PARSON_SANITIZE)\n    set(PARSON_SANITIZE_FLAGS \"-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} ${PARSON_SANITIZE_FLAGS}\")\n    set(CMAKE_EXE_LINKER_FLAGS \"${CMAKE_EXE_LINKER_FLAGS} ${PARSON_SANITIZE_FLAGS}\")\n    set(CMAKE_SHARED_LINKER_FLAGS \"${CMAKE_SHARED_LINKER_FLAGS} ${PARSON_SANITIZE_FLAGS}\")\nendif()\n\nif(PARSON_LIB)\n    add_library(parson_static STATIC parson.c)\n    target_include_directories(parson_static PUBLIC $<INSTALL_INTERFACE:include>)\n    set_target_properties(parson_static PROPERTIES OUTPUT_NAME parson)\nendif()\n\nadd_library(parson parson.c)"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0021",
+{
+"replace_all": false,
+"file_path": "{{P}}/CMakeLists.txt",
+"old_string": "if(PARSON_LIB)\n    add_library(parson_static STATIC parson.c)\n    target_include_directories(parson_static PUBLIC $<INSTALL_INTERFACE:include>)\n    set_target_properties(parson_static PROPERTIES OUTPUT_NAME parson)\nendif()\n\nadd_library(parson parson.c)",
+"new_string": "if(PARSON_LIB)\n    add_library(parson STATIC parson.c)\nelse()\n    add_library(parson parson.c)\nendif()"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0022",
+{
+"command": "sed -i 's/\"Also build a static library named libparson.a\"/\"Build the library as static libparson.a\"/' CMakeLists.txt && grep -n option CMakeLists.txt && for cfg in \"\" \"-DPARSON_LIB=ON\" \"-DPARSON_SANITIZE=ON -DPARSON_LIB=ON\"; do d=/tmp/cmb_$(echo \"$cfg\" | tr -c 'A-Z' '_'); rm -rf $d; cmake -S {{P}} -B $d $cfg >/tmp/cfg.log 2>&1 && cmake --build $d -- VERBOSE=1 > /tmp/build.log 2>&1; echo \"[$cfg] configure+build exit=$?\"; find $d -name 'libparson*' ; grep -c \"fsanitize\" /tmp/build.log; grep -iE \"warning|error\" /tmp/build.log | head -3; done",
+"description": "Configure and build CMake in three option combinations"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Read",
+"toolu_s0023",
+{
+"file_path": "{{P}}/CMakeLists.txt"
+}
+],
+[
+"Bash",
+"toolu_s0024",
+{
+"command": "grep -E \"fsanitize\" /tmp/build.log | head -3 | cut -c1-300",
+"description": "Show sanitizer compile line from CMake build"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0025",
+{
+"command": "mkdir -p /tmp/readme_check && cat > /tmp/readme_check/merge_example.c <<'EOF'\n#include <stdio.h>\n#include \"parson.h\"\n\nvoid merge_example(void) {\n    JSON_Value *target_value = json_parse_string(\"{\\\"name\\\":\\\"John\\\",\\\"address\\\":{\\\"city\\\":\\\"Cupertino\\\"}}\");\n    JSON_Value *source_value = json_parse_string(\"{\\\"age\\\":25,\\\"address\\\":{\\\"zip\\\":\\\"95014\\\"}}\");\n    char *serialized_string = NULL;\n    json_object_merge(json_value_get_object(target_value), json_value_get_object(source_value), 1);\n    serialized_string = json_serialize_to_string_pretty(target_value);\n    puts(serialized_string);\n    json_free_serialized_string(serialized_string);\n    json_value_free(source_value);\n    json_value_free(target_value);\n}\n\nint main(void) { merge_example(); return 0; }\nEOF\ncd /tmp/readme_check && gcc -std=c89 -pedantic-errors -Wall -Wextra -I{{P}} -o merge_example merge_example.c {{P}}/parson.c && ./merge_example",
+"description": "Compile and run README merge example to capture output"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0026",
+{
+"replace_all": false,
+"file_path": "{{P}}/README.md",
+"old_string": "Run ```make test``` to compile and run tests.\n",
+"new_string": "Run ```make test``` to compile and run tests. ```make sanitize``` runs the tests with AddressSanitizer and UndefinedBehaviorSanitizer, and ```make lib``` builds a static library, ```libparson.a```. The same is available in CMake as the options ```PARSON_SANITIZE``` and ```PARSON_LIB```.\n"
+}
+],
+[
+"Edit",
+"toolu_s0027",
+{
+"replace_all": false,
+"file_path": "{{P}}/README.md",
+"old_string": "    \"contact\": {\n        \"emails\": [\n            \"email@example.com\",\n            \"email2@example.com\"\n        ]\n    }\n}\n```\n",
+"new_string": "    \"contact\": {\n        \"emails\": [\n            \"email@example.com\",\n            \"email2@example.com\"\n        ]\n    }\n}\n```\n\n### Merging objects\n```json_object_merge(target, source, deep)``` copies all members of ```source``` into ```target```, overwriting existing ones. The copied values are deep copies, so ```source``` is left unchanged. If ```deep``` is 1, objects that exist in both are merged recursively instead of being replaced.\n```c\nvoid merge_example(void) {\n    JSON_Value *target_value = json_parse_string(\"{\\\"name\\\":\\\"John\\\",\\\"address\\\":{\\\"city\\\":\\\"Cupertino\\\"}}\");\n    JSON_Value *source_value = json_parse_string(\"{\\\"age\\\":25,\\\"address\\\":{\\\"zip\\\":\\\"95014\\\"}}\");\n    char *serialized_string = NULL;\n    json_object_merge(json_value_get_object(target_value), json_value_get_object(source_value), 1);\n    serialized_string = json_serialize_to_string_pretty(target_value);\n    puts(serialized_string);\n    json_free_serialized_string(serialized_string);\n    json_value_free(source_value);\n    json_value_free(target_value);\n}\n```\n\nOutput:\n```\n{\n    \"name\": \"John\",\n    \"address\": {\n        \"city\": \"Cupertino\",\n        \"zip\": \"95014\"\n    },\n    \"age\": 25\n}\n```\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0028",
+{
+"command": "make clean >/dev/null && for t in test testcpp test_hash_collisions sanitize lib; do make $t > /tmp/t_$t.log 2>&1; echo \"make $t exit=$? $(grep -E 'Tests passed' /tmp/t_$t.log | tail -1)\"; done; make all >/tmp/all.log 2>&1; echo \"make all exit=$?\"; grep -ciE \"runtime error|AddressSanitizer|warning:|error:\" /tmp/all.log; ls libparson.a test_sanitize",
+"description": "Run every Makefile target from clean state"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0029",
+{
+"command": "make clean >/dev/null && rm -rf /tmp/cmb_* /tmp/orig_parson /tmp/readme_check /tmp/t /tmp/t.c /tmp/san.txt && git status --short && echo \"--- ignored:\" && git status --ignored --short && echo \"--- diffstat:\" && git diff --stat",
+"description": "Clean build outputs and verify git status"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0030",
+{
+"command": "rm -f tests/test_2_serialized.txt tests/test_2_serialized_pretty.txt && ls -la .claude && git status --ignored --short",
+"description": "Remove generated test outputs and inspect .claude"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

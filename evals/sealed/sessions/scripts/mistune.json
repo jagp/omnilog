@@ -1,0 +1,126 @@
+{
+"id": "mistune",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status --short && git log --oneline | head -3 && ls . docs examples tests tests/fixtures src/mistune src/mistune/plugins && cat src/mistune/plugins/__init__.py src/mistune/plugins/formatting.py && cat tests/test_plugins.py docs/plugins.rst"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "cd src/mistune && cat plugins/__init__.py plugins/formatting.py plugins/math.py; cat inline_parser.py core.py; cat markdown.py"
+}
+],
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "cd {{P}} && cat tests/test_plugins.py tests/__init__.py tests/fixtures/__init__.py tests/fixtures/ruby.txt docs/plugins.rst; head -40 docs/changes.rst; cat src/mistune/plugins/ruby.py MANIFEST.in; cat src/mistune/renderers/rst.py src/mistune/renderers/markdown.py | head -90; python -c 'import mistune;print(mistune.__file__)'"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "cat inline_parser.py; cat helpers.py | head -60"
+}
+],
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "cd {{P}} && cat src/mistune/plugins/spoiler.py tests/fixtures/__init__.py tests/fixtures/ruby.txt; cat docs/plugins.rst; head -30 docs/changes.rst; sed -n '/def codespan/,+20p;/def _add_auto/,+5p' src/mistune/renderers/html.py; which pytest; python -c 'import pytest'"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0005",
+{
+"command": "cat > src/mistune/plugins/kbd.py <<'EOF'\nfrom typing import TYPE_CHECKING, Match\n\nfrom ..helpers import unescape_char\nfrom ..util import escape_text\n\nif TYPE_CHECKING:\n    from ..core import BaseRenderer, InlineState\n    from ..inline_parser import InlineParser\n    from ..markdown import Markdown\n\n__all__ = [\"kbd\"]\n\n# Brackets and backticks must be backslash-escaped inside a key. This rules out\n# nesting, and keeps a match from cutting into a code span. ``[[x]](url)`` is\n# left to the link rule.\nKBD_PATTERN = r\"\\[\\[(?P<kbd_text>(?:\\\\.|[^\\\\\\[\\]`\\n])+)\\]\\](?!\\()\"\n\n\ndef parse_kbd(inline: \"InlineParser\", m: Match[str], state: \"InlineState\") -> int:\n    text = unescape_char(m.group(\"kbd_text\")).strip()\n    if not text:\n        # a blank key is not a key\n        inline.process_text(m.group(0), state)\n    else:\n        state.append_token({\"type\": \"kbd\", \"raw\": text})\n    return m.end()\n\n\ndef render_kbd(renderer: \"BaseRenderer\", text: str) -> str:\n    return \"<kbd>\" + escape_text(text) + \"</kbd>\"\n\n\ndef kbd(md: \"Markdown\") -> None:\n    \"\"\"A mistune plugin to support ``<kbd>`` tags for keyboard input:\n\n    .. code-block:: text\n\n        Press [[Ctrl]]+[[C]] to copy.\n\n    The text of a key is literal: no inline Markdown is parsed inside it.\n\n    :param md: Markdown instance\n    \"\"\"\n    md.inline.register(\"kbd\", KBD_PATTERN, parse_kbd, before=\"link\", start_chars=\"[\")\n    if md.renderer and md.renderer.NAME == \"html\":\n        md.renderer.register(\"kbd\", render_kbd)\nEOF\npython - <<'EOF'\nimport re\ndef sub(p, a, b):\n    s = open(p).read(); assert a in s, (p, a); open(p, \"w\").write(s.replace(a, b, 1))\nsub(\"src/mistune/plugins/__init__.py\", '    \"spoiler\": \"mistune.plugins.spoiler.spoiler\",\\n', '    \"spoiler\": \"mistune.plugins.spoiler.spoiler\",\\n    \"kbd\": \"mistune.plugins.kbd.kbd\",\\n')\nsub(\"tests/test_plugins.py\", 'load_plugin(\"spoiler\")\\n', 'load_plugin(\"spoiler\")\\nload_plugin(\"kbd\")\\n')\nsub(\"docs/changes.rst\", \"Version 3.4.0\\n\", \"Unreleased\\n----------\\n\\n* Add the ``kbd`` plugin for keyboard input, such as ``[[Ctrl]]``.\\n\\nVersion 3.4.0\\n\")\np = \"docs/plugins.rst\"\ns = open(p).read().rstrip(\"\\n\")\nopen(p, \"w\").write(s + r'''\n\nkbd\n---\n\nThe kbd plugin adds ``<kbd>`` tags for keyboard input. Surround a key with\n``[[`` and ``]]``:\n\n.. code-block:: text\n\n    Press [[Ctrl]]+[[C]] to copy.\n\nThis input produces:\n\n.. code-block:: html\n\n    <p>Press <kbd>Ctrl</kbd>+<kbd>C</kbd> to copy.</p>\n\nThe following rules apply:\n\n* The text of a key is literal. Inline Markdown is not parsed inside it.\n* Keys do not nest and do not span lines.\n* Brackets, backticks and backslashes inside a key need a backslash, such as\n  ``[[\\]]]`` for the ``]`` key.\n* ``\\[[Ctrl]]`` is not a key. It produces the literal text ``[[Ctrl]]``.\n* Code spans and code blocks are not affected.\n* ``[[1]](/url)`` remains an ordinary link with the text ``[1]``.\n\n``mistune.html()`` does not enable this plugin by default. To enable\nthe **kbd** plugin with your Markdown instance::\n\n    markdown = mistune.create_markdown(plugins=['kbd'])\n\nYou can also pass the plugin function directly::\n\n    from mistune.plugins.kbd import kbd\n\n    renderer = mistune.HTMLRenderer()\n    markdown = mistune.Markdown(renderer, plugins=[kbd])\n''')\n\ncases = [\n (\"kbd\", [\n  (r\"Press [[Ctrl]]+[[C]] to copy.\", \"<p>Press <kbd>Ctrl</kbd>+<kbd>C</kbd> to copy.</p>\"),\n  (r\"[[Ctrl]][[C]]\", \"<p><kbd>Ctrl</kbd><kbd>C</kbd></p>\"),\n  (r\"[[ Page Up ]]\", \"<p><kbd>Page Up</kbd></p>\"),\n  (r\"# [[F1]] *[[F2]]*\", \"<h1><kbd>F1</kbd> <em><kbd>F2</kbd></em></h1>\"),\n ]),\n (\"literal text\", [\n  (r\"[[*]] [[_a_]] [[<]] [[&]]\", \"<p><kbd>*</kbd> <kbd>_a_</kbd> <kbd>&lt;</kbd> <kbd>&amp;</kbd></p>\"),\n  (r\"[[\\[]] [[\\]]] [[\\\\]] [[\\`]]\", \"<p><kbd>[</kbd> <kbd>]</kbd> <kbd>\\\\</kbd> <kbd>`</kbd></p>\"),\n ]),\n (\"escape\", [\n  (r\"\\[[Ctrl]]\", \"<p>[[Ctrl]]</p>\"),\n  (r\"[\\[Ctrl]]\", \"<p>[[Ctrl]]</p>\"),\n  (r\"[[Ctrl\\]]\", \"<p>[[Ctrl]]</p>\"),\n  (r\"\\\\[[Ctrl]]\", \"<p>\\\\<kbd>Ctrl</kbd></p>\"),\n ]),\n (\"code\", [\n  (\"`[[Ctrl]]`\", \"<p><code>[[Ctrl]]</code></p>\"),\n  (\"[[a `]] b`\", \"<p>[[a <code>]] b</code></p>\"),\n  (\"    [[Ctrl]]\", \"<pre><code>[[Ctrl]]\\n</code></pre>\"),\n ]),\n (\"not a key\", [\n  (r\"[[]] [[ ]]\", \"<p>[[]] [[ ]]</p>\"),\n  (r\"[[a [[b]] c]]\", \"<p>[[a <kbd>b</kbd> c]]</p>\"),\n  (\"[[a\\nb]]\", \"<p>[[a\\nb]]</p>\"),\n ]),\n (\"links\", [\n  (r\"[[1]](/url)\", '<p><a href=\"/url\">[1]</a></p>'),\n  (r\"[press [[Esc]]](/url)\", '<p><a href=\"/url\">press <kbd>Esc</kbd></a></p>'),\n ]),\n]\nF = \"`\" * 32\nout = \"# Kbd\\n\"\nfor title, items in cases:\n    out += \"\\n\\n## %s\\n\" % title\n    for md, html in items:\n        out += \"\\n%s example\\n%s\\n.\\n%s\\n%s\\n\" % (F, md, html, F)\nopen(\"tests/fixtures/kbd.txt\", \"w\").write(out)\nEOF\ncat > tests/fixtures/kbd.md <<'EOF'\n# Keyboard shortcuts\n\nPress [[Ctrl]]+[[C]] to copy and [[Ctrl]]+[[V]] to paste.\n\n| Action | Keys |\n| ------ | ---- |\n| Save   | [[Ctrl]]+[[S]] |\n\nEscaped: \\[[Ctrl]]. In a code span: `[[Ctrl]]`.\nEOF\nmkdir -p examples\ncat > examples/preview.py <<'EOF'\n\"\"\"Preview the Markdown files of a folder in a browser, on localhost only.\n\n    python examples/preview.py tests/fixtures [--port 8000]\n\"\"\"\n\nimport argparse\nimport sys\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\nfrom pathlib import Path\nfrom typing import Dict\nfrom urllib.parse import quote, unquote, urlsplit\n\n# use the mistune of this checkout\nsys.path.insert(0, str(Path(__file__).resolve().parent.parent / \"src\"))\n\nimport mistune  # noqa: E402\n\nSUFFIXES = {\".md\", \".markdown\"}\n\nrender = mistune.create_markdown(plugins=[\"strikethrough\", \"footnotes\", \"table\", \"task_lists\", \"kbd\"])\n\nPAGE = \"\"\"<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>{title}</title>\n<style>\nbody {{ font-family: sans-serif; max-width: 45em; margin: 2em auto; padding: 0 1em; }}\nkbd {{ border: 1px solid #999; border-bottom-width: 2px; border-radius: 3px; padding: 0 .3em; }}\ntd, th {{ border: 1px solid #ccc; padding: .2em .6em; }}\n</style>\n</head>\n<body>\n{body}</body>\n</html>\n\"\"\"\n\n\ndef find_files(folder: Path) -> Dict[str, Path]:\n    return {p.name: p for p in sorted(folder.iterdir()) if p.is_file() and p.suffix.lower() in SUFFIXES}\n\n\nclass PreviewHandler(BaseHTTPRequestHandler):\n    folder: Path\n\n    def do_GET(self) -> None:\n        name = unquote(urlsplit(self.path).path).lstrip(\"/\")\n        files = find_files(self.folder)\n        if not name:\n            items = \"\".join(\n                '<li><a href=\"/{}\">{}</a></li>\\n'.format(quote(n), mistune.escape(n)) for n in files\n            )\n            self.send_page(\"Index\", \"<ul>\\n\" + items + \"</ul>\\n\")\n        elif name in files:\n            # only names listed in the folder are served, never arbitrary paths\n            text = files[name].read_text(encoding=\"utf-8\", errors=\"replace\")\n            self.send_page(name, str(render(text)))\n        else:\n            self.send_error(404)\n\n    def send_page(self, title: str, body: str) -> None:\n        data = PAGE.format(title=mistune.escape(title), body=body).encode(\"utf-8\")\n        self.send_response(200)\n        self.send_header(\"Content-Type\", \"text/html; charset=utf-8\")\n        self.send_header(\"Content-Length\", str(len(data)))\n        self.end_headers()\n        self.wfile.write(data)\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(description=\"Preview Markdown files on localhost.\")\n    parser.add_argument(\"folder\", type=Path)\n    parser.add_argument(\"--port\", type=int, default=8000, help=\"0 picks a free port\")\n    args = parser.parse_args()\n    if not args.folder.is_dir():\n        parser.error(\"not a folder: {}\".format(args.folder))\n\n    PreviewHandler.folder = args.folder\n    with ThreadingHTTPServer((\"127.0.0.1\", args.port), PreviewHandler) as server:\n        print(\"Serving on http://127.0.0.1:{}/\".format(server.server_port), flush=True)\n        try:\n            server.serve_forever()\n        except KeyboardInterrupt:\n            pass\n\n\nif __name__ == \"__main__\":\n    main()\nEOF\nPYTHONPATH=src pytest -q 2>&1 | tail -15; grep -n \"plugins\" docs/api.rst | head; which ruff mypy"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0006",
+{
+"command": "grep -rn \"escape_text\" src/mistune --include=*.py | grep -E \"def |import|^.*escape_text =\" ; sed -n 95,125p docs/api.rst"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0007",
+{
+"command": "sed -i 's/^from \\.\\.util import escape_text$/from ..util import escape as escape_text/' src/mistune/plugins/kbd.py && sed -i 's/^\\.\\. autofunction:: spoiler$/.. autofunction:: spoiler\\n\\n.. module:: mistune.plugins.kbd\\n\\n.. autofunction:: kbd/' docs/api.rst && PYTHONPATH=src pytest -q 2>&1 | tail -15; ruff check src tests examples; ruff format --check src tests examples; mypy src examples/preview.py 2>&1 | tail -5"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0008",
+{
+"command": "python - <<'EOF'\np=\"tests/fixtures/kbd.txt\"; s=open(p).read()\ns=s.replace(\"<pre><code>[[Ctrl]]\\n</code></pre>\",\"<pre><code>[[Ctrl]]</code></pre>\"); open(p,\"w\").write(s)\nEOF\nruff format examples; ruff check examples src tests; PYTHONPATH=src pytest -q 2>&1 | tail -3\nlog=$(mktemp)\npython examples/preview.py tests/fixtures --port 0 >\"$log\" 2>&1 &\npid=$!\nfor i in $(seq 50); do grep -q Serving \"$log\" && break; sleep 0.1; done\nurl=$(grep -o 'http://[^ ]*' \"$log\")\necho \"pid=$pid url=$url\"\necho \"--- index\"; curl -sS --noproxy '*' \"$url\"\necho \"--- kbd.md\"; curl -sS --noproxy '*' -f -o examples/preview-sample.html \"${url}kbd.md\"; cat examples/preview-sample.html\necho \"--- traversal\"; curl -sS --noproxy '*' --path-as-is -o /dev/null -w '%{http_code}\\n' \"${url}../../setup.py\"\nkill $pid; wait $pid 2>/dev/null\nkill -0 $pid 2>/dev/null && echo STILL RUNNING || echo stopped\ncurl -sS --noproxy '*' \"$url\" 2>&1 | head -1\necho \"--- log\"; cat \"$log\"; rm \"$log\"; git status --short"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0009",
+{
+"command": "find src tests examples -name __pycache__ -type d -prune -exec rm -rf {} + && git status --short"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

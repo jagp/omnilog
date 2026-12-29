@@ -1,0 +1,346 @@
+{
+"id": "parsedown",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status && git log --oneline | head -5 && ls -la && ls test 2>/dev/null | head; ls test/data 2>/dev/null | head -50; php -v 2>/dev/null | head -1",
+"description": "Inspect repo layout, tests, and PHP version"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "cat README.md && cat test/ParsedownTest.php test/TestParsedown.php && cat composer.json phpunit.xml.dist .travis.yml && ls test/data | wc -l && cat .claude/* 2>/dev/null; ls -R .claude | head",
+"description": "Read README, test harness, and config files"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "grep -n \"function \\|protected \\$\\|private \\$\\|public \\$\" Parsedown.php | head -150",
+"description": "List functions and properties in Parsedown.php"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "sed -n 1,145p Parsedown.php && sed -n 530,660p Parsedown.php && sed -n 1530,1560p Parsedown.php",
+"description": "Read Parsedown setup, list block, and li rendering code"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "php -m | grep -i mbstring; cat .gitattributes; cat test/data/compound_list.md; echo ----; cat test/data/compound_list.html; echo ----; cat test/data/deeply_nested_list.md | head -20; echo; ls test/data | sed -n 50,120p | tr '\\n' ' '",
+"description": "Check mbstring, gitattributes, and sample list test data"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Write",
+"toolu_s0005",
+{
+"file_path": "{{P}}/test/run.php",
+"content": "<?php\n\n/**\n * Plain PHP test runner for the Markdown fixtures in test/data.\n *\n * Usage: php test/run.php\n *\n * Every test/data/*.md that has a matching .html file is one test case. The\n * Markdown is rendered and compared byte-for-byte with the expected HTML\n * (line endings in the expected file are normalised first). The process exits\n * with status 1 if any case fails, 0 otherwise.\n *\n * The same per-file settings as test/ParsedownTest.php are applied:\n *   - files whose name starts with \"xss\" are rendered in safe mode;\n *   - files whose name starts with \"task_list_enabled\" have task lists turned on.\n *   Every other file is rendered with the default settings.\n */\n\nrequire_once dirname(__FILE__).'/../Parsedown.php';\n\nfunction run_parsedown_fixture_tests($dataDir)\n{\n    $failures = 0;\n    $total = 0;\n\n    $names = array();\n\n    foreach (scandir($dataDir) as $filename)\n    {\n        if (substr($filename, -3) !== '.md')\n        {\n            continue;\n        }\n\n        $basename = substr($filename, 0, -3);\n\n        if (is_file($dataDir.$basename.'.html'))\n        {\n            $names []= $basename;\n        }\n    }\n\n    sort($names);\n\n    foreach ($names as $name)\n    {\n        $total ++;\n\n        $markdown = file_get_contents($dataDir.$name.'.md');\n        $expected = file_get_contents($dataDir.$name.'.html');\n\n        $expected = str_replace(array(\"\\r\\n\", \"\\r\"), \"\\n\", $expected);\n\n        $Parsedown = new Parsedown();\n\n        $Parsedown->setSafeMode(substr($name, 0, 3) === 'xss');\n\n        if (substr($name, 0, strlen('task_list_enabled')) === 'task_list_enabled')\n        {\n            $Parsedown->setTaskListsEnabled(true);\n        }\n\n        $actual = $Parsedown->text($markdown);\n\n        if ($actual === $expected)\n        {\n            echo \"ok     $name\\n\";\n\n            continue;\n        }\n\n        $failures ++;\n\n        echo \"FAIL   $name\\n\";\n        echo \"  --- expected\\n\";\n        echo '  '.str_replace(\"\\n\", \"\\n  \", $expected).\"\\n\";\n        echo \"  --- actual\\n\";\n        echo '  '.str_replace(\"\\n\", \"\\n  \", $actual).\"\\n\";\n    }\n\n    echo \"\\n$total tests, $failures failures\\n\";\n\n    return $failures === 0;\n}\n\n$passed = run_parsedown_fixture_tests(dirname(__FILE__).'/data/');\n\nexit($passed ? 0 : 1);\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0006",
+{
+"command": "php test/run.php > /tmp/baseline.txt; echo \"exit=$?\"; tail -3 /tmp/baseline.txt; grep -c '^FAIL' /tmp/baseline.txt; grep '^FAIL' /tmp/baseline.txt | head",
+"description": "Run fixture runner against unmodified parser for baseline"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0007",
+{
+"command": "mkdir -p /tmp/tl && cd {{P}}/test/data && printf '%s\\n' '- [ ] todo' '- [x] done' '' '1. [ ] ordered todo' '2. [X] ordered done' > task_list_disabled.md && cat task_list_disabled.md && cd {{P}} && php -r 'require \"Parsedown.php\"; echo (new Parsedown)->text(file_get_contents(\"test/data/task_list_disabled.md\")), \"\\n\";' | tee test/data/task_list_disabled.html",
+"description": "Create default-off task list fixture and render with current parser"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0008",
+{
+"command": "php -r 'require \"Parsedown.php\"; echo (new Parsedown)->text(file_get_contents(\"test/data/task_list_disabled.md\"));' > test/data/task_list_disabled.html && tail -c 20 test/data/task_list_disabled.html | od -c | tail -2",
+"description": "Regenerate default-off fixture HTML without trailing newline"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0009",
+{
+"replace_all": false,
+"file_path": "{{P}}/Parsedown.php",
+"old_string": "    protected $safeMode;\n\n    protected $safeLinksWhitelist = array(",
+"new_string": "    protected $safeMode;\n\n    function setTaskListsEnabled($taskListsEnabled)\n    {\n        $this->taskListsEnabled = (bool) $taskListsEnabled;\n\n        return $this;\n    }\n\n    protected $taskListsEnabled = false;\n\n    protected $safeLinksWhitelist = array("
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0010",
+{
+"replace_all": false,
+"file_path": "{{P}}/Parsedown.php",
+"old_string": "    protected function li($lines)\n    {\n        $markup = $this->lines($lines);\n\n        $trimmedMarkup = trim($markup);\n\n        if ( ! in_array('', $lines) and substr($trimmedMarkup, 0, 3) === '<p>')\n        {\n            $markup = $trimmedMarkup;\n            $markup = substr($markup, 3);\n\n            $position = strpos($markup, \"</p>\");\n\n            $markup = substr_replace($markup, '', $position, 4);\n        }\n\n        return $markup;\n    }",
+"new_string": "    protected function li($lines)\n    {\n        $isTight = ! in_array('', $lines);\n\n        $checkbox = null;\n\n        if ($this->taskListsEnabled and preg_match('/^\\[([ xX])\\](?:[ ]+|$)/', $lines[0], $matches))\n        {\n            $checkbox = '<input type=\"checkbox\" disabled=\"\"'.(trim($matches[1]) === '' ? '' : ' checked=\"\"').' />';\n\n            $lines[0] = (string) substr($lines[0], strlen($matches[0]));\n        }\n\n        $markup = $this->lines($lines);\n\n        $trimmedMarkup = trim($markup);\n\n        if ($isTight and substr($trimmedMarkup, 0, 3) === '<p>')\n        {\n            $markup = $trimmedMarkup;\n            $markup = substr($markup, 3);\n\n            $position = strpos($markup, \"</p>\");\n\n            $markup = substr_replace($markup, '', $position, 4);\n        }\n\n        if ($checkbox !== null)\n        {\n            $trimmedMarkup = ltrim($markup);\n\n            if (substr($trimmedMarkup, 0, 3) === '<p>')\n            {\n                # loose item: keep the checkbox inside the paragraph\n                $markup = '<p>'.$checkbox.' '.substr($trimmedMarkup, 3);\n            }\n            else\n            {\n                $markup = $checkbox.(trim($trimmedMarkup) === '' ? '' : ' ').$trimmedMarkup;\n            }\n        }\n\n        return $markup;\n    }"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0011",
+{
+"command": "cd {{P}}/test/data && printf '%s\\n' '- [ ] todo' '- [x] done' '- [X] also done' '- plain item' '- [ ] **bold** todo with `code`' > task_list_enabled_basic.md && printf '%s' '<ul>\n<li><input type=\"checkbox\" disabled=\"\" /> todo</li>\n<li><input type=\"checkbox\" disabled=\"\" checked=\"\" /> done</li>\n<li><input type=\"checkbox\" disabled=\"\" checked=\"\" /> also done</li>\n<li>plain item</li>\n<li><input type=\"checkbox\" disabled=\"\" /> <strong>bold</strong> todo with <code>code</code></li>\n</ul>' > task_list_enabled_basic.html\n\nprintf '%s\\n' '3. [ ] third' '4. [x] fourth' '5. plain fifth' > task_list_enabled_ordered.md && printf '%s' '<ol start=\"3\">\n<li><input type=\"checkbox\" disabled=\"\" /> third</li>\n<li><input type=\"checkbox\" disabled=\"\" checked=\"\" /> fourth</li>\n<li>plain fifth</li>\n</ol>' > task_list_enabled_ordered.html\n\nprintf '%s\\n' '- [ ] parent' '    - [x] child done' '    - [ ] child todo' '        1. [ ] grandchild' '- [x] second parent' '' '1. [x] numbered parent' '    - [ ] under numbered' > task_list_enabled_nested.md && printf '%s' '<ul>\n<li><input type=\"checkbox\" disabled=\"\" /> parent\n<ul>\n<li><input type=\"checkbox\" disabled=\"\" checked=\"\" /> child done</li>\n<li><input type=\"checkbox\" disabled=\"\" /> child todo\n<ol>\n<li><input type=\"checkbox\" disabled=\"\" /> grandchild</li>\n</ol>\n</li>\n</ul>\n</li>\n<li><input type=\"checkbox\" disabled=\"\" checked=\"\" /> second parent</li>\n</ul>\n<ol>\n<li><input type=\"checkbox\" disabled=\"\" checked=\"\" /> numbered parent\n<ul>\n<li><input type=\"checkbox\" disabled=\"\" /> under numbered</li>\n</ul>\n</li>\n</ol>' > task_list_enabled_nested.html\n\nprintf '%s\\n' '- [ ] first' '' '- [x] second' '' '- plain third' > task_list_enabled_loose.md && printf '%s' '<ul>\n<li>\n<p><input type=\"checkbox\" disabled=\"\" /> first</p>\n</li>\n<li>\n<p><input type=\"checkbox\" disabled=\"\" checked=\"\" /> second</p>\n</li>\n<li>\n<p>plain third</p>\n</li>\n</ul>' > task_list_enabled_loose.html\n\nprintf '%s\\n' '- [ ]' '- [x]text without space' '- [y] not a task' '- text [x] in the middle' '- [ ] task with [link](https://example.com)' '- \\[ ] escaped bracket' > task_list_enabled_edge.md && printf '%s' '<ul>\n<li><input type=\"checkbox\" disabled=\"\" /></li>\n<li>[x]text without space</li>\n<li>[y] not a task</li>\n<li>text [x] in the middle</li>\n<li><input type=\"checkbox\" disabled=\"\" /> task with <a href=\"https://example.com\">link</a></li>\n<li>[ ] escaped bracket</li>\n</ul>' > task_list_enabled_edge.html\n\ncd {{P}} && for n in basic ordered nested loose edge; do echo \"== $n\"; php -r 'require \"Parsedown.php\"; $p = new Parsedown; $p->setTaskListsEnabled(true); echo $p->text(file_get_contents(\"test/data/task_list_enabled_'$n'.md\"));' > /tmp/tl/$n.actual; diff /tmp/tl/$n.actual test/data/task_list_enabled_$n.html && echo SAME; done",
+"description": "Write enabled task list fixtures and diff against actual output"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0012",
+{
+"command": "php -r 'require \"Parsedown.php\"; echo (new Parsedown)->text(\"- first\\n\\n- second\\n\\n- third\"), \"\\n---\\n\", (new Parsedown)->text(\"- a\\n    - b\\n        1. c\\n- d\"), \"\\n---\\n\"; ' ; echo; grep -l '</ul></li>' test/data/*.html | head -3",
+"description": "Compare plain loose and nested list formatting without tasks"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0013",
+{
+"replace_all": false,
+"file_path": "{{P}}/Parsedown.php",
+"old_string": "        if ($checkbox !== null)\n        {\n            $trimmedMarkup = ltrim($markup);\n\n            if (substr($trimmedMarkup, 0, 3) === '<p>')\n            {\n                # loose item: keep the checkbox inside the paragraph\n                $markup = '<p>'.$checkbox.' '.substr($trimmedMarkup, 3);\n            }\n            else\n            {\n                $markup = $checkbox.(trim($trimmedMarkup) === '' ? '' : ' ').$trimmedMarkup;\n            }\n        }",
+"new_string": "        if ($checkbox !== null)\n        {\n            if (preg_match('/^\\s*<p>/', $markup))\n            {\n                # loose item: put the checkbox inside the paragraph\n                $markup = preg_replace('/^(\\s*<p>)/', '$1'.$checkbox.' ', $markup, 1);\n            }\n            elseif (trim($markup) === '')\n            {\n                $markup = $checkbox;\n            }\n            else\n            {\n                $markup = $checkbox.' '.ltrim($markup);\n            }\n        }"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0014",
+{
+"command": "for n in basic ordered nested loose edge; do php -r 'require \"Parsedown.php\"; $p = new Parsedown; $p->setTaskListsEnabled(true); echo $p->text(file_get_contents(\"test/data/task_list_enabled_'$n'.md\"));' > /tmp/tl/$n.actual; echo \"== $n\"; diff /tmp/tl/$n.actual test/data/task_list_enabled_$n.html && echo SAME; done; cat /tmp/tl/nested.actual",
+"description": "Re-render enabled fixtures and diff against expected HTML"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0015",
+{
+"command": "cp /tmp/tl/nested.actual test/data/task_list_enabled_nested.html && printf '%s' \"$(cat /tmp/tl/nested.actual)\" > test/data/task_list_enabled_nested.html && for f in basic ordered nested loose edge; do printf '%s' \"$(cat /tmp/tl/$f.actual)\" > test/data/task_list_enabled_$f.html; done && php test/run.php | tail -12; echo \"exit=${PIPESTATUS[0]}\"; php -r 'require \"Parsedown.php\"; $p=new Parsedown; echo json_encode($p->text(\"- [ ] todo\\n- [x] done\")), \"\\n\"; $p->setTaskListsEnabled(true); echo json_encode($p->text(\"- [ ] todo\\n- [x] done\")), \"\\n\";'",
+"description": "Save verified fixtures and run full fixture suite"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0016",
+{
+"replace_all": false,
+"file_path": "{{P}}/test/ParsedownTest.php",
+"old_string": "        $this->Parsedown->setSafeMode(substr($test, 0, 3) === 'xss');\n",
+"new_string": "        $this->Parsedown->setSafeMode(substr($test, 0, 3) === 'xss');\n\n        $this->Parsedown->setTaskListsEnabled(substr($test, 0, 17) === 'task_list_enabled');\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0017",
+{
+"replace_all": false,
+"file_path": "{{P}}/test/ParsedownTest.php",
+"old_string": "        $this->Parsedown->setTaskListsEnabled(substr($test, 0, 17) === 'task_list_enabled');",
+"new_string": "        $this->Parsedown->setTaskListsEnabled(strpos($test, 'task_list_enabled') === 0);"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0018",
+{
+"replace_all": false,
+"file_path": "{{P}}/test/run.php",
+"old_string": "        if (substr($name, 0, strlen('task_list_enabled')) === 'task_list_enabled')",
+"new_string": "        if (strpos($name, 'task_list_enabled') === 0)"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0019",
+{
+"command": "for f in Parsedown.php test/run.php test/ParsedownTest.php; do php -l $f; done && php test/run.php >/tmp/full.txt; echo \"run exit=$?\"; tail -1 /tmp/full.txt; rm -rf /tmp/mut && cp -r {{P}} /tmp/mut && printf '<p>x</p>' > /tmp/mut/test/data/task_list_enabled_basic.html && php /tmp/mut/test/run.php | grep -E '^(FAIL|[0-9]+ tests)'; echo \"mutant exit=${PIPESTATUS[0]}\"; rm -rf /tmp/mut",
+"description": "Lint PHP files and verify runner exits 1 on a failing fixture"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0020",
+{
+"replace_all": false,
+"file_path": "{{P}}/README.md",
+"old_string": "More examples in [the wiki](https://github.com/erusev/parsedown/wiki/) and in [this video tutorial](http://youtu.be/wYZBY8DEikI).\n",
+"new_string": "More examples in [the wiki](https://github.com/erusev/parsedown/wiki/) and in [this video tutorial](http://youtu.be/wYZBY8DEikI).\n\n### Task Lists\n\nGitHub-style task lists are off by default. To turn them on:\n\n```php\n$Parsedown = new Parsedown();\n$Parsedown->setTaskListsEnabled(true);\n\necho $Parsedown->text(\"- [ ] todo\\n- [x] done\");\n# prints a list whose items start with a disabled checkbox:\n# <li><input type=\"checkbox\" disabled=\"\" /> todo</li>\n# <li><input type=\"checkbox\" disabled=\"\" checked=\"\" /> done</li>\n```\n\n- `- [ ]` renders an unchecked checkbox and `- [x]` or `- [X]` a checked one.\n- Works in unordered and ordered lists, in nested lists and in loose lists.\n- The checkbox must be followed by a space (or end the line): `- [x]done` stays plain text.\n- The checkboxes are disabled, so they cannot be toggled in the rendered output.\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Edit",
+"toolu_s0021",
+{
+"replace_all": false,
+"file_path": "{{P}}/README.md",
+"old_string": "Beware that this still allows users to insert unsafe scripting vectors, such as links like `[xss](javascript:alert%281%29)`.\n",
+"new_string": "Beware that this still allows users to insert unsafe scripting vectors, such as links like `[xss](javascript:alert%281%29)`.\n\n### Testing\n\nThe Markdown fixtures in `test/data` (each `.md` file paired with an `.html` file of the same name) can be run with the bundled plain PHP runner, no PHPUnit needed:\n\n```sh\nphp test/run.php\n```\n\nEach pair is one test case. The runner prints `ok` or `FAIL` per case, shows expected and actual HTML for failures, and exits with status 1 if any case fails. Files named `xss*` are rendered in safe mode, and files named `task_list_enabled*` have task lists turned on.\n"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0022",
+{
+"command": "git status --short && git diff -- Parsedown.php test/ParsedownTest.php && php test/run.php | tail -1; echo \"exit=${PIPESTATUS[0]}\"",
+"description": "Review final diff and rerun the fixture suite"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

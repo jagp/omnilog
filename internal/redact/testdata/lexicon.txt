@@ -1,0 +1,371 @@
+# Words that tell what a text is about, by language, without endings and accents (see fold).
+# P credential, K code, Y key, W word or phrase, M what makes a K, Y or W a credential,
+# V type this, C keep it to yourself, S the same after a "not", X not followed by a secret,
+# L is. A "." behind a word allows no ending.
+en P pw. pws. password passphrase passcode passwd watchword codeword keyphrase credential cred. creds.
+en K code. codes. combination combo. pin. pins. coupon voucher
+en Y key. keys.
+en W word. words. phrase. phrases. sesame. pair.
+en M arm. foreman. porter. steward. warden. release. mount. lift. join. boot. guard. silence. visitor. tenant. member. pin. panic. magic. office. warehouse. basement. storeroom. archive. discount. promo. checkout. supervisor. manager. cashier. caretaker. janitor. keyholder. approve. approval. authoriz. authoris. access. entry. entrance. unseal. open. opens. opening. activat recover. recovery. confirm confirmation verif login. logon. signin. lock. pairing. setup. override backup. master. secret. security emergency enrol invite. invitation redeem licen operator. admin. maintenance badge wifi. wireless. duress panic. mfa. totp. otp. onetime. transaction. claim. rescue. seed. scratch. tan. puk. sms. authenticator setpoint. provision pass. guest. enable. registration restore. staff. decrypt courier. locksmith. bootstrap. sudo.
+en D storage. lockbox. keybox. padlock. strongbox. buzzer. barrier. shutter. unlock alarm. disarm door. doors. gate. safe. vault. locker keypad garage cabinet elevator homekit burglar intercom shed. mailbox parking. porch. attic. cellar. turnstile
+en V uses. dialing. typing. with. type. types. typed. enter. enters. dial. dials. say. says. punch. tap. input. quote. using. use. try. tell. answer.
+en C privately. confidential nobody. anyone. anybody. yourself.
+en S share. shared. show. shown. tell. give. forward. post. disclose reveal. pass. print. paste. leak. send. publish. repeat. screenshot. lose.
+en X barcode. barcodes. bar. passwordless. secretary. error. errors. exit. status. http. https. return. returned. returns. country. postal. area. version. port. line. lines. page. order. ticket. issue. denied. failed. response. product. item. currency. colour. color. source. build. commit. invalid. expired. wrong. missing. length. characters. minutes. seconds. test. tests. coverage. exits. revision. room. flight. sort. chapter. section.
+de P zahlencode loesungswort lozungswort geheimnis zauberwort passwort passworter kennwort losungswort zugangsdaten anmeldedaten schlusselwort codewort geheimzahl geheimwort merksatz
+de K kode zahlenkombination kennung. ziffernfolge
+de Y schlussel schluessel
+de W wort. satz. spruch. phrase
+de M buro. buero. lager. magisch wohnung. gast. verwalter. kassierer. tuer. tuerr zugang zugriff zutritt freischalt aktivier wiederherstell geheim sicherheit sicherung einmal bestatig notfall eintritt offnung anmelde lizenz notaus einladung freigabe uberweisung scharf. wlan parol.
+de D seiteneingang eingang. hintertur tor. schranke keller. entsperr tur. turoffner tresor alarm schliessfach haustur garagen
+de V tippe eingeben eingabe gib. druck. drucken. sage. nennt. nennen.
+de C niemand vertraulich weitergeben weitersagen verrat streng. privat. teilen.
+de D zahlenschloss vorhangeschloss turschloss safeschloss
+nl D cijferslot sleutelkluis hangslot
+da D kodelas haengelas
+sv D kodlas hanglas
+no D kodelas hengelas
+ga M faire.
+en D combination
+de X strichcode barcode. feld. felder. postleitzahl vergess muss. mussen falsch zurucksetz ander. geandert lang. lange mindest neues abgelaufen ungultig fehlt richtlinie sicher. erforderlich zeichen. nicht. werden. kann. darf. soll. sollte. verwaltung feld. regeln. verwaltet. gespeichert.
+de L ist. lautet. heisst. war. lauten.
+fr P motdepasse mdp. identifiants
+fr K code. codes. combinaison.
+fr Y cle. cles. clef. clefs.
+fr W mot. mots. phrase.
+fr M magique. bureau. ouvrir. passe. acces. secret. secrete. secrets. ouverture activation. confirmation. verification. securite secours. connexion. recuperation. maitre. usage. unique. validation. deblocage. licence. sauvegarde. entree. invitation.
+fr D portillon. interphone. deverrouill porte. portail. coffre. alarme digicode immeuble.
+fr V tapez. tapez saisir saisissez entrez. composez. dites. composer.
+fr C personne. confidentiel partagez partager divulgu jamais. prive. privee. transmettre. communiquez.
+fr X barres. postal. oublie doit. doivent. incorrect invalide expire. nouveau. longueur. changer. modifier. reinitialis obligatoire. faible. minimum. requis.
+fr L est. etait. sera. vaut.
+es P contrasena contrasenia credencial santoysena
+es K codigo combinacion.
+es Y clave. claves. llave. llaves.
+es W palabra. palabras. frase. frases.
+es M magica. oficina. almacen. supervisor. cajero. acceso. paso. secret secreta. secretas. desbloqueo. desbloque activacion. recuperacion. confirmacion. verificacion. seguridad. fuerte. maestra. entrada. ingreso. licencia. respaldo. apertura. unico. invitacion. wifi. emergencia. inicio. sesion.
+es D timbre. candado. cancela. puerta. porton. alarma. caja.
+es V escribe escriba. introduzca. introduce. teclee. marque. digite. ingrese. pulse. diga. use.
+es C nadie. confidencial comparta compartas. compartir. comparte. revele. privad. privado. privada. divulgu
+es X barras. postal. olvid debe. deben. incorrect caduc nueva. nuevo. longitud. cambi restablec obligatori invalid minim requerid ayer.
+es L es. era. sera.
+ca P contrasenya
+ca K codi. codis.
+ca Y clau. claus.
+ca W paraula.
+ca M acces. desbloqueig. seguretat. secret. obertura.
+ca D porta.
+ca C ningu. comparteixis. comparteixi. compartiu.
+ca X oblid nova. canvi incorrect
+pt P senha. senhas. palavrapasse credenciai
+pt K codigo combinacao.
+pt Y chave. chaves.
+pt W palavra. palavras. frase.
+pt M magica. escritorio. acesso. secreto. secreta. passe. desbloqueio. ativacao. activacao. recuperacao. confirmacao. verificacao. seguranca. mestra. entrada. licenca. abertura. convite.
+pt D porta. portao. alarme. cofre.
+pt V digite. introduza. escreva. insira. marque. tecle. fale.
+pt C ninguem. confidencial compartilhe. partilhe. compartilhar. partilhar. divulgue. revele. privado.
+pt X esquec deve. devem. incorret expir nova. comprimento. alter redefin obrigat invalid minim
+pt L e. era. sera.
+gl P contrasinal
+it P credenziali
+it K codice. codici. combinazione.
+it Y chiave. chiavi.
+it W parola. parole. frase. motto.
+it M magica. ufficio. magazzino. supervisore. accesso. segret chiave. sblocco. attivazione. recupero. conferma. verifica. sicurezza. ingresso. licenza. apertura. passo. monouso. invito.
+it D citofono. lucchetto. porta. portone. cancello. allarme. cassaforte.
+it V digita. digitare. inserisci. inserire. scrivi. componi. premi. pronuncia.
+it C nessuno. riservat confidenzial condivid divulg rivel privato. privata.
+it X barre. fiscale. postale. dimentic deve. devono. errat scadut nuova. lunghezza. cambi reimpost obbligatori valida. stata. minim mancante.
+it L e. era. sara.
+ro P parola. parolei. parole.
+ro K cod. codul. codului. codului coduri. combinatia.
+ro Y cheie. cheia. cheile.
+ro W cuvant. cuvantul. fraza.
+ro M acces. secret. secreta. deblocare. activare. recuperare. confirmare. verificare. securitate. intrare. licenta. trecere.
+ro D alarma. seif.
+ro V tastati. introduceti. scrieti. formati.
+ro C nimanui. nimeni. confidential distribuiti. impartasiti. dezvaluiti. partajati.
+ro X uitat. trebuie. gresit incorect expirat. noua. schimb lungime. resetare.
+ro L este. e. era.
+nl P wachtwoord wachtzin toegangswoord paswoord wachtwoorden inloggegevens
+nl K code. codes. combinatie. pincode
+nl Y sleutel
+nl W woord. zin.
+nl M kantoor. magazijn. magisch toegang geheim ontgrendel activeer activering herstel. herstelcode bevestig verificatie beveilig inlog eenmalig nood. noodcode licentie openings.
+nl D deur. voordeur poort. alarm kluis.
+nl V typ. tik. toets. voer. invoeren. zeg.
+nl C niemand vertrouwelijk deel. delen. doorgeven. doorvertellen. prive.
+nl X vergeten. moet. moeten. onjuist verkeerd verlopen. nieuw lengte. wijzig ongeldig verplicht. niet. wordt. minimaal. opnieuw.
+nl L is. was. luidt.
+af P wagwoord
+af Y sleutel
+sv P losenord losenfras losenordet
+sv K kod. koden. koder. kombination.
+sv Y nyckel. nyckeln. nycklar.
+sv W ord. ordet. fras. frasen.
+sv M atkomst hemlig upplasning aktivering aterstallning bekraft verifiering sakerhet inlogg engang reserv licens tilltrade passer oppning.
+sv D cykelrum garage. tvattstug dorr porten. larm kassaskap
+sv V skriv. knappa. ange. sla. tryck. sag.
+sv C ingen. nagon. konfidentiel dela. fortroli avsloj privat.
+sv X glomt maste. felaktig utgang nytt. langd. andra. ogiltig kravs. inte. eller. minst.
+sv L ar. var. lyder.
+no P passord passordet passfrase tilgangsord
+no K kode. koden. koder. kombinasjon.
+no Y nokkel. nokkelen. nokler.
+no W ord. ordet. frase.
+no M tilgang hemmelig opplasing aktivering gjenoppretting bekreft verifisering sikkerhet innlogging engangs reserve lisens adgang apnings.
+no D dor. dora. alarm safe.
+no V tast. skriv. oppgi. trykk. si.
+no C ingen. noen. konfidensiel dele. del. fortroli rop.
+no X glemt feil. utlopt. nytt. lengde. endre ugyldig kreves. ikke. eller. skal. minst.
+no L er. var. lyder.
+da P adgangskode kodeord adgangsord
+da K kode. koden. koder. kombination.
+da Y nogle. noglen. nogler.
+da W ord. ordet. saetning.
+da M adgang hemmelig oplasning aktivering gendannelse bekraeft verificering sikkerhed login. engangs licens
+da D dor. doren. alarm pengeskab
+da V tast. skriv. indtast. tryk. sig.
+da C ingen. nogen. fortrolig del. dele. videregiv
+da X glemt skal. forkert udlobet. laengde. skift. ugyldig kraeves. ikke. eller. mindst.
+da L er. var. lyder.
+is P lykilord adgangsord
+is K kodi. kodinn. koda.
+is Y lykill. lykillinn.
+is M adgang leyni oryggis
+is D dyra.
+is C engum. neinum. trunad deildu.
+is L er. var.
+fi P salasana salalause tunnussana tunnusluku salasanat tunnuslause
+fi K koodi. koodin. koodia. koodit.
+fi Y avain. avaimen. avaimet.
+fi W sana. lause.
+fi M paasy salai. salainen. salaisen. avaus aktivointi palautus vahvistus varmistus turva kirjautum kerta. kertakaytto vara. lisenssi varmenn lukituksen.
+fi D ovi. oven. portti. portin. halyt kassakaap
+fi V kirjoita. syota. nappaile. anna. sano. paina.
+fi C kenellekaan. kenenkaan. luottamuksel jaa. jakaa. kerro. paljasta.
+fi X unohd taytyy. pitaa. vaara. vaarin. vanhentun uusi. pituus. vaihda. vaihto. virheellinen. vaaditaan. vahintaan.
+fi L on. oli.
+et P parool salasona paroolid. parooli.
+et K kood. koodi. koodid.
+et Y voti. votme.
+et W sona. fraas.
+et M juurdepaas ligipaas salajane. salajase. avamis aktiveerimis taaste. kinnitus. turva. sisselogimis uhekordne. sala.
+et D ukse. uks. varav valve. valvesignal seif. seifi.
+et C kellegi. kellelegi. konfidentsiaal jaga. jagage. avalda.
+et X unusta peab. vale. aegun pikkus. muuda.
+et L on. oli.
+lv P parole. paroles. paroli. parolu.
+lv K kods. kodu. koda. kodi.
+lv Y atslega. atslegas. atslegu.
+lv W vards. fraze.
+lv M piekluves. slepen atblokesanas. aktivizacijas. atjaunosanas. apstiprinajuma. drosibas. ieejas.
+lv D durvju. durvis. vartu. signalizacij seifa. seifs.
+lv C nevienam. konfidencial dalieties. kopigojiet. izpaud neizpaud nedalieties.
+lv X aizmirs jabut. nepareiz beigu jauna. garums. mainit.
+lv L ir. bija.
+lt P slaptazod slaptafraz
+lt K kodas. kodo. koda. kodai. kodus.
+lt Y raktas. rakto. rakta.
+lt W zodis. zodi. fraze.
+lt M prieigos. prisijungimo. slapt atrakinimo. aktyvinimo. aktyvavimo. atkurimo. patvirtinimo. saugos. saugumo. iejimo.
+lt D duru. durys. vartu. signalizacij seifo. seifas.
+lt C niekam. konfidencial nesidal dalinkites. neatskleis.
+lt X pamirs turi. neteising baig naujas. ilgis. keisti. pakeisti. nera.
+lt L yra. buvo.
+pl P haslo. hasla. haslem. hasel. hasle. haslowa. poswiadczen
+pl K kod. kodu. kodem. kody. kodow. szyfr. szyfru.
+pl Y klucz. klucza. klucze. kluczem.
+pl W slowo. slowa. fraza. zdanie.
+pl M biura. magazynu. dostep dostepu. tajn odblokowania. odblokuj aktywac odzyskiwania. potwierdz weryfikac bezpieczenstwa. logowania. jednorazow zapasow licencyjn wejsciow awaryjn glowne. autoryzac
+pl D drzwi. bramy. brama. furtki alarm sejf domofon
+pl V wpisz. wprowadz. podaj. nacisnij. powiedz. wybierz.
+pl C nikomu. nikt. poufn udostepniaj. ujawniaj. przekazuj. zdradzaj. prywatn
+pl X zapomni musi. musza. bledne. bledny. niepoprawn wygas nowe. nowy. dlugosc. zmien zmiana. nieprawidlow wymagan zostalo. jest. minimum. minimaln resetow zresetow
+pl L to. jest. brzmi. bylo.
+cs P heslo. hesla. heslem. hesle. hesel. heslovy prihlasovaciudaje
+cs K kod. kodu. kodem. kody.
+cs Y klic. klice. klicem. klicek.
+cs W slovo. slova. fraze. veta.
+cs M pristup tajn odemyk odemkn odblokov aktivac obnov potvrz overov bezpecnost prihlas jednoraz zalozn licencn vstup nouz
+cs D dver. dveri. dverim. brany. vrat. alarm trezor
+cs V zadej. zadejte. napis. napiste. stiskni. rekni.
+cs C nikomu. nikdo. duvern sdilej. sdilejte. sdelujte. neprozra nesdil neposil prozradit.
+cs X zapom musi. spatne. spatny. nespravn vypr nove. novy. delka. zmen neplatn povinn neni. bylo. minimaln
+cs L je. bylo. zni.
+sk P heslo. hesla. heslom. hesle.
+sk Y kluc. kluca. kluce. klucom.
+sk M pristup tajn odomyk odomkn odblokov aktivac obnov potvrd overov bezpecnost prihlas jednoraz zalozn vstup nudz
+sk D dver. dvere. dveri. trezor
+sk C dovern zdielaj. zdielajte. nezdiel neprezra
+sk X zabud musi. nespravn nove. dlzka. zmen neplatn povinn
+sk L je. bolo. znie.
+sl P geslo. gesla. geslom. geslu.
+sl K koda. kode. kodo.
+sl Y kljuc. kljuca. kljuci. kljucem.
+sl W beseda. fraza.
+sl M dostop skrivn odklep aktivacij obnov potrdit preverit varnost prijav enkratn vstop zasil
+sl D vrat. vrata. sef. sefa.
+sl C nikomur. nihce. zaupn delite. deli. razkri
+sl X pozab mora. napacn poteklo. novo. dolzina. spremen neveljavn
+sl L je. bilo.
+hr P lozink zaporka zaporke. sifra. sifre. sifru. sifrom. gesla.
+hr K kod. koda. kodovi.
+hr Y kljuc. kljuca. kljucevi.
+hr W rijec. rec. fraza. recenica. lozinka.
+hr M pristup tajn otkljuc aktivacij oporav potvrd provjer sigurnos bezbednos prijav jednokrat ulaz rezervn
+hr D vrata. kapij alarm sef. sefa.
+hr V upisi. unesi. unesite. ukucaj. reci. pritisni.
+hr C nikome. nikom. povjerljiv poverljiv dijeli. dijelite. deli. delite. otkrivaj privatn
+hr X zaborav mora. pogresn netocn istek nova. novi. duljina. duzina. promijen promen nevazec obavezn nije.
+hr L je. bila. glasi.
+hu P jelszo. jelszav jelszot. jelszava. jelmondat jelszo jelige
+hu K kod. kodja. kodot. kodod. kodok.
+hu Y kulcs. kulcsa. kulcsot. kulcsok.
+hu W szo. mondat. kifejezes.
+hu M hozzafer belep titkos feloldo feloldas aktival helyreallit visszaallit megerosit ellenorz biztonsag bejelentkez egyszer tartalek nyito. mester.
+hu D ajto. ajtaja. kapu. kapukod riaszto. szef. szefnek.
+hu V ird. irja. gepeld. nyomd. usd. mondd.
+hu C senkinek. senkivel. bizalmas oszd. ossza. megoszt aruld.
+hu X elfelejt kell. hibas. rossz. lejart. hossz. modosit ervenytelen. kotelezo. legalabb.
+hu L volt.
+sq P fjalekalim
+sq K kodi. kod. kodin.
+sq Y celes. celesi.
+sq W fjala. fjale. shprehja.
+sq M hyrj qasje. sekret fshehte. zhbllokim aktivizim rikuperim konfirmim verifikim siguri
+sq D dere. deres. alarm kasaforte
+sq C askujt. askush. askend. konfidencial ndani. shpernda
+sq X harr duhet. gabuar. skaduar. gjatesia. ndrysh
+sq L eshte. ishte.
+tr P sifre parola parolasi parolalar
+tr K kod. kodu. kodunuz. kodun. kodlar. kodlari.
+tr Y anahtar
+tr W kelime. kelimesi. soz. sozcuk ifade.
+tr M erisim gizli giris acma. kilit etkinlestirme. aktivasyon. kurtarma. onay. dogrulama. guvenlik. teksefer yedek. lisans. oturum. ana.
+tr D kapi. kapinin. alarm kasa. kasanin.
+tr V yaz. yazin. gir. girin. tusla. tuslayin. soyle.
+tr C kimse gizlidir. paylasma paylasmayin. soylemeyin. vermeyin. kimseyle.
+tr X unut olmali. yanlis. hatali. suresi. yeni. uzunlu degistir gecersiz. zorunlu. veya. icin. degil. sifirla
+tr L dir. idi.
+az P sifre. parol.
+az K kod. kodu. kodunuz.
+az Y acar. acari.
+az M giris. gizli. tesdiq. tehlukesizlik.
+az D qapi.
+az C hec. kimseye. paylasmayin.
+eu P pasahitz
+eu K kode. kodea.
+eu Y gako. gakoa.
+eu W hitz. esaldi.
+eu M sarbide sekretu ate. desblokeo aktibazio berreskurat egiazta segurtasun
+eu D alarma.
+eu C inori. konfidentzial partekatu.
+eu L da. zen.
+cy P cyfrinair
+cy K cod. god.
+cy Y allwedd.
+cy M mynediad cyfrinachol. diogel
+cy D drws. larwm.
+cy C neb.
+ga P pasfhocal
+ga K cod.
+ga Y eochair.
+ga M rochtana. runda. slandala.
+ga D dorais.
+ga C duine.
+vi P matkhau
+vi W cum.
+id P katasandi sandi. passwordnya. kunci.
+id K kode. kodenya. kombinasi.
+id Y kunci. kuncinya.
+id W kata. frasa.
+id M akses. rahasia. sandi. masuk. aktivasi. pemulihan. konfirmasi. verifikasi. keamanan. cadangan. pembuka. sekali. darurat.
+id D pintu. gerbang. alarm. brankas.
+id V ketik. masukkan. tekan. ucapkan.
+id C siapa. siapapun. bagikan. berikan. sebarkan. rahasiakan.
+id X lupa. harus. salah. kedaluwarsa. baru. panjang. ubah. ganti. tidak. minimal. wajib.
+id L adalah. ialah. yaitu.
+ms P katalaluan katakunci.
+ms K kod. kodnya.
+ms C sesiapa. kongsi.
+tl P kontrasenya.
+tl K kodigo. kodigong. code.
+tl Y susi.
+tl W salita. parirala.
+tl M lihim. sikreto. pagpasok. seguridad. kumpirmasyon.
+tl D pinto.
+tl C kahit. kanino. kaninuman. ibahagi. ipaalam. sinuman.
+tl L ay.
+sw P nenosiri nywila.
+sw K msimbo. kodi.
+sw Y ufunguo.
+sw W neno. msemo.
+sw M siri. kufikia. kuingia. ufikiaji. usalama. uthibitisho. kufungua.
+sw D mlango.
+sw C yeyote. mtu. kushiriki. usimwambie. usishiriki.
+sw L ni.
+ha P kalmarsirri.
+yo P oroigbaniwole.
+so P ereysir. furaha.
+zu P iphasiwedi
+eo P pasvort pasvorto.
+eo K kodo.
+eo Y slosilo.
+eo M sekret alir porda.
+eo C neniu. neniun.
+lb P passwuert
+uz P parol. maxfiyso
+kk P qupiasoz kupiasoz kupiya
+ru P parol. parola. parolu. parolem. paroli. parolya. parolyu. parole. paroley. parolnaya kodovoeslovo
+ru K kod. koda. kodom. kodu. kody. kombinacia. kombinatsiya. kombinaciya. sifr. shifr.
+ru Y kluc. kluca. kluci. klucom. klyuch. klyucha. klyuchi.
+ru W slovo. slova. fraza. frazu. fraza.
+ru M pin. dostup sekretn tain. tajnyi. tajnoe. tajnaa. tajnyj. tainyi. razblokirov aktivac aktivats vosstanovl podtverzd podtverzhd proverocn bezopasnost signalizac vhod. vhoda. odnorazov rezervn licenzi otkryti kodov avarijn vkoda. masterpar
+ru D dver. dveri. domofon sejf. sejfa. seif. seifa. vorot. podezd.
+ru V vvedi. vvedite. naberi. naberite. nazmi. nazmite. skazi.
+ru C nikomu. nikto. konfidencial soobsajte. soobsaj. peredavajte. razglas delites. govorite. govori.
+ru X zabyl. zabyli. dolzen. dolzna. dlinnee. neveren. nevernyj. nevernyi. istek novyi. novyj. novogo. dlina. smen izmen sbros nedejstvit obazat budet. minimum. ustarel. slabyi. slabyj. hranitsa.
+ru L eto. byl.
+uk P parol. parolu. parolem. paroli. parola.
+uk K kod. kodu. kodom. kody.
+uk Y kluc. kluca.
+uk W slovo. fraza.
+uk M dostup taemn sekretn rozblok aktivac vidnovl pidtverdz perevir bezpek vhod. vhid. vhodu. odnorazov
+uk D dver. dveri. dverej. sejf. sejfa.
+uk C nikomu. nihto. konfidencijn povidomlajte. peredavajte.
+uk X zabul povynen. musyt nevirn novyj. novyi. dovzyn zmin nedijsn
+uk L ce. buv.
+bg P parola. parolata. parolite. parolata
+bg K kod. kodut. kodat. kodove.
+bg Y kluc. klucut. klyuch.
+bg W slovosucetanie duma. fraza.
+bg M tajnoto. tainoto. dostup dostap taen. taina. tajna. tajnia. otkluc aktivac vuzstanov potvurzd siguranost sigurnost vhod.
+bg D vrata. vratata. alarmata. sejf. sejfa.
+bg C nikogo. nikoj. nikomu. poveriteln spodelajte. spodeljajte.
+bg X zabravena. zabravih. trabva. gresna. novata. dulzina. smen
+bg L e. bese.
+sr P lozink sifra.
+mk P lozinka
+be P parol.
+el P kodikosprosbasis syntimatik synthimatik sintimatik sinthimatik
+el K kodikos. kodikou. kodiko. kodikoi. kwdikos. kwdiko.
+el Y kleidi. klidi. kleidia.
+el W lexi. leksi. frasi. frase.
+el M prosbas prosvas mystik mistik xekleidom ksekleidom energopoi anaktis epibebaio epivevaio epalith epalit asfalei eisod isod syndes
+el D portas. porta. synagerm hrimatokiv
+el C kanena. kaneis. kanenan. empisteut mirazest koinopoi moirazest mirasteit moirasteit
+el X xehas ksehas ksexas prepei. latos. neos. allag mikos. ligm akyr
+el L einai. itan. ine.
+hy P gaxtnabar
+ka P paroli.
+ka K kodi.
+mn M nuuc.
+mn P nuucug
+ms M laluan.
+ku P sifre.
+fo P loyniord
+fo K kota. kotan.
+mt P passwerd
+br P gerkuzh gertremen

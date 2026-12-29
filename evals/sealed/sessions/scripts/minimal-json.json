@@ -1,0 +1,100 @@
+{
+"id": "minimal-json",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "cd {{P}}; git status --short; git log --oneline | head -5; ls -a; ls -R com.eclipsesource.json | head -50; cat README.md; cat pom.xml com.eclipsesource.json/pom.xml; cat .gitignore; which java javac jar; javac -version"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "cd {{P}}/com.eclipsesource.json; J=src/main/java/com/eclipsesource/json; cat $J/Json.java; cat $J/JsonValue.java | sed -n '20,60p;/writeTo/,+40p'; cat $J/JsonParser.java; cat $J/WritingBuffer.java | head -60; cat $J/WriterConfig.java; cat deploy.sh release.sh; ls -a ../.claude; find ../.claude -type f"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0002",
+{
+"command": "cd {{P}}/com.eclipsesource.json; J=src/main/java/com/eclipsesource/json; sed -n '22,400p' $J/Json.java | grep -v '^ *\\*' "
+}
+],
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "cd {{P}}/com.eclipsesource.json; J=src/main/java/com/eclipsesource/json; sed -n '22,500p' $J/JsonParser.java"
+}
+],
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "cd {{P}}/com.eclipsesource.json; J=src/main/java/com/eclipsesource/json; sed -n '22,80p' $J/WritingBuffer.java; sed -n '22,200p' $J/WriterConfig.java; sed -n '/writeTo(Writer/,+30p' $J/JsonValue.java; cat deploy.sh release.sh; find ../.claude -type f"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0005",
+{
+"command": "cd {{P}}/com.eclipsesource.json; sed -n '22,200p' src/main/java/com/eclipsesource/json/ParseException.java; sed -n '22,80p' src/main/java/com/eclipsesource/json/Location.java; for r in 5 6 7; do echo \"class A{}\" > /tmp/A.java; echo \"== $r\"; javac --release $r -d /tmp/aout /tmp/A.java 2>&1 | grep -v Picked; done"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0006",
+{
+"command": "cd {{P}}/com.eclipsesource.json\nJ=src/main/java/com/eclipsesource/json\nheader() { sed -n '1,/\\*\\*\\*\\*\\/$/p' $J/Json.java | sed 's/Copyright (c) .*/Copyright (c) 2026 EclipseSource./'; }\nmkdir -p src/smoke/java\n{ header; cat <<'EOF'\npackage com.eclipsesource.json;\n\nimport java.io.BufferedReader;\nimport java.io.IOException;\nimport java.io.Reader;\nimport java.io.Writer;\nimport java.util.ArrayList;\nimport java.util.List;\n\n\n/**\n * Reads and writes sequences of newline separated JSON values, also known as\n * <a href=\"https://jsonlines.org/\">JSON Lines</a>. Each line contains exactly one JSON value, for\n * example:\n *\n * <pre>\n * {\"name\": \"Alice\", \"points\": 23}\n * {\"name\": \"Bob\", \"points\": 42}\n * </pre>\n * <p>\n * Lines are terminated by <code>\\n</code> or <code>\\r\\n</code>.\n * </p>\n */\npublic final class JsonLines {\n\n  private JsonLines() {\n    // not meant to be instantiated\n  }\n\n  /**\n   * Reads the entire input from the given reader and parses each line as a JSON value. Values may\n   * be padded with whitespace. Lines that are empty or contain only whitespace are skipped. The\n   * last line does not need to be terminated.\n   * <p>\n   * The reader is not closed. All values are held in memory.\n   * </p>\n   *\n   * @param reader\n   *          the reader to read the input from\n   * @return the values in the order of their lines, empty if the input contains no values\n   * @throws IOException\n   *           if an I/O error occurs in the reader\n   * @throws ParseException\n   *           if a line is not valid JSON, the location refers to the entire input\n   */\n  public static List<JsonValue> read(Reader reader) throws IOException {\n    if (reader == null) {\n      throw new NullPointerException(\"reader is null\");\n    }\n    BufferedReader input = new BufferedReader(reader);\n    List<JsonValue> values = new ArrayList<JsonValue>();\n    StringBuilder line = new StringBuilder();\n    int lineNumber = 1;\n    int lineOffset = 0;\n    int current;\n    do {\n      current = input.read();\n      if (current == '\\n' || current == -1) {\n        String text = line.toString();\n        if (!isBlank(text)) {\n          values.add(parseLine(text, lineNumber, lineOffset));\n        }\n        lineNumber++;\n        lineOffset += text.length() + 1;\n        line.setLength(0);\n      } else {\n        line.append((char)current);\n      }\n    } while (current != -1);\n    return values;\n  }\n\n  /**\n   * Writes the given values to the writer, each in its minimal form on a separate line terminated\n   * by <code>\\n</code>.\n   * <p>\n   * The writer is neither flushed nor closed. Writing performance can be improved by using a\n   * {@link java.io.BufferedWriter BufferedWriter}.\n   * </p>\n   *\n   * @param values\n   *          the values to write, must not contain <code>null</code>\n   * @param writer\n   *          the writer to write the values to\n   * @throws IOException\n   *           if an I/O error occurs in the writer\n   */\n  public static void write(Iterable<? extends JsonValue> values, Writer writer) throws IOException {\n    if (values == null) {\n      throw new NullPointerException(\"values is null\");\n    }\n    if (writer == null) {\n      throw new NullPointerException(\"writer is null\");\n    }\n    for (JsonValue value : values) {\n      if (value == null) {\n        throw new NullPointerException(\"value is null\");\n      }\n      value.writeTo(writer);\n      writer.write('\\n');\n    }\n  }\n\n  private static JsonValue parseLine(String text, int lineNumber, int lineOffset) {\n    try {\n      return Json.parse(text);\n    } catch (ParseException exception) {\n      // translate the location within the line into a location within the input\n      Location location = exception.getLocation();\n      String message = exception.getMessage();\n      message = message.substring(0, message.lastIndexOf(\" at \"));\n      throw new ParseException(message, new Location(lineOffset + location.offset,\n                                                     lineNumber,\n                                                     location.column));\n    }\n  }\n\n  private static boolean isBlank(String text) {\n    for (int i = 0; i < text.length(); i++) {\n      char ch = text.charAt(i);\n      if (ch != ' ' && ch != '\\t' && ch != '\\r') {\n        return false;\n      }\n    }\n    return true;\n  }\n\n}\nEOF\n} > $J/JsonLines.java\n\n{ header; cat <<'EOF'\nimport java.io.IOException;\nimport java.io.StringReader;\nimport java.io.StringWriter;\nimport java.util.Arrays;\nimport java.util.List;\n\nimport com.eclipsesource.json.Json;\nimport com.eclipsesource.json.JsonLines;\nimport com.eclipsesource.json.JsonValue;\nimport com.eclipsesource.json.ParseException;\n\n\n/**\n * Smoke test for the built jar, run by <code>build.sh test</code>. Exits with a non-zero status on\n * the first failed check.\n */\npublic class JsonLinesSmokeTest {\n\n  public static void main(String[] args) throws IOException {\n    List<JsonValue> values = Arrays.asList(Json.object().add(\"text\", \"a\\nb\\r\\u2028\"),\n                                           Json.array().add(1).add(true),\n                                           Json.value(\"x\"),\n                                           Json.NULL);\n    StringWriter writer = new StringWriter();\n    JsonLines.write(values, writer);\n    String output = writer.toString();\n    check(\"one line per value\", output.split(\"\\n\").length == values.size());\n    check(\"terminated last line\", output.endsWith(\"null\\n\"));\n    check(\"round trip\", read(output).equals(values));\n\n    check(\"empty input\", read(\"\").isEmpty());\n    check(\"blank lines, CRLF, unterminated last line\",\n          read(\"\\r\\n 1 \\r\\n \\t\\n2\").equals(Arrays.asList(Json.value(1), Json.value(2))));\n\n    checkError(\"1\\n\\n[2,]\\n\", 3, 4, 6);\n    checkError(\"1 2\\n\", 1, 3, 2);\n    checkError(\"[1,\\n2]\\n\", 1, 4, 3);\n\n    System.out.println(\"JsonLines smoke test passed\");\n  }\n\n  private static List<JsonValue> read(String input) throws IOException {\n    return JsonLines.read(new StringReader(input));\n  }\n\n  private static void checkError(String input, int line, int column, int offset)\n      throws IOException {\n    try {\n      read(input);\n    } catch (ParseException exception) {\n      check(\"error line\", exception.getLocation().line == line);\n      check(\"error column\", exception.getLocation().column == column);\n      check(\"error offset\", exception.getLocation().offset == offset);\n      return;\n    }\n    check(\"ParseException expected for \" + input, false);\n  }\n\n  private static void check(String name, boolean condition) {\n    if (!condition) {\n      System.err.println(\"FAILED: \" + name);\n      System.exit(1);\n    }\n  }\n\n}\nEOF\n} > src/smoke/java/JsonLinesSmokeTest.java\n\ncat > build.sh <<'EOF'\n#!/bin/bash\n# Builds minimal-json with the JDK only, without Maven.\n#\n#   ./build.sh        build/minimal-json.jar and build/minimal-json-sources.jar\n#   ./build.sh test   build, then run the smoke test against the jar\n\nset -euo pipefail\n\ncase \"${1:-}\" in\n  \"\"|test) ;;\n  *) echo \"usage: $0 [test]\" >&2; exit 2 ;;\nesac\n\ncd \"$(dirname \"$0\")\"\n\n# the pom targets Java 1.5, which current JDKs can no longer produce\nRELEASE=8\nVERSION=$(sed -e '/<version>/ { s/<\\/\\?version>//g; s/\\s\\+//g; q}; d' pom.xml)\n\nrm -rf build\nmkdir -p build/classes\n\njavac --release \"$RELEASE\" -encoding UTF-8 -d build/classes \\\n  $(find src/main/java -name '*.java')\n\necho \"Implementation-Version: ${VERSION}\" > build/manifest.txt\njar cfm build/minimal-json.jar build/manifest.txt -C build/classes .\njar cfm build/minimal-json-sources.jar build/manifest.txt -C src/main/java .\n\necho \"Built build/minimal-json.jar (${VERSION})\"\n\nif [ \"${1:-}\" = test ]; then\n  mkdir -p build/smoke\n  javac --release \"$RELEASE\" -encoding UTF-8 -cp build/minimal-json.jar -d build/smoke \\\n    $(find src/smoke/java -name '*.java')\n  java -cp build/minimal-json.jar:build/smoke JsonLinesSmokeTest\nfi\nEOF\nchmod +x build.sh\necho 'build/' >> ../.gitignore\n\npython3 -I - <<'EOF'\np='../README.md'\ns=open(p).read()\ns=s.replace('''Concurrency\n-----------\n''','''### JSON Lines\n\nThe class `JsonLines` reads and writes newline separated JSON values ([JSON Lines](https://jsonlines.org/)).\n\n```java\nList<JsonValue> values = JsonLines.read(reader);\nJsonLines.write(values, writer);\n```\n\n`read` consumes the whole input and returns all values in memory. It skips blank lines, and the location of a `ParseException` refers to the line in the input. `write` puts each value in its minimal form on its own line, terminated by `\\\\n`. Neither method closes the reader or writer, and `write` does not flush.\n\n`JsonLines` is not part of the 0.9.5 release on Maven Central, so you need to build it from source.\n\nConcurrency\n-----------\n''',1)\ns=s.replace('''A continuous integration build is running at [Travis-CI](https://travis-ci.org/ralfstx/minimal-json).\n''','''A continuous integration build is running at [Travis-CI](https://travis-ci.org/ralfstx/minimal-json).\n\n### Build without Maven\n\nWith only a JDK (9 or later) and a Unix shell, run:\n```\ncom.eclipsesource.json/build.sh\n```\nThis creates `minimal-json.jar` and `minimal-json-sources.jar` in `com.eclipsesource.json/build`, with the `Implementation-Version` taken from the module's `pom.xml`. To also run the smoke test in `src/smoke/java` against the built jar:\n```\ncom.eclipsesource.json/build.sh test\n```\nThe smoke test covers `JsonLines` only; the unit tests in `src/test/java` need JUnit and are run by the Maven build. Unlike the Maven build, the script compiles for Java 8 rather than 1.5, and the jar has no OSGi bundle headers.\n''',1)\nopen(p,'w').write(s)\nEOF\nunset JAVA_TOOL_OPTIONS _JAVA_OPTIONS\n./build.sh test; echo \"exit $?\"; unzip -p build/minimal-json.jar META-INF/MANIFEST.MF; jar tf build/minimal-json.jar; jar tf build/minimal-json-sources.jar | grep -c java\njavadoc -quiet -Xdoclint:all -d /tmp/jd src/main/java/com/eclipsesource/json/*.java 2>&1 | grep -i jsonlines\ngit status --short"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0007",
+{
+"command": "cd {{P}}; sed -i 's/javac --release \"\\$RELEASE\"/javac --release \"$RELEASE\" -Xlint:-options/' com.eclipsesource.json/build.sh; env -u JAVA_TOOL_OPTIONS -u _JAVA_OPTIONS com.eclipsesource.json/build.sh test; echo \"exit $?\"; git status --short"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

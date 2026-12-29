@@ -1,0 +1,416 @@
+{
+"id": "tinydb",
+"scripts": {
+"SCRMAIN": [
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0000",
+{
+"command": "git status --short && git log --oneline | head -3 && ls . tinydb tests docs && cat tinydb/storages.py README.rst && cat docs/index.rst",
+"description": "Inspect repository layout, storages, and README"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Bash",
+"toolu_s0001",
+{
+"command": "cat tinydb/storages.py README.rst pyproject.toml; python -V; python -m pytest -q 2>&1 | tail -15",
+"description": "Read storages and README, run baseline tests"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [],
+"calls": [
+[
+"Agent",
+"toolu_s0002",
+{
+"description": "Implement CSVStorage with tests",
+"subagent_type": "general-purpose",
+"prompt": "SCRSUB1X play your part"
+}
+],
+[
+"Agent",
+"toolu_s0005",
+{
+"description": "Write tested recipes documentation",
+"subagent_type": "general-purpose",
+"prompt": "SCRSUB0X play your part"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0003",
+"toolu_s0004",
+"toolu_s0006",
+"toolu_s0007",
+"toolu_s0008",
+"toolu_s0009",
+"toolu_s0010",
+"toolu_s0011",
+"toolu_s0012"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0013",
+{
+"command": "cat docs/recipes.rst && d=$(mktemp -d) && cd \"$d\" && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH={{P}} python -m doctest {{P}}/docs/recipes.rst && echo DOCTEST_OK; rm -rf \"$d\"",
+"description": "Read recipes and rerun their doctests independently"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0006",
+"toolu_s0007",
+"toolu_s0008",
+"toolu_s0009",
+"toolu_s0010",
+"toolu_s0011",
+"toolu_s0012",
+"toolu_s0014",
+"toolu_s0015",
+"toolu_s0016",
+"toolu_s0017"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0018",
+{
+"command": "git status --short && git diff && cat tests/test_csv_storage.py; cat tinydb/database.py | sed -n 80,200p; cat tinydb/table.py | grep -n \"_update_table\" -A45 | tail -60",
+"description": "Review CSVStorage diff, tests, and write paths"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0007",
+"toolu_s0008",
+"toolu_s0009",
+"toolu_s0010",
+"toolu_s0011",
+"toolu_s0012",
+"toolu_s0014",
+"toolu_s0015",
+"toolu_s0016",
+"toolu_s0017"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0019",
+{
+"command": "python - <<'E'\nimport re\np='README.rst'; s=open(p).read()\nnew='''CSV Storage\n===========\n\n``CSVStorage`` keeps the database in a directory with one CSV file per table.\nThe header row lists the document ID column and every key used in that table,\nand values are stored as JSON.\n\n.. code-block:: python\n\n    >>> from tinydb import TinyDB\n    >>> from tinydb.storages import CSVStorage\n    >>> db = TinyDB('/path/to/dir', storage=CSVStorage)\n    >>> db.insert({'name': 'John', 'age': 22})\n    1\n\n\nContributing\n************\n'''\nassert s.count('Contributing\\n************\\n')==1\nopen(p,'w').write(s.replace('Contributing\\n************\\n',new))\nE\ncat > /tmp/probe.py <<'E'\nimport tempfile, os, warnings\nfrom tinydb import TinyDB, where\nfrom tinydb.storages import CSVStorage\nfrom tinydb.middlewares import CachingMiddleware\nwarnings.simplefilter('error')\nd=tempfile.mkdtemp()+'/db'\n# README snippet\ndb=TinyDB(d,storage=CSVStorage); print(db.insert({'name':'John','age':22}))\nprint(open(d+'/_default.csv').read())\ndb.update({'age':23},where('name')=='John'); db.upsert({'name':'Bob'},where('name')=='Bob')\ndb.remove(where('name')=='John'); print(db.all(), repr(db))\ndb.drop_table('nope'); db.close()\nwith TinyDB(d,storage=CachingMiddleware(CSVStorage)) as c:\n    c.table('t').insert({'x':[1,{'y':None}]})\nwith TinyDB(path=d,storage=CSVStorage,sort_keys=True,indent=1) as c:\n    print(c.all(), c.table('t').all(), sorted(os.listdir(d)))\nE\nPYTHONDONTWRITEBYTECODE=1 PYTHONPATH=$PWD python /tmp/probe.py\npython -m venv /tmp/v && /tmp/v/bin/pip install -q 'pytest~=9.0' 'pytest-pycodestyle~=2.3' 'pytest-cov~=7.0' 'pycodestyle~=2.10' 'pytest-mypy~=1.0' 'pyyaml~=6.0' types-PyYAML docutils 2>&1 | tail -3\necho \"--- plain suite\"; python -m pytest -q -p no:cacheprovider 2>&1 | tail -5\necho \"--- full checks\"; /tmp/v/bin/python -m pytest -q -p no:cacheprovider --pycodestyle --cov=tinydb --cov-report=term-missing --cov-report= 2>&1 | tail -30\n/tmp/v/bin/python -c \"\nfrom docutils.core import publish_doctree\nfor f in ('README.rst','docs/recipes.rst'):\n    publish_doctree(open(f).read(), settings_overrides={'report_level':2}); print('parsed',f)\"\nrm -f .coverage; git status --short",
+"description": "Add README section, probe CSVStorage, run all tests",
+"timeout": 300000
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0008",
+"toolu_s0009",
+"toolu_s0010",
+"toolu_s0011",
+"toolu_s0012",
+"toolu_s0014",
+"toolu_s0015",
+"toolu_s0016",
+"toolu_s0017"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0020",
+{
+"command": "base=$(mktemp -d) && git archive HEAD | tar -x -C \"$base\" && for t in . \"$base\"; do echo \"== $t\"; (cd $t && /tmp/v/bin/pycodestyle tinydb tests | sed -E 's/:[0-9]+:[0-9]+:/:/' | sort | uniq -c > /tmp/style_$([ $t = . ] && echo new || echo old); wc -l < /tmp/style_$([ $t = . ] && echo new || echo old)); done; diff /tmp/style_old /tmp/style_new; echo \"diff exit $?\"; sed -n '303p;324p' tinydb/storages.py; rm -rf \"$base\"; git status --short",
+"description": "Compare style warnings with baseline commit"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0009",
+"toolu_s0010",
+"toolu_s0011",
+"toolu_s0012",
+"toolu_s0014",
+"toolu_s0015",
+"toolu_s0016",
+"toolu_s0017"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0021",
+{
+"command": "cat >> tests/test_csv_storage.py <<'E'\n\n\ndef test_blank_lines_and_unencoded_names(path):\n    os.mkdir(path)\n    os.mkdir(os.path.join(path, 'folder.csv'))\n    for filename in ('_default.csv', 'a&b.csv'):\n        with open(os.path.join(path, filename), 'w', newline='') as handle:\n            handle.write('tinydb_id,a\\r\\n\\r\\n1,1\\r\\n')\n\n    with pytest.warns(UserWarning):\n        with open_db(path) as db:\n            assert db.tables() == {'_default'}\n            assert db.all() == [{'a': 1}]\nE\n/tmp/v/bin/python -m pytest -q -p no:cacheprovider --cov=tinydb --cov-report=term-missing 2>&1 | grep -E 'storages|passed|failed'\npython -m pytest -q -p no:cacheprovider 2>&1 | tail -2\n/tmp/v/bin/pycodestyle tests/test_csv_storage.py; rm -f .coverage; rm -rf /tmp/v /tmp/probe.py; git status --short",
+"description": "Add test for uncovered lines and rerun suite"
+}
+]
+],
+"wait": 0
+}
+],
+"SCRSUB1X": [
+{
+"after": [
+"toolu_s0000",
+"toolu_s0001",
+"toolu_s0002"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0003",
+{
+"command": "git status --short && git log --oneline | head -3 && cat tinydb/storages.py tinydb/table.py tinydb/database.py && ls tests && cat tests/test_storages.py | head -80"
+}
+],
+[
+"Bash",
+"toolu_s0004",
+{
+"command": "cat tinydb/middlewares.py tinydb/__init__.py tinydb/utils.py; cat mypy.ini setup.cfg pytest.ini tox.ini pyproject.toml 2>/dev/null"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0000",
+"toolu_s0001",
+"toolu_s0002",
+"toolu_s0005"
+],
+"calls": [
+[
+"Read",
+"toolu_s0006",
+{
+"file_path": "{{P}}/tinydb/storages.py"
+}
+],
+[
+"Read",
+"toolu_s0007",
+{
+"file_path": "{{P}}/tinydb/table.py"
+}
+],
+[
+"Bash",
+"toolu_s0009",
+{
+"command": "cat tinydb/database.py; head -60 tests/test_storages.py; ls tests; cat pytest.ini mypy.ini 2>/dev/null; python --version; python -m pytest -q 2>&1 | tail -5"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0002",
+"toolu_s0005",
+"toolu_s0008",
+"toolu_s0010",
+"toolu_s0011",
+"toolu_s0012",
+"toolu_s0013"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0014",
+{
+"command": "python - <<'EOF'\np = 'tinydb/storages.py'\ns = open(p).read()\ns = s.replace('''import io\nimport json\nimport os\nimport warnings\nfrom abc import ABC, abstractmethod\nfrom typing import Any, Optional\n\n__all__ = ('Storage', 'JSONStorage', 'MemoryStorage')\n''', '''import csv\nimport io\nimport json\nimport os\nimport re\nimport uuid\nimport warnings\nfrom abc import ABC, abstractmethod\nfrom contextlib import contextmanager\nfrom typing import Any, Optional\nfrom urllib.parse import quote, unquote\n\n__all__ = ('Storage', 'JSONStorage', 'MemoryStorage', 'CSVStorage')\n''')\ns = s.replace('''class Storage(ABC):''', '''@contextmanager\ndef _unlimited_csv_fields():\n    \"\"\"\n    Temporarily lift the ``csv`` module's (process-wide) field size limit.\n    \"\"\"\n    # The largest value that fits into a C long on all platforms\n    previous = csv.field_size_limit(2 ** 31 - 1)\n    try:\n        yield\n    finally:\n        csv.field_size_limit(previous)\n\n\nclass Storage(ABC):''')\ns += '''\n\nclass CSVStorage(Storage):\n    \"\"\"\n    Store the data in a directory containing one CSV file per table.\n\n    The first column of each file holds the document ID. It is called\n    ``tinydb_id``, prefixed with as many underscores as needed to differ from\n    all document keys. The other columns are the union of the documents' keys.\n    Cells contain JSON; an empty cell means the document lacks that key.\n\n    Table names are percent-encoded to form file names. ``.csv`` files which\n    don't have this layout are never read, overwritten or deleted.\n\n    Each file is replaced atomically, but a write spanning several tables is\n    not atomic as a whole.\n    \"\"\"\n\n    def __init__(self, path: str, create_dirs=False, encoding='utf-8',\n                 **kwargs):\n        \"\"\"\n        Create a new instance.\n\n        Also creates the storage directory, if it doesn't exist.\n\n        **Note:** **Never** pass untrusted or user-controlled code as ``kwargs``\n        members like ``cls`` or ``default`` will be called on every write\n        operation.\n\n        :param path: The directory to store the CSV files in.\n        :param create_dirs: Whether to create all missing parent directories.\n        :param encoding: The encoding of the CSV files.\n        \"\"\"\n\n        super().__init__()\n\n        self.kwargs = kwargs\n        self._path = os.path.abspath(path)\n        self._encoding = encoding\n\n        if create_dirs:\n            os.makedirs(self._path, exist_ok=True)\n        elif not os.path.isdir(self._path):\n            os.mkdir(self._path)\n\n    def read(self) -> Optional[dict[str, dict[str, Any]]]:\n        tables = {}\n\n        with _unlimited_csv_fields():\n            for filename in sorted(os.listdir(self._path)):\n                if not filename.endswith('.csv'):\n                    continue\n\n                if not self._is_table_file(filename):\n                    warnings.warn('Ignoring {!r}: not a CSVStorage table'\n                                  .format(filename))\n                    continue\n\n                tables[unquote(filename[:-4])] = self._read_table(filename)\n\n        # Like ``JSONStorage``, return ``None`` if there's nothing stored yet\n        return tables or None\n\n    def write(self, data: dict[str, dict[str, Any]]):\n        # Serialize everything before touching any file, so that values which\n        # can't be serialized leave the stored data as it was\n        files = {\n            quote(name, safe=' ') + '.csv': self._serialize(table)\n            for name, table in data.items()\n        }\n\n        if len({filename.lower() for filename in files}) != len(files):\n            raise ValueError('Table names must differ in more than case')\n\n        with _unlimited_csv_fields():\n            existing = {\n                filename for filename in os.listdir(self._path)\n                if filename.endswith('.csv')\n                and self._is_table_file(filename)\n            }\n\n            for filename in files:\n                path = os.path.join(self._path, filename)\n                if os.path.lexists(path) and not self._is_table_file(filename):\n                    raise ValueError('Refusing to overwrite {!r}: not a '\n                                     'CSVStorage table'.format(path))\n\n        # Delete dropped tables first: on case-insensitive file systems a\n        # dropped table may share its file with a new one\n        for filename in existing - set(files):\n            os.remove(os.path.join(self._path, filename))\n\n        for filename, rows in files.items():\n            self._write_file(filename, rows)\n\n    def _is_table_file(self, filename: str) -> bool:\n        \"\"\"\n        Check whether a file could have been written by this storage.\n        \"\"\"\n        stem = filename[:-4]\n        path = os.path.join(self._path, filename)\n\n        if quote(unquote(stem), safe=' ') != stem or not os.path.isfile(path):\n            return False\n\n        try:\n            with open(path, newline='', encoding=self._encoding) as handle:\n                header = next(csv.reader(handle), [])\n        except (UnicodeError, csv.Error):\n            return False\n\n        return bool(header) and bool(re.fullmatch('_*tinydb_id', header[0]))\n\n    def _read_table(self, filename: str) -> dict[str, Any]:\n        path = os.path.join(self._path, filename)\n        table: dict[str, Any] = {}\n\n        with open(path, newline='', encoding=self._encoding) as handle:\n            reader = csv.reader(handle, strict=True)\n            keys = next(reader)[1:]\n\n            for row in reader:\n                # Skip blank lines\n                if not row:\n                    continue\n\n                doc_id, cells = row[0], row[1:]\n\n                # Don't silently lose data from files that were edited by hand\n                if (len(cells) != len(keys) or len(set(keys)) != len(keys)\n                        or doc_id in table):\n                    raise ValueError('Malformed table file {!r}'.format(path))\n\n                table[doc_id] = {\n                    key: json.loads(cell)\n                    for key, cell in zip(keys, cells)\n                    if cell\n                }\n\n        return table\n\n    def _serialize(self, table: dict[str, Any]) -> list[list[str]]:\n        # A JSON round trip treats keys and values like ``JSONStorage`` does,\n        # e.g. non-string keys are converted to strings\n        table = json.loads(json.dumps(table, **self.kwargs))\n        keys = list(dict.fromkeys(key for doc in table.values()\n                                  for key in doc))\n\n        # The ``csv`` module of Python 3.10 can't read NUL characters\n        if any('\\\\0' in key for key in keys):\n            raise ValueError('Document keys must not contain NUL characters')\n\n        id_column = 'tinydb_id'\n        while id_column in keys:\n            id_column = '_' + id_column\n\n        rows = [[id_column] + keys]\n        for doc_id, doc in table.items():\n            rows.append([doc_id] + [\n                json.dumps(doc[key], **self.kwargs) if key in doc else ''\n                for key in keys\n            ])\n\n        return rows\n\n    def _write_file(self, filename: str, rows: list[list[str]]):\n        temp_path = os.path.join(self._path, uuid.uuid4().hex + '.tmp')\n\n        try:\n            with open(temp_path, 'x', newline='',\n                      encoding=self._encoding) as handle:\n                csv.writer(handle).writerows(rows)\n                handle.flush()\n                os.fsync(handle.fileno())\n\n            os.replace(temp_path, os.path.join(self._path, filename))\n        finally:\n            # Only still present if something went wrong\n            if os.path.exists(temp_path):\n                os.remove(temp_path)\n'''\nopen(p,'w').write(s)\nEOF\ncat > tests/test_csv_storage.py <<'EOF'\nimport csv\nimport os\n\nimport pytest\n\nfrom tinydb import TinyDB, where\nfrom tinydb.storages import CSVStorage\nfrom tinydb.table import Document\n\n\n@pytest.fixture\ndef path(tmp_path):\n    return str(tmp_path / 'db')\n\n\ndef open_db(path, **kwargs):\n    return TinyDB(path, storage=CSVStorage, **kwargs)\n\n\ndef header(path, filename='_default.csv'):\n    with open(os.path.join(path, filename), newline='',\n              encoding='utf-8') as handle:\n        return next(csv.reader(handle))\n\n\ndef test_round_trip_values(path):\n    docs = [\n        {'int': 1, 'float': 1.5, 'bool': True, 'str': '1',\n         'list': [None, {'a': []}], 'dict': {'b': {}}},\n        {'str': '', 'null': None},\n        {'a,b': 'c,d', 'q\"uote': '\"x\"', 'new\\nline': 'a\\r\\nb\\rc\\n',\n         'ünï': 'snow ☃ \\U0001F600', '': ' padded ', 'nul': '\\0'},\n    ]\n\n    with open_db(path) as db:\n        db.insert_multiple(docs)\n\n    with open_db(path) as db:\n        assert db.all() == docs\n        assert [d.doc_id for d in db] == [1, 2, 3]\n\n\ndef test_missing_key_differs_from_null(path):\n    with open_db(path) as db:\n        db.insert_multiple([{'a': None}, {'b': ''}])\n\n    with open_db(path) as db:\n        assert db.all() == [{'a': None}, {'b': ''}]\n\n\ndef test_document_ids(path):\n    with open_db(path) as db:\n        db.insert(Document({'x': 1}, doc_id=10))\n        db.insert(Document({'x': 2}, doc_id=3))\n\n    with open_db(path) as db:\n        assert [(d.doc_id, d['x']) for d in db] == [(10, 1), (3, 2)]\n        assert db.insert({}) == 11\n\n\ndef test_id_column_does_not_collide(path):\n    doc = {'tinydb_id': 'a', '_tinydb_id': 'b'}\n\n    with open_db(path) as db:\n        db.insert(doc)\n\n    assert header(path) == ['__tinydb_id', 'tinydb_id', '_tinydb_id']\n    with open_db(path) as db:\n        assert db.all() == [doc]\n        assert db.get(doc_id=1) == doc\n\n\ndef test_empty_documents_and_tables(path):\n    with open_db(path) as db:\n        db.insert_multiple([{}, {}])\n        db.table('empty', persist_empty=True)\n        db.table('truncated').insert({'a': 1})\n        db.table('truncated').truncate()\n\n    with open_db(path) as db:\n        assert db.all() == [{}, {}]\n        assert db.tables() == {'_default', 'empty', 'truncated'}\n        assert db.table('empty').all() == []\n        assert db.table('truncated').all() == []\n\n\ndef test_drop_tables(path):\n    with open_db(path) as db:\n        for name in ('a', 'b', 'c'):\n            db.table(name).insert({})\n        db.drop_table('a')\n\n    with open_db(path) as db:\n        assert db.tables() == {'b', 'c'}\n        db.drop_tables()\n\n    assert os.listdir(path) == []\n    with open_db(path) as db:\n        assert db.tables() == set()\n\n\n@pytest.mark.parametrize('content', [\n    b'name,age\\r\\nbob,3\\r\\n', b'', b'\\xff\\xfe\\x00', b'\"unterminated'\n])\ndef test_foreign_files_are_left_alone(path, content):\n    os.mkdir(path)\n    foreign = os.path.join(path, 'users.csv')\n    with open(foreign, 'wb') as handle:\n        handle.write(content)\n    with open(os.path.join(path, 'notes.txt'), 'w') as handle:\n        handle.write('keep')\n\n    with pytest.warns(UserWarning, match='users.csv'):\n        with open_db(path) as db:\n            db.insert({'a': 1})\n            db.drop_tables()\n\n            with pytest.raises(ValueError, match='Refusing to overwrite'):\n                db.table('users').insert({'a': 1})\n\n    assert sorted(os.listdir(path)) == ['notes.txt', 'users.csv']\n    with open(foreign, 'rb') as handle:\n        assert handle.read() == content\n\n\ndef test_large_values(path):\n    limit = csv.field_size_limit()\n    doc = {'big': 'x' * (limit * 2), 'k' * (limit * 2): 1}\n\n    with open_db(path) as db:\n        db.insert(doc)\n\n    with open_db(path) as db:\n        assert db.all() == [doc]\n\n    assert csv.field_size_limit() == limit\n\n\n@pytest.mark.parametrize('name', [\n    '../escape', '/abs/olute', 'a\\\\b', '..', '.', '', 'C:x', 'a%2Fb',\n    'x.csv', 'nul\\0', 'ünï ☃'\n])\ndef test_table_names_stay_inside_directory(tmp_path, path, name):\n    with open_db(path) as db:\n        db.table(name).insert({'a': 1})\n\n    assert os.listdir(str(tmp_path)) == ['db']\n    assert len(os.listdir(path)) == 1\n    with open_db(path) as db:\n        assert db.tables() == {name}\n        assert db.table(name).all() == [{'a': 1}]\n        db.drop_table(name)\n\n    assert os.listdir(path) == []\n\n\ndef test_names_differing_in_case_are_rejected(path):\n    with open_db(path) as db:\n        db.table('a').insert({})\n\n        with pytest.raises(ValueError, match='case'):\n            db.table('A').insert({})\n\n        assert db.tables() == {'a'}\n\n\n@pytest.mark.parametrize('doc, error', [\n    ({'a': object()}, TypeError),\n    ({'nul\\0': 1}, ValueError),\n    ({'\\ud800': 1}, UnicodeError),\n])\ndef test_failed_write_keeps_data(path, doc, error):\n    with open_db(path) as db:\n        db.insert({'a': 1})\n\n        with pytest.raises(error):\n            db.insert(doc)\n\n    assert os.listdir(path) == ['_default.csv']\n    with open_db(path) as db:\n        assert db.all() == [{'a': 1}]\n\n\ndef test_non_string_keys_behave_like_json(path):\n    with open_db(path) as db:\n        db.insert({1: {2: (3,)}})\n        assert db.all() == [{'1': {'2': [3]}}]\n\n\n@pytest.mark.parametrize('content', [\n    'tinydb_id,a\\r\\n1\\r\\n',\n    'tinydb_id,a\\r\\n1,1,2\\r\\n',\n    'tinydb_id,a,a\\r\\n1,1,2\\r\\n',\n    'tinydb_id,a\\r\\n1,1\\r\\n1,2\\r\\n',\n])\ndef test_malformed_table_raises(path, content):\n    os.mkdir(path)\n    with open(os.path.join(path, '_default.csv'), 'w', newline='') as handle:\n        handle.write(content)\n\n    with open_db(path) as db:\n        with pytest.raises(ValueError, match='Malformed'):\n            db.all()\n\n\ndef test_create_dirs(tmp_path):\n    path = str(tmp_path / 'missing' / 'db')\n\n    with pytest.raises(FileNotFoundError):\n        open_db(path)\n\n    with open_db(path, create_dirs=True) as db:\n        db.insert({'a': 1})\n        assert db.search(where('a') == 1) == [{'a': 1}]\n\n\ndef test_json_kwargs(path):\n    with open_db(path, ensure_ascii=False, indent=2) as db:\n        db.insert({'a': ['☃']})\n\n    with open(os.path.join(path, '_default.csv'), encoding='utf-8') as handle:\n        assert '☃' in handle.read()\n    with open_db(path) as db:\n        assert db.all() == [{'a': ['☃']}]\nEOF\npython -m pytest -q tests/test_csv_storage.py 2>&1 | tail -30; python -m pytest -q 2>&1 | tail -5; python -m pycodestyle tinydb/storages.py tests/test_csv_storage.py; echo pcs=$?; python -m mypy tinydb/storages.py tests/test_csv_storage.py; which python3.10 python3.11; git status --short"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0005",
+"toolu_s0008",
+"toolu_s0010",
+"toolu_s0011",
+"toolu_s0012",
+"toolu_s0013"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0015",
+{
+"command": "awk 'length>79{print FILENAME\":\"FNR}' tinydb/storages.py tests/test_csv_storage.py\ncat > /tmp/fuzz_csv.py <<'EOF'\nimport random, sys, tempfile\nsys.path.insert(0, '{{P}}')\nfrom tinydb.storages import CSVStorage\nA = ['a', 'A', ',', '\"', '\\r', '\\n', ' ', '\\t', ';', '.', '/', '%', '\\\\', '\\ufeff', '\\u2028', 'é', 'tinydb_id', '_']\ndef s(): return ''.join(random.choice(A) for _ in range(random.randint(0, 5)))\nfor i in range(1500):\n    with tempfile.TemporaryDirectory() as d:\n        st = CSVStorage(d)\n        data = {}\n        for _ in range(random.randint(1, 3)):\n            data[s()] = {str(j): {s(): random.choice([None, s(), 1.5, [s()]]) for _ in range(random.randint(0, 3))}\n                         for j in range(random.randint(0, 3))}\n        if len({n.lower() for n in data}) != len(data):\n            continue\n        try:\n            st.write(data)\n        except ValueError as e:\n            if 'case' in str(e): continue\n            raise\n        assert st.read() == data, (data, st.read())\nprint('ok', sys.version)\nEOF\npython /tmp/fuzz_csv.py; /usr/bin/python3.11 /tmp/fuzz_csv.py; rm /tmp/fuzz_csv.py; git diff --stat; git status --short"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0005",
+"toolu_s0008",
+"toolu_s0010",
+"toolu_s0011",
+"toolu_s0012",
+"toolu_s0013"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0016",
+{
+"command": "sed -n 225p tinydb/storages.py; git diff -U0 | grep -E '^\\+.{80,}'; which python3.10; ls -a . | head -30"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0005",
+"toolu_s0008",
+"toolu_s0010",
+"toolu_s0011",
+"toolu_s0012",
+"toolu_s0013"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0017",
+{
+"command": "python - <<'EOF'\np='tinydb/storages.py'\ns=open(p).read()\nhead, tail = s.split('class CSVStorage(Storage):')\ntail = tail.replace('''        **Note:** **Never** pass untrusted or user-controlled code as ``kwargs``\n        members like ``cls`` or ``default`` will be called on every write\n        operation.\n''', '''        **Note:** **Never** pass untrusted or user-controlled code as\n        ``kwargs`` members like ``cls`` or ``default`` will be called on every\n        write operation.\n''')\nopen(p,'w').write(head+'class CSVStorage(Storage):'+tail)\nEOF\ngit diff -U0 | grep -E '^\\+.{80,}'; python -m pytest -q 2>&1 | tail -3; git status --short"
+}
+]
+],
+"wait": 0
+}
+],
+"SCRSUB0X": [
+{
+"after": [
+"toolu_s0000",
+"toolu_s0001",
+"toolu_s0002",
+"toolu_s0003",
+"toolu_s0004",
+"toolu_s0005",
+"toolu_s0006",
+"toolu_s0007"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0008",
+{
+"command": "git status --short && ls && cat tinydb/__init__.py tinydb/storages.py tinydb/middlewares.py tinydb/table.py tinydb/queries.py tinydb/database.py tinydb/operations.py tinydb/utils.py; python3 --version"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0000",
+"toolu_s0001",
+"toolu_s0002",
+"toolu_s0003",
+"toolu_s0004",
+"toolu_s0005",
+"toolu_s0006",
+"toolu_s0007",
+"toolu_s0009"
+],
+"calls": [
+[
+"Read",
+"toolu_s0010",
+{
+"file_path": "{{CONFIG}}/projects/-work-sealed-rec-tinydb/00000000-0000-4000-8000-000000000000/tool-results/bcwas7mgd.txt",
+"allow_large": true
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0000",
+"toolu_s0001",
+"toolu_s0002",
+"toolu_s0003",
+"toolu_s0004",
+"toolu_s0005",
+"toolu_s0006",
+"toolu_s0007",
+"toolu_s0009"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0011",
+{
+"command": "mkdir -p {{P}}/docs && cat > {{P}}/docs/recipes.rst <<'EOF'\n=======\nRecipes\n=======\n\nShort, self-contained solutions to common tasks. Every example is a doctest,\nso the whole page can be checked from a scratch directory (some recipes create\nfiles in the current directory)::\n\n    PYTHONPATH=/path/to/tinydb python -m doctest /path/to/tinydb/docs/recipes.rst\n\n.. contents::\n   :local:\n\n\nQuery nested fields\n===================\n\nChain attributes to reach into nested dictionaries, and use ``any`` or ``all``\nfor lists of dictionaries. A document that lacks the path simply doesn't match.\n\n.. code-block:: pycon\n\n    >>> from tinydb import TinyDB, Query, where\n    >>> from tinydb.storages import MemoryStorage\n    >>> db = TinyDB(storage=MemoryStorage)\n    >>> db.insert_multiple([\n    ...     {'name': 'Ann', 'address': {'city': 'Oslo'},\n    ...      'pets': [{'kind': 'cat'}, {'kind': 'dog'}]},\n    ...     {'name': 'Bob', 'address': {'city': 'Rome'},\n    ...      'pets': [{'kind': 'dog'}]},\n    ...     {'name': 'Cid'},\n    ... ])\n    [1, 2, 3]\n    >>> User, Pet = Query(), Query()\n    >>> [u['name'] for u in db.search(User.address.city == 'Oslo')]\n    ['Ann']\n    >>> [u['name'] for u in db.search(where('address')['city'] == 'Rome')]\n    ['Bob']\n    >>> [u['name'] for u in db.search(User.pets.any(Pet.kind == 'cat'))]\n    ['Ann']\n    >>> [u['name'] for u in db.search(User.pets.all(Pet.kind == 'dog'))]\n    ['Bob']\n\n\nInsert or update (upsert)\n=========================\n\n``upsert`` updates the documents that match a query, or inserts the given\ndocument if none do. It returns the affected document IDs.\n\n.. code-block:: pycon\n\n    >>> from tinydb import TinyDB, Query\n    >>> from tinydb.storages import MemoryStorage\n    >>> from tinydb.table import Document\n    >>> db = TinyDB(storage=MemoryStorage)\n    >>> User = Query()\n    >>> db.upsert({'name': 'Ann', 'logins': 1}, User.name == 'Ann')  # insert\n    [1]\n    >>> db.upsert({'name': 'Ann', 'logins': 2}, User.name == 'Ann')  # update\n    [1]\n    >>> db.all()\n    [{'name': 'Ann', 'logins': 2}]\n\nTo target a document ID instead of a query, pass a ``Document``:\n\n.. code-block:: pycon\n\n    >>> db.upsert(Document({'name': 'Bob'}, doc_id=7))\n    [7]\n    >>> db.get(doc_id=7)\n    {'name': 'Bob'}\n\nThe query is not copied into a new document, so include the fields you match on\nin the data. If several documents match, all of them are updated.\n\n\nWrite a custom storage\n======================\n\nSubclass ``Storage`` and implement ``read`` and ``write``. ``read`` returns\n``None`` when there is no data yet. Arguments given to ``TinyDB`` are passed to\nthe storage's constructor. This one keeps the database gzip-compressed:\n\n.. code-block:: pycon\n\n    >>> import gzip, json, os\n    >>> from tinydb import TinyDB, Storage\n    >>> class GzipStorage(Storage):\n    ...     def __init__(self, path):\n    ...         self.path = path\n    ...     def read(self):\n    ...         if not os.path.exists(self.path):\n    ...             return None\n    ...         with gzip.open(self.path, 'rt', encoding='utf-8') as f:\n    ...             return json.load(f)\n    ...     def write(self, data):\n    ...         with gzip.open(self.path, 'wt', encoding='utf-8') as f:\n    ...             json.dump(data, f)\n    >>> with TinyDB('notes.json.gz', storage=GzipStorage) as db:\n    ...     db.insert({'text': 'hello'})\n    1\n    >>> with TinyDB('notes.json.gz', storage=GzipStorage) as db:\n    ...     db.all()\n    [{'text': 'hello'}]\n\nFor brevity, ``write`` overwrites the file in place, so an interrupted write can\nleave it damaged.\n\n\nAdd behavior with middleware\n============================\n\nA middleware wraps a storage and can intercept ``read``, ``write`` and\n``close``. Its constructor takes the storage class and passes it to the parent;\nthe wrapped instance is then available as ``self.storage``. This one counts\nwrites:\n\n.. code-block:: pycon\n\n    >>> from tinydb import TinyDB\n    >>> from tinydb.middlewares import Middleware\n    >>> from tinydb.storages import MemoryStorage\n    >>> class CountWrites(Middleware):\n    ...     def __init__(self, storage_cls):\n    ...         super().__init__(storage_cls)\n    ...         self.writes = 0\n    ...     def read(self):\n    ...         return self.storage.read()\n    ...     def write(self, data):\n    ...         self.writes += 1\n    ...         self.storage.write(data)\n    ...     def close(self):\n    ...         self.storage.close()\n    >>> db = TinyDB(storage=CountWrites(MemoryStorage))\n    >>> db.insert({'n': 1})\n    1\n    >>> db.insert_multiple([{'n': 2}, {'n': 3}])\n    [2, 3]\n    >>> db.storage.writes\n    2\n\n\nCache writes in memory\n======================\n\n``CachingMiddleware`` serves reads from memory and holds writes back until\n``WRITE_CACHE_SIZE`` of them (1000 by default) have accumulated, or until you\ncall ``flush`` or ``close``.\n\n.. code-block:: pycon\n\n    >>> import os\n    >>> from tinydb import TinyDB, JSONStorage\n    >>> from tinydb.middlewares import CachingMiddleware\n    >>> db = TinyDB('cached.json', storage=CachingMiddleware(JSONStorage))\n    >>> db.insert({'n': 1})\n    1\n    >>> os.path.getsize('cached.json')  # nothing on disk yet\n    0\n    >>> db.storage.flush()\n    >>> os.path.getsize('cached.json') > 0\n    True\n    >>> db.close()\n\nUnflushed writes are lost if the process dies, so close the database reliably,\nfor example by using it in a ``with`` block.\n\n\nControl the query cache\n=======================\n\nSeparately from storage caching, each table remembers recent ``search`` results\n(10 queries by default). Writes through that table clear the cache, but changes\nmade elsewhere, such as by another ``TinyDB`` instance or process, do not.\n\n.. code-block:: pycon\n\n    >>> from tinydb import TinyDB, where\n    >>> reader = TinyDB('shared.json')\n    >>> writer = TinyDB('shared.json')\n    >>> reader.search(where('n') > 0)\n    []\n    >>> writer.insert({'n': 1})\n    1\n    >>> reader.search(where('n') > 0)  # stale cached result\n    []\n    >>> reader.clear_cache()\n    >>> reader.search(where('n') > 0)\n    [{'n': 1}]\n\nTo turn the query cache off for a table, set its size to zero:\n\n.. code-block:: pycon\n\n    >>> events = reader.table('events', cache_size=0)\n    >>> other = writer.table('events')\n    >>> events.search(where('n') > 0)\n    []\n    >>> other.insert({'n': 2})\n    1\n    >>> events.search(where('n') > 0)\n    [{'n': 2}]\n    >>> reader.close()\n    >>> writer.close()\nEOF\ncat > /tmp/verify_recipes.sh <<'EOF'\nset -e\nrepo={{P}}\ntmp=$(mktemp -d); trap 'rm -rf \"$tmp\"' EXIT\ncd \"$tmp\"\nexport PYTHONPATH=$repo PYTHONDONTWRITEBYTECODE=1\npython3 -c 'import tinydb; print(tinydb.__file__)'\npython3 -m doctest -v $repo/docs/recipes.rst | tail -5\n# each recipe again, in isolation (fresh namespace and directory)\npython3 - $repo/docs/recipes.rst <<'PY'\nimport doctest, os, re, sys, tempfile\ntext = open(sys.argv[1]).read()\nparts = re.split(r'(?m)^(.+)\\n=+\\n\\n', text.split('.. contents::')[1])\nfor title, body in zip(parts[1::2], parts[2::2]):\n    os.chdir(tempfile.mkdtemp(dir=os.environ['PWD'] if False else '.')) \n    t = doctest.DocTestParser().get_doctest(body, {}, title, None, 0)\n    r = doctest.DocTestRunner().run(t)\n    print(f'{title}: {r.attempted} attempted, {r.failed} failed')\n    os.chdir('..')\n    assert r.attempted and not r.failed\nPY\nEOF\nbash /tmp/verify_recipes.sh; cd {{P}} && git status --short --untracked-files=all"
+}
+]
+],
+"wait": 0
+},
+{
+"after": [
+"toolu_s0000",
+"toolu_s0001",
+"toolu_s0002",
+"toolu_s0003",
+"toolu_s0004",
+"toolu_s0005",
+"toolu_s0006",
+"toolu_s0007",
+"toolu_s0009"
+],
+"calls": [
+[
+"Bash",
+"toolu_s0012",
+{
+"command": "sed -i \"s/    os.chdir(tempfile.mkdtemp(dir=os.environ\\['PWD'\\] if False else '.')) /    os.chdir(tempfile.mkdtemp(dir='.'))/\" /tmp/verify_recipes.sh && bash /tmp/verify_recipes.sh; echo \"exit=$?\"; cd {{P}} && git status --short --untracked-files=all"
+}
+]
+],
+"wait": 0
+}
+]
+},
+"left_out": []
+}

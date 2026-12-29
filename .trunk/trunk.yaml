@@ -30,6 +30,7 @@ lint:
       paths:
         - omnilog.md
         - .claude/.omnilog/**
+        - bin/**
 actions:
   disabled:
     - trunk-announce
