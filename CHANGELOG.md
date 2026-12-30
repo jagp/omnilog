@@ -18,6 +18,9 @@ Rebuilt as a record that can be checked and replayed.
 - **New log**: `.claude/.omnilog/log.jsonl`, signed and chained, with file contents beside
   it. Logs from 1.x are left as they are.
 - `path:` and `OMNILOG_FILE` values that end in `.md` now mean the same name with `.jsonl`.
+- `path:` counts only in your own `~/.claude/omnilog.local.md`, no longer in a project's
+  file, so a cloned repository cannot choose where omnilog writes.
+- Claude Code must support hooks in exec form (`command` with `args`). 2.1.358 does.
 
 ### Added
 
